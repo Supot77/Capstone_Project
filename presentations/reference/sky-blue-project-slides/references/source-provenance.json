@@ -1,0 +1,422 @@
+{
+  "reference_name": "Reference_slides.pdf",
+  "original_path": "D:\\THE LAST PROJECT\\slides\\Reference_slides.pdf",
+  "retained_reference": "assets/reference.pdf",
+  "sha256": "be40518edd4e3da715b5112cd88a0fc494ff8b178673e2f2e86ccf11fa26a548",
+  "review_date": "2026-10-30",
+  "reference_page_count": 14,
+  "canvas": {
+    "width_pt": 720,
+    "height_pt": 405,
+    "aspect_ratio": "16:9",
+    "width_in": 10,
+    "height_in": 5.625
+  },
+  "colors": {
+    "background": "#FFFFFF",
+    "accent": "#4FCCFF",
+    "body": "#000000",
+    "footer": "#595959"
+  },
+  "anchors_source_pt": {
+    "title_text_box": {
+      "x": 31.7,
+      "y": 22.4,
+      "height": 63
+    },
+    "visible_title_left": 38.5,
+    "footer_visible_x_range": [
+      692,
+      698
+    ],
+    "footer_visible_y_range": [
+      378,
+      381
+    ]
+  },
+  "font_families_observed": [
+    "Noto Sans Thai",
+    "Arial"
+  ],
+  "page_text_font_measurements": [
+    {
+      "page": 1,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 18.0,
+          "characters": 75
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 30.0,
+          "characters": 32
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 16.0,
+          "characters": 31
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 40.0,
+          "characters": 13
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 14.0,
+          "characters": 215
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 20.0,
+          "characters": 25
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 10
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 3,
+      "fonts": [
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 18.0,
+          "characters": 23
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 18
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 4,
+      "fonts": [
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 18.0,
+          "characters": 41
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 18
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 5,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 13.0,
+          "characters": 74
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 17
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 11.0,
+          "characters": 12
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 1
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 13.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 6,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 20
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 7,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 14.0,
+          "characters": 49
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 14.0,
+          "characters": 39
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 17
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 8,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 12.0,
+          "characters": 144
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 12.0,
+          "characters": 59
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 27.0,
+          "characters": 17
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 8
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 9,
+      "fonts": [
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 14.0,
+          "characters": 138
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 8
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 10,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 11.0,
+          "characters": 430
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 11.0,
+          "characters": 74
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 13.0,
+          "characters": 35
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 9
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 2
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 11.0,
+          "characters": 1
+        },
+        {
+          "font": "MUFUZY+Arial-BoldMT",
+          "size_pt": 11.0,
+          "characters": 1
+        }
+      ]
+    },
+    {
+      "page": 11,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 11.0,
+          "characters": 98
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 11.0,
+          "characters": 56
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 20.0,
+          "characters": 46
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 27
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 11.0,
+          "characters": 4
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 2
+        }
+      ]
+    },
+    {
+      "page": 12,
+      "fonts": [
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 14.0,
+          "characters": 206
+        },
+        {
+          "font": "MUFUZY+Arial-BoldMT",
+          "size_pt": 11.0,
+          "characters": 41
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 29
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 2
+        }
+      ]
+    },
+    {
+      "page": 13,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 15.0,
+          "characters": 413
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 40.0,
+          "characters": 30
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 15.0,
+          "characters": 17
+        },
+        {
+          "font": "MUFUZY+NotoSansThai-Regular",
+          "size_pt": 10.0,
+          "characters": 2
+        }
+      ]
+    },
+    {
+      "page": 14,
+      "fonts": [
+        {
+          "font": "MUFUZY+NotoSansThai-Bold",
+          "size_pt": 50.0,
+          "characters": 9
+        },
+        {
+          "font": "MUFUZY+ArialMT",
+          "size_pt": 10.0,
+          "characters": 2
+        }
+      ]
+    }
+  ],
+  "preview_render": {
+    "tool": "Poppler pdftoppm",
+    "dpi": 110,
+    "page_glob": "assets/previews/page-*.png",
+    "contact_sheets": [
+      "assets/contact-sheet-1.png",
+      "assets/contact-sheet-2.png"
+    ]
+  },
+  "verification": {
+    "all_pages_rendered": true,
+    "all_pages_visually_reviewed": true,
+    "text_fonts_colors_extracted": true,
+    "reference_byte_copy_checked": true,
+    "new_presentation_created": false,
+    "powerpoint_or_google_slides_export_tested": false
+  },
+  "limitations": [
+    "Original editable master and animation behavior are unavailable.",
+    "Raster-embedded label font sizes are not measurable from PDF text objects.",
+    "Some PDF rectangle bounds report black fill despite rendered white or transparent appearance.",
+    "The reference contains spelling, unit, footer, and numeric-consistency defects described in story-and-evidence.md.",
+    "This is a normal Codex skill, not a Template Gallery artifact-template package."
+  ]
+}

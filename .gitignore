@@ -1,0 +1,45 @@
+# Local scratch, QA renders, embedded build dependencies, and slide caches
+tmp/
+.chart-data-*/
+
+# Raw audio/video recordings (preserved locally; transcripts & summaries stay tracked)
+*.wav
+*.m4a
+*.mp3
+*.mp4
+*.mov
+*.avi
+
+# Archives, backups, and Microsoft Office temporary lock files
+*.zip
+*.7z
+*.rar
+*.bak
+~$*
+*.tmp
+
+# Python environments and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.venv*/
+venv/
+env/
+
+# Node.js dependencies and build caches
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Secrets and local environment variables
+.env
+.env.*
+*.pem
+*.key
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini

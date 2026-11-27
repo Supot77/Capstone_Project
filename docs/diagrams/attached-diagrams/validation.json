@@ -1,0 +1,38 @@
+[
+  {
+    "page": "01 สถาปัตยกรรมระบบ",
+    "vertices": 11,
+    "edges": 7,
+    "native_editable": true
+  },
+  {
+    "page": "02 จัดสรรที่พัก (ภาพ 2)",
+    "vertices": 15,
+    "edges": 14,
+    "native_editable": true
+  },
+  {
+    "page": "03 แจ้งซ่อมและคัดแยกความเร่งด่วน",
+    "vertices": 23,
+    "edges": 21,
+    "native_editable": true
+  },
+  {
+    "page": "04 ปัญหาเกิดซ้ำและแผนผัง",
+    "vertices": 12,
+    "edges": 9,
+    "native_editable": true
+  },
+  {
+    "page": "05 ตรวจเชิงป้องกันและงานตามเวลา",
+    "vertices": 14,
+    "edges": 12,
+    "native_editable": true
+  },
+  {
+    "page": "06 กรอบการประเมินผล",
+    "vertices": 8,
+    "edges": 8,
+    "native_editable": true
+  }
+]

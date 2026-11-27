@@ -1,0 +1,343 @@
+{
+  "clusters": [
+    {
+      "id": "C1",
+      "name": "พนักงานทำงานกะดึก",
+      "summary": "พักผ่อนช่วงกลางวัน (08:00–16:00 น.) ต้องการความสงบสูงในเวลากลางวัน",
+      "criteria": "กะดึก / กะหมุนเวียนช่วงดึก ไม่มีเด็กเล็ก ไม่มีสัตว์เลี้ยง",
+      "badgeColor": "indigo"
+    },
+    {
+      "id": "C2",
+      "name": "ครอบครัวมีเด็กเล็ก",
+      "summary": "พักกันหลายคน มีกิจกรรมและเสียงเล่นของเด็กในช่วงกลางวันและหัวค่ำ",
+      "criteria": "สมาชิก 2–4 คน มีเด็กเล็กอายุต่ำกว่า 10 ปี",
+      "badgeColor": "amber"
+    },
+    {
+      "id": "C3",
+      "name": "พนักงานโสด/คู่ กะเช้า",
+      "summary": "ออกไปทำงานช่วงกลางวัน กลับเข้าพักช่วงเย็นถึงค่ำ รูปแบบเวลาใกล้เคียงคนส่วนใหญ่",
+      "criteria": "กะเช้าปกติ 1–2 คน ไม่มีเด็กเล็ก",
+      "badgeColor": "sky"
+    },
+    {
+      "id": "C4",
+      "name": "ครัวเรือนที่มีสัตว์เลี้ยง",
+      "summary": "เลี้ยงสุนัขหรือแมว ต้องจัดให้อยู่เฉพาะบ้านเดี่ยวที่อนุญาตเพื่อลดการรบกวน",
+      "criteria": "ระบุว่ามีสัตว์เลี้ยงในความดูแล",
+      "badgeColor": "emerald"
+    }
+  ],
+  "compatibilityMatrix": {
+    "C1": { "C1": 9, "C2": -8, "C3": 4, "C4": -6 },
+    "C2": { "C1": -8, "C2": 7, "C3": 3, "C4": 2 },
+    "C3": { "C1": 4, "C2": 3, "C3": 8, "C4": 1 },
+    "C4": { "C1": -6, "C2": 2, "C3": 1, "C4": 8 }
+  },
+  "households": [
+    {
+      "id": "HH-001",
+      "residentName": "นายประสิทธิ์ จันทร์แก้ว",
+      "employeeId": "SCG-TS-1042",
+      "gender": "MALE",
+      "originDepartment": "PROD",
+      "currentDepartment": "PROD",
+      "shift": "DAY",
+      "householdSize": 4,
+      "hasYoungChildren": true,
+      "hasPets": true,
+      "lifestyleClusterId": "C4",
+      "unitId": "A-101",
+      "checkInDate": "2024-03-10",
+      "preference": "ต้องการบ้านเดี่ยวเลี้ยงสัตว์ได้ใกล้ซอยครอบครัว",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "A-101", "date": "2024-03-10", "note": "อนุมัติตามโควตาฝ่ายผลิต" }
+      ]
+    },
+    {
+      "id": "HH-002",
+      "residentName": "นางสาววรรณา สุขประเสริฐ",
+      "employeeId": "SCG-TS-1108",
+      "gender": "FEMALE",
+      "originDepartment": "QC",
+      "currentDepartment": "QC",
+      "shift": "DAY",
+      "householdSize": 3,
+      "hasYoungChildren": true,
+      "hasPets": false,
+      "lifestyleClusterId": "C2",
+      "unitId": "A-102",
+      "checkInDate": "2024-07-01",
+      "preference": "บ้านเดี่ยวสำหรับครอบครัวมีบุตรเล็ก",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "A-102", "date": "2024-07-01", "note": "เข้าพักพร้อมครอบครัว 3 คน" }
+      ]
+    },
+    {
+      "id": "HH-003",
+      "residentName": "นายสมเกียรติ ชูช่วย",
+      "employeeId": "SCG-TS-0985",
+      "gender": "MALE",
+      "originDepartment": "MAINT",
+      "currentDepartment": "MAINT",
+      "shift": "DAY",
+      "householdSize": 3,
+      "hasYoungChildren": false,
+      "hasPets": true,
+      "lifestyleClusterId": "C4",
+      "unitId": "A-103",
+      "checkInDate": "2023-11-15",
+      "preference": "บ้านเดี่ยวรับสัตว์เลี้ยงได้",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "A-103", "date": "2023-11-15", "note": "สิทธิ์เดิมฝ่ายซ่อมบำรุง" }
+      ]
+    },
+    {
+      "id": "HH-004",
+      "residentName": "นายมานะ รักงาน",
+      "employeeId": "SCG-TS-1021",
+      "gender": "MALE",
+      "originDepartment": "PROD",
+      "currentDepartment": "QC",
+      "shift": "DAY",
+      "householdSize": 3,
+      "hasYoungChildren": true,
+      "hasPets": false,
+      "lifestyleClusterId": "C2",
+      "unitId": "A-104",
+      "checkInDate": "2023-05-20",
+      "preference": "บ้านครอบครัว 3 คน (ย้ายสังกัดจากฝ่ายผลิตไปควบคุมคุณภาพ)",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "A-104", "date": "2023-05-20", "note": "ถือสิทธิ์แผนกต้นทาง: ฝ่ายผลิต" },
+        { "action": "โอนย้ายแผนก", "unitId": "A-104", "date": "2025-08-01", "note": "ย้ายไปฝ่ายควบคุมคุณภาพ แต่คงตัดโควตาแผนกต้นทาง (PROD)" }
+      ]
+    },
+    {
+      "id": "HH-005",
+      "residentName": "นายวิโรจน์ แซ่ลิ่ม",
+      "employeeId": "SCG-TS-1190",
+      "gender": "MALE",
+      "originDepartment": "LOG",
+      "currentDepartment": "LOG",
+      "shift": "NIGHT",
+      "householdSize": 2,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "lifestyleClusterId": "C1",
+      "unitId": "B-101",
+      "checkInDate": "2025-01-12",
+      "preference": "กะดึก ต้องการโซนเงียบช่วงกลางวัน",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "B-101", "date": "2025-01-12", "note": "เข้าพักคู่สมรส ไม่มีเด็กเล็ก" }
+      ]
+    },
+    {
+      "id": "HH-006",
+      "residentName": "นายอนุชา คงทอง",
+      "employeeId": "SCG-TS-1340",
+      "gender": "MALE",
+      "originDepartment": "PROD",
+      "currentDepartment": "PROD",
+      "shift": "NIGHT",
+      "householdSize": 1,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "lifestyleClusterId": "C1",
+      "unitId": "D1-201",
+      "checkInDate": "2025-04-02",
+      "preference": "กะดึก พักหอพักชาย",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "D1-201", "date": "2025-04-02", "note": "จัดสรรใกล้กลุ่มกะดึกชั้น 2" }
+      ]
+    },
+    {
+      "id": "HH-007",
+      "residentName": "นายสมชาย ใจดี",
+      "employeeId": "SCG-TS-1255",
+      "gender": "MALE",
+      "originDepartment": "PROD",
+      "currentDepartment": "PROD",
+      "shift": "NIGHT",
+      "householdSize": 1,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "lifestyleClusterId": "C1",
+      "unitId": "D1-203",
+      "checkInDate": "2024-09-01",
+      "preference": "ทำงานกะดึก ต้องการพักผ่อนช่วงกลางวัน",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "D1-203", "date": "2024-09-01", "note": "บัญชีตัวอย่างสำหรับสาธิตบทบาทพนักงานผู้พักอาศัย" }
+      ]
+    },
+    {
+      "id": "HH-008",
+      "residentName": "นายกิตติพงศ์ พรหมมา",
+      "employeeId": "SCG-TS-1412",
+      "gender": "MALE",
+      "originDepartment": "MAINT",
+      "currentDepartment": "MAINT",
+      "shift": "DAY",
+      "householdSize": 1,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "lifestyleClusterId": "C3",
+      "unitId": "D1-204",
+      "checkInDate": "2025-06-15",
+      "preference": "กะเช้า หอพักชาย",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "D1-204", "date": "2025-06-15", "note": "เข้าพักตามโควตาฝ่ายซ่อมบำรุง" }
+      ]
+    },
+    {
+      "id": "HH-009",
+      "residentName": "นายธีรวัฒน์ นาคสุข",
+      "employeeId": "SCG-TS-1488",
+      "gender": "MALE",
+      "originDepartment": "LOG",
+      "currentDepartment": "LOG",
+      "shift": "DAY",
+      "householdSize": 1,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "lifestyleClusterId": "C3",
+      "unitId": "D1-101",
+      "checkInDate": "2025-09-01",
+      "preference": "กะเช้า เน้นเดินทางสะดวก",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "D1-101", "date": "2025-09-01", "note": "เข้าพักหอพัก 1 ชั้น 1" }
+      ]
+    },
+    {
+      "id": "HH-010",
+      "residentName": "นายณัฐวุฒิ ศรีงาม",
+      "employeeId": "SCG-TS-1504",
+      "gender": "MALE",
+      "originDepartment": "QC",
+      "currentDepartment": "QC",
+      "shift": "ROTATING",
+      "householdSize": 1,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "lifestyleClusterId": "C1",
+      "unitId": "D1-103",
+      "checkInDate": "2025-10-10",
+      "preference": "กะหมุนเวียน ต้องการห้องชั้นล่าง",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "D1-103", "date": "2025-10-10", "note": "เข้าพักหอพัก 1 ชั้น 1" }
+      ]
+    },
+    {
+      "id": "HH-011",
+      "residentName": "นางสาวปิยะดา รัตนชัย",
+      "employeeId": "SCG-TS-1365",
+      "gender": "FEMALE",
+      "originDepartment": "QC",
+      "currentDepartment": "QC",
+      "shift": "DAY",
+      "householdSize": 1,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "lifestyleClusterId": "C3",
+      "unitId": "D2-201",
+      "checkInDate": "2025-02-01",
+      "preference": "กะเช้า หอพักหญิง",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "D2-201", "date": "2025-02-01", "note": "เข้าพักหอพักหญิงชั้น 2" }
+      ]
+    },
+    {
+      "id": "HH-012",
+      "residentName": "นางสาวสุนิสา แก้วมณี",
+      "employeeId": "SCG-TS-1420",
+      "gender": "FEMALE",
+      "originDepartment": "LOG",
+      "currentDepartment": "LOG",
+      "shift": "NIGHT",
+      "householdSize": 1,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "lifestyleClusterId": "C1",
+      "unitId": "D2-101",
+      "checkInDate": "2025-05-05",
+      "preference": "กะดึก ต้องการความเงียบช่วงกลางวัน",
+      "history": [
+        { "action": "เข้าพัก", "unitId": "D2-101", "date": "2025-05-05", "note": "เข้าพักหอพักหญิงชั้น 1" }
+      ]
+    }
+  ],
+  "pendingRequests": [
+    {
+      "id": "REQ-01",
+      "applicantName": "นายธนพล ศรีสุข",
+      "employeeId": "SCG-TS-1601",
+      "gender": "MALE",
+      "originDepartment": "PROD",
+      "currentDepartment": "PROD",
+      "shift": "NIGHT",
+      "householdSize": 1,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "requestedType": "DORM",
+      "lifestyleClusterId": "C1",
+      "preference": "ทำงานกะดึก ขอห้องพักโซนที่เงียบช่วงกลางวันและเดินไปโรงงานสะดวก",
+      "submittedAt": "2026-11-22",
+      "isRelocation": false,
+      "currentUnitId": null
+    },
+    {
+      "id": "REQ-02",
+      "applicantName": "นางสาวกานดา สุขเกษม",
+      "employeeId": "SCG-TS-1608",
+      "gender": "FEMALE",
+      "originDepartment": "QC",
+      "currentDepartment": "QC",
+      "shift": "DAY",
+      "householdSize": 1,
+      "hasYoungChildren": false,
+      "hasPets": false,
+      "requestedType": "DORM",
+      "lifestyleClusterId": "C3",
+      "preference": "พนักงานใหม่กะเช้า ขอบรรยากาศสงบและใกล้เพื่อนร่วมกะเดียวกัน",
+      "submittedAt": "2026-11-23",
+      "isRelocation": false,
+      "currentUnitId": null
+    },
+    {
+      "id": "REQ-03",
+      "applicantName": "นายประเสริฐ ทองคำ",
+      "employeeId": "SCG-TS-1589",
+      "gender": "MALE",
+      "originDepartment": "MAINT",
+      "currentDepartment": "MAINT",
+      "shift": "ROTATING",
+      "householdSize": 3,
+      "hasYoungChildren": true,
+      "hasPets": false,
+      "requestedType": "HOUSE",
+      "lifestyleClusterId": "C2",
+      "preference": "เข้าอยู่พร้อมภรรยาและลูกเล็ก ขอบ้านพักเดี่ยวที่ปลอดภัยและเดินทางเร็ว",
+      "submittedAt": "2026-11-21",
+      "isRelocation": false,
+      "currentUnitId": null
+    },
+    {
+      "id": "REQ-04",
+      "applicantName": "นายเอกชัย มีทรัพย์",
+      "employeeId": "SCG-TS-1615",
+      "gender": "MALE",
+      "originDepartment": "PROD",
+      "currentDepartment": "PROD",
+      "shift": "DAY",
+      "householdSize": 2,
+      "hasYoungChildren": false,
+      "hasPets": true,
+      "requestedType": "HOUSE",
+      "lifestyleClusterId": "C4",
+      "preference": "พักอาศัย 2 คนพร้อมสุนัข 1 ตัว ขอบ้านพักเดี่ยวที่อนุญาตให้เลี้ยงสัตว์",
+      "submittedAt": "2026-11-24",
+      "isRelocation": false,
+      "currentUnitId": null
+    }
+  ]
+}

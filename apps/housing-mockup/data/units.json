@@ -1,0 +1,476 @@
+[
+  {
+    "id": "A-101",
+    "zone": "บ้านเดี่ยว ซอย A (ครอบครัว)",
+    "building": "โซน A",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 4,
+    "distanceMeters": 420,
+    "petsAllowed": true,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 28, "y": 58, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "A-102", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "B-101", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "A-102",
+    "zone": "บ้านเดี่ยว ซอย A (ครอบครัว)",
+    "building": "โซน A",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 4,
+    "distanceMeters": 440,
+    "petsAllowed": false,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "MINOR_REPAIR",
+    "maintenanceNote": "ก๊อกอ่างล้างหน้าห้องน้ำหลังบ้านซึมเล็กน้อย (พักอาศัยได้ปกติ)",
+    "svg": { "x": 128, "y": 58, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "A-101", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "A-103", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "B-102", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "A-103",
+    "zone": "บ้านเดี่ยว ซอย A (ครอบครัว)",
+    "building": "โซน A",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 4,
+    "distanceMeters": 460,
+    "petsAllowed": true,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 228, "y": 58, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "A-102", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "A-104", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "B-103", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "A-104",
+    "zone": "บ้านเดี่ยว ซอย A (ครอบครัว)",
+    "building": "โซน A",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 4,
+    "distanceMeters": 480,
+    "petsAllowed": false,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 328, "y": 58, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "A-103", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "A-105", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "B-104", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "A-105",
+    "zone": "บ้านเดี่ยว ซอย A (ครอบครัว)",
+    "building": "โซน A",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 4,
+    "distanceMeters": 495,
+    "petsAllowed": false,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 428, "y": 58, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "A-104", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "B-105", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "B-101",
+    "zone": "บ้านเดี่ยว ซอย B (ทั่วไป/กะงาน)",
+    "building": "โซน B",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 3,
+    "distanceMeters": 390,
+    "petsAllowed": false,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 28, "y": 184, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "B-102", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "A-101", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "B-102",
+    "zone": "บ้านเดี่ยว ซอย B (ทั่วไป/กะงาน)",
+    "building": "โซน B",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 3,
+    "distanceMeters": 405,
+    "petsAllowed": false,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "MAJOR_REPAIR",
+    "maintenanceNote": "กำลังซ่อมโครงหลังคาและเปลี่ยนท่อเมนประปา งดจัดสรรชั่วคราว",
+    "svg": { "x": 128, "y": 184, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "B-101", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "B-103", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "A-102", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "B-103",
+    "zone": "บ้านเดี่ยว ซอย B (ทั่วไป/กะงาน)",
+    "building": "โซน B",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 3,
+    "distanceMeters": 420,
+    "petsAllowed": false,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "RESERVED",
+    "maintenanceStatus": "NORMAL",
+    "reservedNote": "จองรอพนักงานฝ่ายซ่อมบำรุงเข้าพักวันที่ 1 ธ.ค. 2569",
+    "svg": { "x": 228, "y": 184, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "B-102", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "B-104", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "A-103", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "B-104",
+    "zone": "บ้านเดี่ยว ซอย B (ทั่วไป/กะงาน)",
+    "building": "โซน B",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 3,
+    "distanceMeters": 370,
+    "petsAllowed": false,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 328, "y": 184, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "B-103", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "B-105", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "A-104", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "B-105",
+    "zone": "บ้านเดี่ยว ซอย B (ทั่วไป/กะงาน)",
+    "building": "โซน B",
+    "floor": 1,
+    "type": "HOUSE",
+    "typeLabel": "บ้านพักเดี่ยว",
+    "capacity": 3,
+    "distanceMeters": 350,
+    "petsAllowed": false,
+    "genderPolicy": "ALL",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 428, "y": 184, "w": 88, "h": 70 },
+    "adjacencies": [
+      { "unitId": "B-104", "relation": "รั้วติดกัน", "weight": 0.9 },
+      { "unitId": "A-105", "relation": "ฝั่งตรงข้ามซอย", "weight": 0.4 }
+    ]
+  },
+  {
+    "id": "D1-201",
+    "zone": "หอพักชาย อาคาร 1",
+    "building": "หอพัก 1",
+    "floor": 2,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักชาย",
+    "capacity": 1,
+    "distanceMeters": 260,
+    "petsAllowed": false,
+    "genderPolicy": "MALE",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 560, "y": 58, "w": 96, "h": 62 },
+    "adjacencies": [
+      { "unitId": "D1-202", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-101", "relation": "ชั้นล่างตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D1-202",
+    "zone": "หอพักชาย อาคาร 1",
+    "building": "หอพัก 1",
+    "floor": 2,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักชาย",
+    "capacity": 1,
+    "distanceMeters": 265,
+    "petsAllowed": false,
+    "genderPolicy": "MALE",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 668, "y": 58, "w": 96, "h": 62 },
+    "adjacencies": [
+      { "unitId": "D1-201", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-203", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-102", "relation": "ชั้นล่างตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D1-203",
+    "zone": "หอพักชาย อาคาร 1",
+    "building": "หอพัก 1",
+    "floor": 2,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักชาย",
+    "capacity": 1,
+    "distanceMeters": 270,
+    "petsAllowed": false,
+    "genderPolicy": "MALE",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "MINOR_REPAIR",
+    "maintenanceNote": "แอร์เสียงดังช่วงเปิดใหม่ (ยังพักอาศัยได้ปกติ)",
+    "svg": { "x": 776, "y": 58, "w": 96, "h": 62 },
+    "adjacencies": [
+      { "unitId": "D1-202", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-204", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-103", "relation": "ชั้นล่างตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D1-204",
+    "zone": "หอพักชาย อาคาร 1",
+    "building": "หอพัก 1",
+    "floor": 2,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักชาย",
+    "capacity": 1,
+    "distanceMeters": 275,
+    "petsAllowed": false,
+    "genderPolicy": "MALE",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 884, "y": 58, "w": 96, "h": 62 },
+    "adjacencies": [
+      { "unitId": "D1-203", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-104", "relation": "ชั้นล่างตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D1-101",
+    "zone": "หอพักชาย อาคาร 1",
+    "building": "หอพัก 1",
+    "floor": 1,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักชาย",
+    "capacity": 1,
+    "distanceMeters": 240,
+    "petsAllowed": false,
+    "genderPolicy": "MALE",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 560, "y": 134, "w": 96, "h": 62 },
+    "adjacencies": [
+      { "unitId": "D1-102", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-201", "relation": "ชั้นบนตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D1-102",
+    "zone": "หอพักชาย อาคาร 1",
+    "building": "หอพัก 1",
+    "floor": 1,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักชาย",
+    "capacity": 1,
+    "distanceMeters": 245,
+    "petsAllowed": false,
+    "genderPolicy": "MALE",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 668, "y": 134, "w": 96, "h": 62 },
+    "adjacencies": [
+      { "unitId": "D1-101", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-103", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-202", "relation": "ชั้นบนตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D1-103",
+    "zone": "หอพักชาย อาคาร 1",
+    "building": "หอพัก 1",
+    "floor": 1,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักชาย",
+    "capacity": 1,
+    "distanceMeters": 250,
+    "petsAllowed": false,
+    "genderPolicy": "MALE",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "HAZARDOUS",
+    "maintenanceNote": "พบเคสอันตราย: ปลั๊กไฟติดผนังมีประกายไฟและกลิ่นไหม้",
+    "svg": { "x": 776, "y": 134, "w": 96, "h": 62 },
+    "adjacencies": [
+      { "unitId": "D1-102", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-104", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-203", "relation": "ชั้นบนตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D1-104",
+    "zone": "หอพักชาย อาคาร 1",
+    "building": "หอพัก 1",
+    "floor": 1,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักชาย",
+    "capacity": 1,
+    "distanceMeters": 230,
+    "petsAllowed": false,
+    "genderPolicy": "MALE",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 884, "y": 134, "w": 96, "h": 62 },
+    "adjacencies": [
+      { "unitId": "D1-103", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D1-204", "relation": "ชั้นบนตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D2-201",
+    "zone": "หอพักหญิง อาคาร 2",
+    "building": "หอพัก 2",
+    "floor": 2,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักหญิง",
+    "capacity": 1,
+    "distanceMeters": 290,
+    "petsAllowed": false,
+    "genderPolicy": "FEMALE",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "URGENT",
+    "maintenanceNote": "น้ำรั่วซึมใต้ซิงค์ล้างจาน แจ้งด่วนแล้ว",
+    "svg": { "x": 560, "y": 248, "w": 132, "h": 54 },
+    "adjacencies": [
+      { "unitId": "D2-202", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D2-101", "relation": "ชั้นล่างตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D2-202",
+    "zone": "หอพักหญิง อาคาร 2",
+    "building": "หอพัก 2",
+    "floor": 2,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักหญิง",
+    "capacity": 1,
+    "distanceMeters": 295,
+    "petsAllowed": false,
+    "genderPolicy": "FEMALE",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 704, "y": 248, "w": 132, "h": 54 },
+    "adjacencies": [
+      { "unitId": "D2-201", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D2-203", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D2-102", "relation": "ชั้นล่างตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D2-203",
+    "zone": "หอพักหญิง อาคาร 2",
+    "building": "หอพัก 2",
+    "floor": 2,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักหญิง",
+    "capacity": 1,
+    "distanceMeters": 300,
+    "petsAllowed": false,
+    "genderPolicy": "FEMALE",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 848, "y": 248, "w": 132, "h": 54 },
+    "adjacencies": [
+      { "unitId": "D2-202", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D2-103", "relation": "ชั้นล่างตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D2-101",
+    "zone": "หอพักหญิง อาคาร 2",
+    "building": "หอพัก 2",
+    "floor": 1,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักหญิง",
+    "capacity": 1,
+    "distanceMeters": 270,
+    "petsAllowed": false,
+    "genderPolicy": "FEMALE",
+    "occupancyStatus": "OCCUPIED",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 560, "y": 314, "w": 132, "h": 54 },
+    "adjacencies": [
+      { "unitId": "D2-102", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D2-201", "relation": "ชั้นบนตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D2-102",
+    "zone": "หอพักหญิง อาคาร 2",
+    "building": "หอพัก 2",
+    "floor": 1,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักหญิง",
+    "capacity": 1,
+    "distanceMeters": 275,
+    "petsAllowed": false,
+    "genderPolicy": "FEMALE",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 704, "y": 314, "w": 132, "h": 54 },
+    "adjacencies": [
+      { "unitId": "D2-101", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D2-103", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D2-202", "relation": "ชั้นบนตรงกัน", "weight": 0.7 }
+    ]
+  },
+  {
+    "id": "D2-103",
+    "zone": "หอพักหญิง อาคาร 2",
+    "building": "หอพัก 2",
+    "floor": 1,
+    "type": "DORM",
+    "typeLabel": "ห้องพักหอพักหญิง",
+    "capacity": 1,
+    "distanceMeters": 265,
+    "petsAllowed": false,
+    "genderPolicy": "FEMALE",
+    "occupancyStatus": "VACANT",
+    "maintenanceStatus": "NORMAL",
+    "svg": { "x": 848, "y": 314, "w": 132, "h": 54 },
+    "adjacencies": [
+      { "unitId": "D2-102", "relation": "ผนังติดกัน", "weight": 1.0 },
+      { "unitId": "D2-203", "relation": "ชั้นบนตรงกัน", "weight": 0.7 }
+    ]
+  }
+]

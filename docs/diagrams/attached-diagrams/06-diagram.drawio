@@ -1,0 +1,58 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device"><diagram id="page-6" name="06 กรอบการประเมินผล">
+    <mxGraphModel dx="1680" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="860" math="0" shadow="0" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;ภาพที่ 9.6 แผนภาพกรอบการประเมินผลและการตรวจสอบระบบ&lt;/b&gt;" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=23;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="5" width="1640" height="36" />
+        </mxCell>
+        <mxCell id="subtitle" value="(System Evaluation and Verification Framework)" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#64748b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="42" width="1640" height="28" />
+        </mxCell>
+        <mxCell id="data" value="&lt;b&gt;ชุดข้อมูลทดสอบและการตั้งค่า (Test Datasets &amp;amp; Configurations)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px&quot;&gt;ชุดข้อมูลสังเคราะห์ / ข้อมูลจริงที่ได้รับอนุญาต / ชุดข้อความภาษาไทย 200–300 ข้อความพร้อมคำตอบมาตรฐานที่ผู้ดูแลรับรอง&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=19;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="170" y="100" width="1340" height="85" />
+        </mxCell>
+        <mxCell id="eval0" value="&lt;b&gt;1. การจัดกลุ่มครัวเรือน&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;(Clustering Evaluation)&lt;br&gt;&lt;br&gt;วิธีทดสอบ:&lt;br&gt;• ทดลองหลายอัลกอริทึม/K&lt;br&gt;• เปรียบเทียบกับการแบ่งตามกฎ&lt;br&gt;&lt;br&gt;ตัวชี้วัด (Metrics):&lt;br&gt;• ค่า Silhouette Score&lt;br&gt;• ความคงที่เมื่อเปลี่ยนค่าเริ่มต้น&lt;br&gt;• ความหมายของกลุ่มตามที่ผู้ดูแลรับรอง&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;align=left;verticalAlign=top;spacingTop=20;spacingLeft=22;arcSize=22;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="265" width="395" height="420" />
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.125;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="data" target="eval0">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="eval1" value="&lt;b&gt;2. การจัดสรรหลายวัตถุประสงค์&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;(Allocation Optimization)&lt;br&gt;&lt;br&gt;วิธีทดสอบ:&lt;br&gt;• เปรียบเทียบกับวิธีฐานลำดับคำขอ&lt;br&gt;• ทดสอบหลายขนาดข้อมูล/ค่าเริ่มต้น&lt;br&gt;&lt;br&gt;ตัวชี้วัด (Metrics):&lt;br&gt;• การละเมิดข้อจำกัด&lt;br&gt;• คะแนนความเข้ากันได้&lt;br&gt;• ความเป็นธรรมระหว่างกลุ่ม&lt;br&gt;• ระยะทาง / จำนวนการย้าย&lt;br&gt;• เวลาประมวลผล&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;align=left;verticalAlign=top;spacingTop=20;spacingLeft=22;arcSize=22;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="440" y="265" width="395" height="420" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.375;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="data" target="eval1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="eval2" value="&lt;b&gt;3. แบบจำลองภาษาแจ้งซ่อม&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;(LLM Evaluation)&lt;br&gt;&lt;br&gt;วิธีทดสอบ:&lt;br&gt;• เปรียบเทียบ LLM อย่างน้อย 3 ตัว&lt;br&gt;• ทั้ง Zero-shot และ Few-shot&lt;br&gt;&lt;br&gt;ตัวชี้วัด (Metrics):&lt;br&gt;• ความถูกต้องรายช่องข้อมูล 4 ช่อง&lt;br&gt;• ค่าเรียกคืน (Recall) เคสอันตราย&lt;br&gt;• สัดส่วนผลลัพธ์ในรูปแบบถูกต้อง&lt;br&gt;• เวลาตอบสนอง&lt;br&gt;• ค่าใช้จ่ายต่อข้อความ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;align=left;verticalAlign=top;spacingTop=20;spacingLeft=22;arcSize=22;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="860" y="265" width="395" height="420" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.625;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="data" target="eval2">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="eval3" value="&lt;b&gt;4. การตรวจปัญหาเกิดซ้ำ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;(Recurring Issues)&lt;br&gt;&lt;br&gt;วิธีทดสอบ:&lt;br&gt;• ผสานข้อความ + ตำแหน่ง + เวลา&lt;br&gt;• ทดสอบกับข้อมูลในพื้นที่เดียวกัน&lt;br&gt;&lt;br&gt;ตัวชี้วัด (Metrics):&lt;br&gt;• เปรียบเทียบกับชุดตัวอย่าง&lt;br&gt;  ที่ผู้ดูแลรับรอง (Ground truth)&lt;br&gt;• ความแม่นยำในการจัดกลุ่มปัญหาซ้ำ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;align=left;verticalAlign=top;spacingTop=20;spacingLeft=22;arcSize=22;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1280" y="265" width="395" height="420" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.875;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="data" target="eval3">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="audit" value="&lt;b&gt;การจัดเก็บผลเพื่อตรวจสอบและทำซ้ำได้ (Auditability &amp;amp; Reproducibility)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;บันทึกชุดข้อมูลที่ใช้ทดสอบ, ค่าเริ่มต้น/พารามิเตอร์, รุ่นแบบจำลอง/บริการ (Model Version) และผลการทดลองทั้งหมดอย่างเป็นระบบ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="170" y="770" width="1340" height="75" />
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.125;entryY=0;" edge="1" parent="1" source="eval0" target="audit">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.375;entryY=0;" edge="1" parent="1" source="eval1" target="audit">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.625;entryY=0;" edge="1" parent="1" source="eval2" target="audit">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.875;entryY=0;" edge="1" parent="1" source="eval3" target="audit">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,540 @@
+<mxfile host="app.diagrams.net" pages="6">
+  <diagram id="page-1" name="01 สถาปัตยกรรมระบบ">
+    <mxGraphModel dx="2227" dy="1016" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="1000" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=23;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;สถาปัตยกรรมระบบบริหารที่พักอาศัยสวัสดิการ&lt;/b&gt;" vertex="1">
+          <mxGeometry height="36" width="1280" x="20" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=18;fontColor=#64748b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="(Workforce housing system architecture)" vertex="1">
+          <mxGeometry height="28" width="1280" x="20" y="42" as="geometry" />
+        </mxCell>
+        <mxCell id="users" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;ผู้ใช้งาน (Users)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ผู้ดูแลระบบ / ผู้พักอาศัย / ผู้ดูรายงาน&lt;/span&gt;" vertex="1">
+          <mxGeometry height="75" width="760" x="280" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="web" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;เว็บแอปพลิเคชัน (Web application)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ข้อมูลที่พัก, แผนผัง, ตรวจทานการจัดสรร และแดชบอร์ดงานซ่อมบำรุง&lt;/span&gt;" vertex="1">
+          <mxGeometry height="75" width="760" x="280" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="backend" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=20;fontColor=#ffffff;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;ส่วนหลังบ้าน + API (Backend + API)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;การควบคุมการเข้าถึง, กฎทางธุรกิจ และการยืนยันโดยผู้ดูแลระบบ&lt;br&gt;ตรวจสอบสิทธิ์และความจุของบ้านพักก่อนบันทึกการจัดสรร&lt;/span&gt;" vertex="1">
+          <mxGeometry height="105" width="760" x="280" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="allocation" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=17;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;ปัญญาประดิษฐ์แนะนำการจัดสรร&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px&quot;&gt;(Allocation AI)&lt;br&gt;จัดกลุ่มวิถีชีวิตครัวเรือน&lt;br&gt;การหาค่าเหมาะที่สุดหลายวัตถุประสงค์&lt;br&gt;ความเป็นธรรม + คำอธิบายผล&lt;br&gt;ส่งคืนทางเลือกการจัดสรร&lt;/span&gt;" vertex="1">
+          <mxGeometry height="185" width="285" x="40" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="llm" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=17;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;โมเดลภาษาสำหรับงานซ่อม&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px&quot;&gt;(Maintenance LLM)&lt;br&gt;โมเดลที่มีอยู่ + Prompting&lt;br&gt;สกัดข้อมูลงานซ่อม 4 ช่อง&lt;br&gt;ประเมินความเร่งด่วนตามความปลอดภัย&lt;br&gt;ระบบสำรองให้กรอกเอง&lt;/span&gt;" vertex="1">
+          <mxGeometry height="185" width="285" x="360" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="recurring" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=17;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;ปัญหาเกิดซ้ำ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px&quot;&gt;(Recurring issues)&lt;br&gt;ข้อความแจ้งซ่อม + ตำแหน่ง&lt;br&gt;วิเคราะห์เวลาและความคล้ายคลึง&lt;br&gt;ส่งคืนรายการคำร้องที่เกี่ยวข้อง&lt;br&gt;ผู้ดูแลระบบตรวจทานการจัดกลุ่ม&lt;/span&gt;" vertex="1">
+          <mxGeometry height="185" width="285" x="680" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="jobs" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=17;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;งานตามเวลา&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px&quot;&gt;(Scheduled jobs)&lt;br&gt;รายการตรวจบำรุงรักษาเชิงป้องกัน&lt;br&gt;สรุปอีเมลประจำวัน&lt;br&gt;จองรายการก่อนส่ง&lt;br&gt;จำกัดรอบลองใหม่ + บันทึก Log&lt;/span&gt;" vertex="1">
+          <mxGeometry height="185" width="285" x="1000" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="db" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;ฐานข้อมูลเชิงสัมพันธ์ (Relational database)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;บ้าน / ห้อง, ความจุ, ครัวเรือน, การพักอาศัย, โควตา และหน่วยข้างเคียง&lt;br&gt;คำร้อง, ความเร่งด่วน, ผลลัพธ์ AI, ประวัติตรวจทาน, การตรวจเช็ก และ Log อีเมล&lt;/span&gt;" vertex="1">
+          <mxGeometry height="105" width="1245" x="40" y="835" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=monospace;fontSize=16;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" value="&lt;b&gt;การตรวจสอบโดยมนุษย์: ผู้ดูแลยืนยันการจัดสรร; ผู้พักตรวจสอบข้อมูลแจ้งซ่อม&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;ลูกศรแสดงการแลกเปลี่ยนข้อมูล เส้นประแสดงการเรียกงานตามเวลา บริการ AI ใช้งานข้อมูลผ่านส่วนหลังบ้าน&lt;/span&gt;" vertex="1">
+          <mxGeometry height="45" width="1280" x="20" y="950" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" edge="1" parent="1" source="users" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=monospace;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" target="web" value="การกระทำ / การดูข้อมูล">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="web" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=monospace;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" target="backend" value="API ตรวจสอบสิทธิ์">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="backend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=monospace;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.2;exitY=1;entryX=0.5;entryY=0;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" target="allocation" value="คุณลักษณะ + กฎเกณฑ์">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="backend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=monospace;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.4;exitY=1;entryX=0.5;entryY=0;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" target="llm" value="ข้อความแจ้งซ่อมภาษาไทย">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="backend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=monospace;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.6;exitY=1;entryX=0.5;entryY=0;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" target="recurring" value="ข้อความ + ตำแหน่ง">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="backend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=monospace;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.8;exitY=1;entryX=0.5;entryY=0;dashed=1;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" target="jobs" value="เรียก API ตามกำหนดเวลา">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="database-link" edge="1" parent="1" source="backend" style="edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;entryX=0;entryY=0.5;endArrow=classic;strokeColor=#475569;strokeWidth=2;fontFamily=monospace;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3Dmonospace;" target="db">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="15" y="407" />
+              <mxPoint x="15" y="887" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-2" name="02 จัดสรรที่พัก (ภาพ 2)">
+    <mxGraphModel dx="1320" dy="1500" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="1500" math="0" shadow="0" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;กระบวนการแนะนำจัดสรรที่พัก&lt;/b&gt;" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=23;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="5" width="1280" height="36" />
+        </mxCell>
+        <mxCell id="subtitle" value="(Housing allocation activity)" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#64748b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="42" width="1280" height="28" />
+        </mxCell>
+        <mxCell id="start" value="" style="ellipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="340" y="90" width="45" height="45" />
+        </mxCell>
+        <mxCell id="input" value="&lt;b&gt;[หลังบ้าน] โหลดข้อมูลบ้านพักที่ได้รับอนุมัติ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ครัวเรือน, สิทธิ์, โควตา, ความจุ และหน่วยข้างเคียง&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="180" width="650" height="95" />
+        </mxCell>
+        <mxCell id="cluster" value="&lt;b&gt;[AI] จัดกลุ่มวิถีชีวิตครัวเรือน&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;เตรียมคุณลักษณะและตีความกลุ่มพฤติกรรม&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="330" width="650" height="90" />
+        </mxCell>
+        <mxCell id="opt" value="&lt;b&gt;[AI] การหาค่าเหมาะที่สุดหลายวัตถุประสงค์&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ความเข้ากันได้, ระยะทาง, การย้ายผู้พัก และความเป็นธรรม&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="470" width="650" height="95" />
+        </mxCell>
+        <mxCell id="feasible" value="&lt;b&gt;มีทางเลือกจัดสรร&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ที่ผ่านข้อจำกัดหรือไม่?&lt;/span&gt;" style="shape=rhombus;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="620" width="600" height="125" />
+        </mxCell>
+        <mxCell id="none" value="&lt;b&gt;อธิบายสาเหตุของข้อจำกัด&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ไม่มีการบันทึกการจัดสรร&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="845" y="635" width="410" height="95" />
+        </mxCell>
+        <mxCell id="none_end" value="" style="shape=doubleEllipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1028" y="780" width="45" height="45" />
+        </mxCell>
+        <mxCell id="approve" value="&lt;b&gt;ตรวจทานทางเลือก + เหตุผลประกอบ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ยืนยันการจัดสรรหรือไม่?&lt;/span&gt;" style="shape=rhombus;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="820" width="600" height="140" />
+        </mxCell>
+        <mxCell id="revise" value="&lt;b&gt;ปรับข้อมูลนำเข้า&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;หรือกฎเกณฑ์ แล้วประมวลผลใหม่&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="845" y="842" width="410" height="95" />
+        </mxCell>
+        <mxCell id="valid" value="&lt;b&gt;ตรวจสอบข้อมูลล่าสุดซ้ำ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;สิทธิ์, ความจุ และโควตา&lt;br&gt;ยังถูกต้องหรือไม่?&lt;/span&gt;" style="shape=rhombus;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="1030" width="600" height="145" />
+        </mxCell>
+        <mxCell id="refresh" value="&lt;b&gt;รีเฟรชข้อมูล&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;และคำนวณทางเลือกใหม่&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="845" y="1055" width="410" height="95" />
+        </mxCell>
+        <mxCell id="save" value="&lt;b&gt;บันทึกการจัดสรรที่ได้รับการยืนยัน&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;บันทึกในธุรกรรมเดียว + ประวัติการตัดสินใจ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="1250" width="650" height="95" />
+        </mxCell>
+        <mxCell id="end" value="" style="shape=doubleEllipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="340" y="1405" width="45" height="45" />
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="start" target="input">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="input" target="cluster">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="cluster" target="opt">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="opt" target="feasible">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="none" target="none_end">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="save" target="end">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="[ใช่ / Yes]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="feasible" target="approve">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="[ยืนยัน / Confirm]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="approve" target="valid">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" value="[ถูกต้อง / Valid]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="valid" target="save">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" value="[ไม่ใช่ / No]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="feasible" target="none">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="[ปรับแก้ / Revise]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="approve" target="revise">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="[ข้อมูลเปลี่ยน / Changed]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="valid" target="refresh">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="revise" target="input">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1300" y="890" />
+              <mxPoint x="1300" y="227" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="refresh" target="opt">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1275" y="1102" />
+              <mxPoint x="1275" y="517" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-3" name="03 จัดสรรที่พัก (ภาพ 3)">
+    <mxGraphModel dx="1320" dy="1500" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="1500" math="0" shadow="0" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;กระบวนการแนะนำจัดสรรที่พัก&lt;/b&gt;" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=23;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="5" width="1280" height="36" />
+        </mxCell>
+        <mxCell id="subtitle" value="(Housing allocation activity)" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#64748b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="42" width="1280" height="28" />
+        </mxCell>
+        <mxCell id="start" value="" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="340" y="90" width="45" height="45" />
+        </mxCell>
+        <mxCell id="input" value="&lt;b&gt;โหลดข้อมูลบ้านพักที่ได้รับอนุมัติ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ครัวเรือน, สิทธิ์, โควตา, ความจุ และหน่วยข้างเคียง&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="180" width="650" height="95" />
+        </mxCell>
+        <mxCell id="cluster" value="&lt;b&gt;[AI] จัดกลุ่มวิถีชีวิตครัวเรือน&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;เตรียมคุณลักษณะและตีความกลุ่มพฤติกรรม&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="330" width="650" height="90" />
+        </mxCell>
+        <mxCell id="opt" value="&lt;b&gt;[AI] การหาค่าเหมาะที่สุดหลายวัตถุประสงค์&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ความเข้ากันได้, ระยะทาง, การย้ายผู้พัก และความเป็นธรรม&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="470" width="650" height="95" />
+        </mxCell>
+        <mxCell id="feasible" value="&lt;b&gt;มีทางเลือกจัดสรร&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ที่ผ่านข้อจำกัดหรือไม่?&lt;/span&gt;" style="shape=rhombus;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="620" width="600" height="125" />
+        </mxCell>
+        <mxCell id="none" value="&lt;b&gt;อธิบายสาเหตุของข้อจำกัด&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ไม่มีการบันทึกการจัดสรร&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="845" y="635" width="410" height="95" />
+        </mxCell>
+        <mxCell id="none_end" value="" style="ellipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1028" y="780" width="45" height="45" />
+        </mxCell>
+        <mxCell id="approve" value="&lt;b&gt;ตรวจทานทางเลือก + เหตุผลประกอบ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ยืนยันการจัดสรรหรือไม่?&lt;/span&gt;" style="shape=rhombus;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="820" width="600" height="140" />
+        </mxCell>
+        <mxCell id="revise" value="&lt;b&gt;ปรับข้อมูลนำเข้า&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;หรือกฎเกณฑ์ แล้วประมวลผลใหม่&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="845" y="842" width="410" height="95" />
+        </mxCell>
+        <mxCell id="valid" value="&lt;b&gt;ตรวจสอบข้อมูลล่าสุดซ้ำ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;สิทธิ์, ความจุ และโควตา&lt;br&gt;ยังถูกต้องหรือไม่?&lt;/span&gt;" style="shape=rhombus;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="1030" width="600" height="145" />
+        </mxCell>
+        <mxCell id="refresh" value="&lt;b&gt;รีเฟรชข้อมูล&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;และคำนวณทางเลือกใหม่&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="845" y="1055" width="410" height="95" />
+        </mxCell>
+        <mxCell id="save" value="&lt;b&gt;[หลังบ้าน] บันทึกการจัดสรรที่ได้รับการยืนยัน&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;บันทึกในธุรกรรมเดียว + ประวัติการตัดสินใจ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="1250" width="650" height="95" />
+        </mxCell>
+        <mxCell id="end" value="" style="ellipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#111111;strokeWidth=1.5;fillColor=#ffffff;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="340" y="1405" width="45" height="45" />
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="start" target="input">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="input" target="cluster">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="cluster" target="opt">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="opt" target="feasible">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="none" target="none_end">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="save" target="end">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="[ใช่ / Yes]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="feasible" target="approve">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="[ยืนยัน / Confirm]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="approve" target="valid">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" value="[ถูกต้อง / Valid]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="valid" target="save">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" value="[ไม่ใช่ / No]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="feasible" target="none">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="[ปรับแก้ / Revise]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="approve" target="revise">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="[ข้อมูลเปลี่ยน / Changed]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="valid" target="refresh">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="revise" target="input">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1300" y="890" />
+              <mxPoint x="1300" y="227" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="refresh" target="opt">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1275" y="1102" />
+              <mxPoint x="1275" y="517" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-4" name="04 ปัญหาเกิดซ้ำและแผนผัง">
+    <mxGraphModel dx="1380" dy="1250" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1380" pageHeight="1250" math="0" shadow="0" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;ภาพที่ 9.4 Activity Diagram กระบวนการผสานข้อความกับตำแหน่งและการแสดงผลบนผัง&lt;/b&gt;" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=23;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="5" width="1340" height="36" />
+        </mxCell>
+        <mxCell id="subtitle" value="(Recurring issue detection &amp;amp; spatial-text fusion activity)" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#64748b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="42" width="1340" height="28" />
+        </mxCell>
+        <mxCell id="start" value="" style="ellipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="357" y="90" width="45" height="45" />
+        </mxCell>
+        <mxCell id="collect" value="&lt;b&gt;รวบรวมข้อมูลคำร้องแจ้งซ่อม&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ข้อความแจ้งซ่อม, ประเภทปัญหา, เวลา และตำแหน่ง (บ้านหรือโซน)&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="185" width="680" height="95" />
+        </mxCell>
+        <mxCell id="analyse" value="&lt;b&gt;วิเคราะห์ความคล้ายของข้อความร่วมกับตำแหน่งและเวลา&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ตรวจวัดความคล้ายคลึงเชิงข้อความ + ความใกล้ชิดของพื้นที่และช่วงเวลา&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="335" width="680" height="95" />
+        </mxCell>
+        <mxCell id="decision" value="&lt;b&gt;พบกลุ่มปัญหา&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ที่เกิดซ้ำในพื้นที่เดียวกันหรือไม่?&lt;/span&gt;" style="shape=rhombus;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="90" y="485" width="580" height="135" />
+        </mxCell>
+        <mxCell id="normal" value="&lt;b&gt;แสดงคำร้องตามสถานะปกติ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;แสดงบนแผนผังโดยไม่มีการจัดกลุ่มปัญหาซ้ำ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="910" y="505" width="430" height="95" />
+        </mxCell>
+        <mxCell id="normal_end" value="" style="shape=doubleEllipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1103" y="660" width="45" height="45" />
+        </mxCell>
+        <mxCell id="group" value="&lt;b&gt;จัดกลุ่มปัญหาเกิดซ้ำและระบุเหตุผล&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ระบุรายการต้นทาง, ระดับความเร่งด่วน และเหตุผลการจัดกลุ่ม&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="700" width="680" height="95" />
+        </mxCell>
+        <mxCell id="map" value="&lt;b&gt;แสดงกลุ่มปัญหาที่ควรติดตามบนแผนผัง&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;แสดงแยกจากผลการจัดสรรและกลุ่มครัวเรือน เพื่อความชัดเจนในการตีความ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="860" width="680" height="100" />
+        </mxCell>
+        <mxCell id="review" value="&lt;b&gt;ตรวจสอบความสัมพันธ์ของปัญหาก่อนนำไปใช้&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ไม่มีการรวมคำร้องหรือปิดงานอัตโนมัติ (การตัดสินใจขึ้นกับผู้ดูแล)&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="1030" width="680" height="100" />
+        </mxCell>
+        <mxCell id="end" value="" style="shape=doubleEllipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="357" y="1180" width="45" height="45" />
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="start" target="collect">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="collect" target="analyse">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="analyse" target="decision">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="normal" target="normal_end">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="group" target="map">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="map" target="review">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="review" target="end">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e7" value="[ไม่พบ / No]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="decision" target="normal">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" value="[พบ / Yes]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="decision" target="group">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-5" name="05 ตรวจเชิงป้องกันและงานตามเวลา">
+    <mxGraphModel dx="1380" dy="1420" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1380" pageHeight="1420" math="0" shadow="0" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;ภาพที่ 9.5 Activity Diagram กระบวนการตรวจเชิงป้องกันและงานตามเวลา&lt;/b&gt;" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=23;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="5" width="1340" height="36" />
+        </mxCell>
+        <mxCell id="subtitle" value="(Preventive maintenance &amp;amp; scheduled job activity)" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#64748b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="42" width="1340" height="28" />
+        </mxCell>
+        <mxCell id="start" value="" style="ellipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="357" y="90" width="45" height="45" />
+        </mxCell>
+        <mxCell id="begin" value="&lt;b&gt;เริ่มทำงานตามรอบที่กำหนด&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ทำงานอัตโนมัติร่วมกับส่วนหลังบ้านโดยไม่ต้องเปิดเว็บ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="185" width="680" height="95" />
+        </mxCell>
+        <mxCell id="query" value="&lt;b&gt;ค้นหารายการจากฐานข้อมูล&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;รวมงานตรวจใกล้/เกินกำหนด และงานซ่อมที่ไม่เปลี่ยนสถานะเกินเกณฑ์&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="335" width="680" height="95" />
+        </mxCell>
+        <mxCell id="has" value="&lt;b&gt;มีรายการตรวจหรือ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;งานซ่อมที่ต้องสรุปหรือไม่?&lt;/span&gt;" style="shape=rhombus;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="100" y="480" width="560" height="135" />
+        </mxCell>
+        <mxCell id="skip" value="&lt;b&gt;ข้ามการส่งและบันทึกผล&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ไม่มีรายการต้องส่ง รายการค้างยกไปสรุปวันถัดไป&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="890" y="500" width="445" height="95" />
+        </mxCell>
+        <mxCell id="side_end" value="" style="shape=doubleEllipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1090" y="650" width="45" height="45" />
+        </mxCell>
+        <mxCell id="reserve" value="&lt;b&gt;ตรวจสอบอีเมลซ้ำ และ &amp;quot;จองงานก่อนส่ง&amp;quot;&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;กำหนดคีย์ตามประเภท/ผู้รับ/วัน ป้องกันตัวเรียกงานส่งซ้ำซ้อน&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="690" width="680" height="95" />
+        </mxCell>
+        <mxCell id="email" value="&lt;b&gt;จัดทำสรุปประจำวัน และเรียกบริการส่งอีเมล&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;ส่งอีเมลสรุปแบบเดียวไปยังกล่องอีเมลกลางของผู้ดูแล&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="840" width="680" height="95" />
+        </mxCell>
+        <mxCell id="success" value="&lt;b&gt;การส่งอีเมล&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;สำเร็จหรือไม่?&lt;/span&gt;" style="shape=rhombus;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="140" y="985" width="480" height="135" />
+        </mxCell>
+        <mxCell id="retry" value="&lt;b&gt;ลองส่งใหม่ (ไม่เกิน 2 ครั้งเพิ่มเติม)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;หากผลไม่แน่ชัด ให้พักงานและบันทึก Error Log ให้ผู้ดูแลตรวจ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="850" y="1005" width="510" height="95" />
+        </mxCell>
+        <mxCell id="save" value="&lt;b&gt;[หลังบ้าน] บันทึกผลสำเร็จและประวัติการส่ง&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px&quot;&gt;บันทึกสถานะ, เวลา และแยกหลักฐานยืนยันการส่งลงฐานข้อมูล&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="1190" width="680" height="95" />
+        </mxCell>
+        <mxCell id="end" value="" style="shape=doubleEllipse;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=20;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#1e293b;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="357" y="1340" width="45" height="45" />
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="start" target="begin">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="begin" target="query">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="query" target="has">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="skip" target="side_end">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="reserve" target="email">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="email" target="success">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="save" target="end">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e7" value="[ไม่มี / No]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="has" target="skip">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" value="[มี / Yes]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="has" target="reserve">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" value="[ล้มเหลว / ไม่แน่ชัด]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="success" target="retry">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="[สำเร็จ / Success]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="success" target="save">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="retry-end" edge="1" parent="1" source="retry" target="side_end" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=0;entryX=0.5;entryY=1;endArrow=classic;strokeColor=#475569;strokeWidth=1.5;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-6" name="06 กรอบการประเมินผล">
+    <mxGraphModel dx="1680" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="860" math="0" shadow="0" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;ภาพที่ 9.6 แผนภาพกรอบการประเมินผลและการตรวจสอบระบบ&lt;/b&gt;" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=23;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="5" width="1640" height="36" />
+        </mxCell>
+        <mxCell id="subtitle" value="(System Evaluation and Verification Framework)" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#64748b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="42" width="1640" height="28" />
+        </mxCell>
+        <mxCell id="data" value="&lt;b&gt;ชุดข้อมูลทดสอบและการตั้งค่า (Test Datasets &amp;amp; Configurations)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px&quot;&gt;ชุดข้อมูลสังเคราะห์ / ข้อมูลจริงที่ได้รับอนุญาต / ชุดข้อความภาษาไทย 200–300 ข้อความพร้อมคำตอบมาตรฐานที่ผู้ดูแลรับรอง&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=19;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="170" y="100" width="1340" height="85" />
+        </mxCell>
+        <mxCell id="eval0" value="&lt;b&gt;1. การจัดกลุ่มครัวเรือน&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;(Clustering Evaluation)&lt;br&gt;&lt;br&gt;วิธีทดสอบ:&lt;br&gt;• ทดลองหลายอัลกอริทึม/K&lt;br&gt;• เปรียบเทียบกับการแบ่งตามกฎ&lt;br&gt;&lt;br&gt;ตัวชี้วัด (Metrics):&lt;br&gt;• ค่า Silhouette Score&lt;br&gt;• ความคงที่เมื่อเปลี่ยนค่าเริ่มต้น&lt;br&gt;• ความหมายของกลุ่มตามที่ผู้ดูแลรับรอง&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;align=left;verticalAlign=top;spacingTop=20;spacingLeft=22;arcSize=22;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="265" width="395" height="420" />
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.125;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="data" target="eval0">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="eval1" value="&lt;b&gt;2. การจัดสรรหลายวัตถุประสงค์&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;(Allocation Optimization)&lt;br&gt;&lt;br&gt;วิธีทดสอบ:&lt;br&gt;• เปรียบเทียบกับวิธีฐานลำดับคำขอ&lt;br&gt;• ทดสอบหลายขนาดข้อมูล/ค่าเริ่มต้น&lt;br&gt;&lt;br&gt;ตัวชี้วัด (Metrics):&lt;br&gt;• การละเมิดข้อจำกัด&lt;br&gt;• คะแนนความเข้ากันได้&lt;br&gt;• ความเป็นธรรมระหว่างกลุ่ม&lt;br&gt;• ระยะทาง / จำนวนการย้าย&lt;br&gt;• เวลาประมวลผล&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;align=left;verticalAlign=top;spacingTop=20;spacingLeft=22;arcSize=22;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="440" y="265" width="395" height="420" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.375;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="data" target="eval1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="eval2" value="&lt;b&gt;3. แบบจำลองภาษาแจ้งซ่อม&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;(LLM Evaluation)&lt;br&gt;&lt;br&gt;วิธีทดสอบ:&lt;br&gt;• เปรียบเทียบ LLM อย่างน้อย 3 ตัว&lt;br&gt;• ทั้ง Zero-shot และ Few-shot&lt;br&gt;&lt;br&gt;ตัวชี้วัด (Metrics):&lt;br&gt;• ความถูกต้องรายช่องข้อมูล 4 ช่อง&lt;br&gt;• ค่าเรียกคืน (Recall) เคสอันตราย&lt;br&gt;• สัดส่วนผลลัพธ์ในรูปแบบถูกต้อง&lt;br&gt;• เวลาตอบสนอง&lt;br&gt;• ค่าใช้จ่ายต่อข้อความ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;align=left;verticalAlign=top;spacingTop=20;spacingLeft=22;arcSize=22;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="860" y="265" width="395" height="420" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.625;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="data" target="eval2">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="eval3" value="&lt;b&gt;4. การตรวจปัญหาเกิดซ้ำ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;(Recurring Issues)&lt;br&gt;&lt;br&gt;วิธีทดสอบ:&lt;br&gt;• ผสานข้อความ + ตำแหน่ง + เวลา&lt;br&gt;• ทดสอบกับข้อมูลในพื้นที่เดียวกัน&lt;br&gt;&lt;br&gt;ตัวชี้วัด (Metrics):&lt;br&gt;• เปรียบเทียบกับชุดตัวอย่าง&lt;br&gt;  ที่ผู้ดูแลรับรอง (Ground truth)&lt;br&gt;• ความแม่นยำในการจัดกลุ่มปัญหาซ้ำ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;align=left;verticalAlign=top;spacingTop=20;spacingLeft=22;arcSize=22;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1280" y="265" width="395" height="420" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.875;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="data" target="eval3">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="audit" value="&lt;b&gt;การจัดเก็บผลเพื่อตรวจสอบและทำซ้ำได้ (Auditability &amp;amp; Reproducibility)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px&quot;&gt;บันทึกชุดข้อมูลที่ใช้ทดสอบ, ค่าเริ่มต้น/พารามิเตอร์, รุ่นแบบจำลอง/บริการ (Model Version) และผลการทดลองทั้งหมดอย่างเป็นระบบ&lt;/span&gt;" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;fontFamily=Tahoma;fontSize=18;fontColor=#1e293b;strokeColor=#475569;strokeWidth=1.5;fillColor=#f8fafc;spacing=9;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="170" y="770" width="1340" height="75" />
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.125;entryY=0;" edge="1" parent="1" source="eval0" target="audit">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.375;entryY=0;" edge="1" parent="1" source="eval1" target="audit">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.625;entryY=0;" edge="1" parent="1" source="eval2" target="audit">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Tahoma;fontSize=17;fontColor=#1e293b;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.875;entryY=0;" edge="1" parent="1" source="eval3" target="audit">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

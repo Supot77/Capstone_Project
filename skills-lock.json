@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "transcribe-anything": {
+      "source": "swyxio/skills",
+      "sourceType": "github",
+      "skillPath": "transcribe-anything/SKILL.md",
+      "computedHash": "3f69453e72cc3ff13aa5f8c4fe80cc86b6e92de66e18b271626fad8791a8a0e7"
+    }
+  }
+}

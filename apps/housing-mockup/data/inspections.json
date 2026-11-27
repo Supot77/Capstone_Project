@@ -1,0 +1,52 @@
+[
+  {
+    "id": "INS-01",
+    "title": "ตรวจเช็กแรงดันและสภาพถังดับเพลิง หอพัก 1 และ 2",
+    "area": "หอพัก 1 และ หอพัก 2 (ทุกชั้น)",
+    "intervalMonths": 3,
+    "lastCompletedDate": "2026-08-15",
+    "nextDueDate": "2026-11-15",
+    "lastNote": "แรงดันอยู่ในเกณฑ์ปกติทุกจุด",
+    "adjustmentHistory": []
+  },
+  {
+    "id": "INS-02",
+    "title": "ตรวจตู้เบรกเกอร์และระบบสายดิน โซนบ้านพัก A–B",
+    "area": "โซนบ้านเดี่ยว ซอย A และ ซอย B",
+    "intervalMonths": 6,
+    "lastCompletedDate": "2026-05-28",
+    "nextDueDate": "2026-11-28",
+    "lastNote": "เปลี่ยนลูกเซอร์กิตที่เสื่อมในจุดพักสายซอย A",
+    "adjustmentHistory": []
+  },
+  {
+    "id": "INS-03",
+    "title": "ตรวจป้องกันปลวกและแมลงทำลายโครงสร้างไม้",
+    "area": "โซนบ้านเดี่ยว ซอย A และ ซอย B",
+    "intervalMonths": 6,
+    "lastCompletedDate": "2026-09-10",
+    "nextDueDate": "2027-03-10",
+    "lastNote": "ไม่พบร่องรอยปลวกขึ้นคาน",
+    "adjustmentHistory": []
+  },
+  {
+    "id": "INS-04",
+    "title": "ตรวจปั๊มน้ำหลักและวาล์วกันกลับประปาหมู่บ้านพัก",
+    "area": "โรงสูบน้ำกลางพื้นที่บ้านพัก",
+    "intervalMonths": 12,
+    "lastCompletedDate": "2026-02-20",
+    "nextDueDate": "2027-02-20",
+    "lastNote": "ทำความสะอาดถังพักน้ำประจำปีเรียบร้อย",
+    "adjustmentHistory": []
+  },
+  {
+    "id": "INS-05",
+    "title": "ตรวจรางระบายน้ำและท่อน้ำทิ้งส่วนกลางอาคาร",
+    "area": "พื้นที่ส่วนกลางรอบหอพัก 1–2",
+    "intervalMonths": 1,
+    "lastCompletedDate": "2026-01-31",
+    "nextDueDate": "2026-02-28",
+    "lastNote": "ตรวจรอบเดือน 31 ม.ค. 2569 รอบถัดไปปัดเป็น 28 ก.พ. 2569 ตามกฎวันสิ้นเดือน",
+    "adjustmentHistory": []
+  }
+]

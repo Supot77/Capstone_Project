@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1690" role="img"><title>Maintenance reporting activity</title><defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L8,4.5 L0,9 Z" fill="#60758A"/></marker></defs><rect width="1400" height="1690" fill="white"/><g font-family="Segoe UI,Arial,sans-serif">
+<text x="700" y="42" text-anchor="middle" dominant-baseline="middle" font-size="40" font-weight="600" fill="#19385C">Maintenance reporting activity</text>
+<path d="M 420 135 L 420 185" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 420 295 L 420 360" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 420 480 L 420 555" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 420 725 L 420 760" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="505" y="742.5" text-anchor="middle" dominant-baseline="middle" font-size="24" font-weight="400" fill="#60758A">[Valid]</text>
+<path d="M 740 640 L 930 640" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="835.0" y="618" text-anchor="middle" dominant-baseline="middle" font-size="24" font-weight="400" fill="#60758A">[Failed / invalid]</text>
+<path d="M 1105 695 L 1105 770 L 430 770" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 420 780 L 420 810" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 420 930 L 420 1010" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 420 1120 L 420 1190" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 740 1275 L 930 1275" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="835.0" y="1253" text-anchor="middle" dominant-baseline="middle" font-size="24" font-weight="400" fill="#60758A">[Yes]</text>
+<path d="M 420 1360 L 420 1400" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="505" y="1380.0" text-anchor="middle" dominant-baseline="middle" font-size="24" font-weight="400" fill="#60758A">[No]</text>
+<path d="M 1105 1330 L 1105 1410 L 430 1410" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 420 1420 L 420 1435" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 420 1550 L 420 1620" fill="none" stroke="#60758A" stroke-width="3" marker-end="url(#arrow)"/>
+<circle cx="420.0" cy="115.0" r="20.0" fill="#19385C" stroke="#19385C" stroke-width="3"/>
+<rect x="100" y="185" width="640" height="110" rx="12" fill="#F1F5FA" stroke="#19385C" stroke-width="2"/>
+<text x="420.0" y="222.5" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="600" fill="#263445">[Resident] Describe the repair problem</text>
+<text x="420.0" y="257.5" text-anchor="middle" dominant-baseline="middle" font-size="26" font-weight="400" fill="#263445">[Backend] Verify access and identify housing unit</text>
+<rect x="100" y="360" width="640" height="120" rx="12" fill="#F1F5FA" stroke="#19385C" stroke-width="2"/>
+<text x="420.0" y="402.5" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="600" fill="#263445">[LLM] Extract four fields</text>
+<text x="420.0" y="437.5" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="400" fill="#263445">Type, place, urgency and problem details</text>
+<polygon points="420.0,555 740,640.0 420.0,725 100,640.0" fill="#F1F5FA" stroke="#19385C" stroke-width="3"/>
+<text x="420.0" y="622.5" text-anchor="middle" dominant-baseline="middle" font-size="23" font-weight="600" fill="#263445">[Backend] Valid LLM result?</text>
+<text x="420.0" y="657.5" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="400" fill="#263445">Four complete fields?</text>
+<rect x="930" y="585" width="350" height="110" rx="12" fill="#F1F5FA" stroke="#19385C" stroke-width="2"/>
+<text x="1105.0" y="622.5" text-anchor="middle" dominant-baseline="middle" font-size="23" font-weight="600" fill="#263445">[Resident] Fill manual form</text>
+<text x="1105.0" y="657.5" text-anchor="middle" dominant-baseline="middle" font-size="20" font-weight="400" fill="#263445">No automatic urgency downgrade</text>
+<polygon points="420.0,760 430,770.0 420.0,780 410,770.0" fill="#F1F5FA" stroke="#19385C" stroke-width="3"/>
+<rect x="100" y="810" width="640" height="120" rx="12" fill="#F1F5FA" stroke="#19385C" stroke-width="2"/>
+<text x="420.0" y="852.5" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="600" fill="#263445">[Resident] Review and edit fields</text>
+<text x="420.0" y="887.5" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="400" fill="#263445">Confirm before submitting the repair request</text>
+<rect x="100" y="1010" width="640" height="110" rx="12" fill="#F1F5FA" stroke="#19385C" stroke-width="2"/>
+<text x="420.0" y="1047.5" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="600" fill="#263445">[Backend] Save request and review history</text>
+<text x="420.0" y="1082.5" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="400" fill="#263445">Original text, fields, housing unit and time</text>
+<polygon points="420.0,1190 740,1275.0 420.0,1360 100,1275.0" fill="#F1F5FA" stroke="#19385C" stroke-width="3"/>
+<text x="420.0" y="1257.5" text-anchor="middle" dominant-baseline="middle" font-size="23" font-weight="600" fill="#263445">[Backend] Potential danger</text>
+<text x="420.0" y="1292.5" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="400" fill="#263445">to life or property?</text>
+<rect x="930" y="1220" width="350" height="110" rx="12" fill="#F1F5FA" stroke="#19385C" stroke-width="2"/>
+<text x="1105.0" y="1257.5" text-anchor="middle" dominant-baseline="middle" font-size="21" font-weight="600" fill="#263445">[Backend] Display request first</text>
+<text x="1105.0" y="1292.5" text-anchor="middle" dominant-baseline="middle" font-size="23" font-weight="400" fill="#263445">[Administrator] Verify urgency</text>
+<polygon points="420.0,1400 430,1410.0 420.0,1420 410,1410.0" fill="#F1F5FA" stroke="#19385C" stroke-width="3"/>
+<rect x="100" y="1435" width="640" height="115" rx="12" fill="#F1F5FA" stroke="#19385C" stroke-width="2"/>
+<text x="420.0" y="1475.0" text-anchor="middle" dominant-baseline="middle" font-size="23" font-weight="600" fill="#263445">[Administrator] Confirm urgency and update status</text>
+<text x="420.0" y="1510.0" text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="400" fill="#263445">[System] Analyse recurring text + location</text>
+<circle cx="420.0" cy="1640.0" r="20.0" fill="white" stroke="#19385C" stroke-width="3"/>
+<circle cx="420.0" cy="1640.0" r="12" fill="#19385C"/>
+</g></svg>

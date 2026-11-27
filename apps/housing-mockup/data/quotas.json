@@ -1,0 +1,36 @@
+{
+  "departments": [
+    {
+      "code": "PROD",
+      "name": "ฝ่ายผลิต",
+      "houseQuota": 2,
+      "dormQuota": 5,
+      "headcountQuota": 15,
+      "note": "รับผิดชอบสายการผลิตหลัก (มีผู้พักย้ายสังกัดไป QC 1 หลังที่ยังนับโควตาแผนกต้นทาง)"
+    },
+    {
+      "code": "MAINT",
+      "name": "ฝ่ายซ่อมบำรุง",
+      "houseQuota": 2,
+      "dormQuota": 3,
+      "headcountQuota": 10,
+      "note": "โควตาบ้านเดี่ยวยังเหลือ 1 หลัง (มีบ้าน B-103 จองไว้แล้ว 1 หลังไม่รวมในผู้พักจริง)"
+    },
+    {
+      "code": "QC",
+      "name": "ฝ่ายควบคุมคุณภาพ",
+      "houseQuota": 1,
+      "dormQuota": 4,
+      "headcountQuota": 9,
+      "note": "รองรับพนักงานหญิงและกะตรวจสอบคุณภาพ"
+    },
+    {
+      "code": "LOG",
+      "name": "ฝ่ายจัดส่งและคลังสินค้า",
+      "houseQuota": 2,
+      "dormQuota": 3,
+      "headcountQuota": 8,
+      "note": "มีพนักงานกะหมุนเวียนและกะดึกในโซน B และหอพัก"
+    }
+  ]
+}

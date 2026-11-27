@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sky Blue Project Slides"
+  short_description: "Sky-blue slide design with adaptable content structure"
+  default_prompt: "Use $sky-blue-project-slides to create a presentation from my materials, choosing the content sequence for my audience and purpose while preserving the saved colors, layouts, and typography."
