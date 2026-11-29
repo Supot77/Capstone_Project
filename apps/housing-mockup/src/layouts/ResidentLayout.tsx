@@ -131,7 +131,7 @@ export const ResidentLayout: React.FC = () => {
       </a>
 
       <header className="bg-white border-b border-slate-200 border-t-4 border-t-[#c8102e] sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -265,13 +265,13 @@ export const ResidentLayout: React.FC = () => {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 focus:outline-none"
+        className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 focus:outline-none"
       >
         <Outlet />
       </main>
 
-      <footer className="bg-white border-t border-slate-200 px-4 sm:px-6 py-3.5 text-xs sm:text-sm text-slate-600 no-print">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <footer className="bg-white border-t border-slate-200 px-4 sm:px-6 lg:px-8 py-3.5 text-xs sm:text-sm text-slate-600 no-print">
+        <div className="w-full max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <span>บริการพนักงานผู้พักอาศัย • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด</span>
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#c8102e]">
             <PhoneCall className="w-3.5 h-3.5" aria-hidden="true" />

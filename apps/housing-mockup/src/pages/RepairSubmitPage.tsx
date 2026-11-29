@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowUp,
   CheckCircle2,
+  Lock,
   PhoneCall,
   Send,
   ShieldCheck,
@@ -95,7 +96,7 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
   const runExtraction = (sourceText: string) => {
     const trimmed = sourceText.trim();
     if (!trimmed) {
-      setExtractError('กรุณาพิมพ์รายละเอียดอาการชำรุดก่อนกดวิเคราะห์ข้อความ');
+      setExtractError('กรุณาพิมพ์รายละเอียดอาการชำรุดก่อนกดให้ระบบช่วยกรอกข้อมูล');
       return;
     }
     setExtractError(null);
@@ -148,7 +149,7 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
     setSubmitError(null);
 
     if (!manualFallback && !hasExtracted) {
-      setSubmitError('กรุณากดวิเคราะห์ข้อความก่อน หรือสลับไปโหมดกรอกเอง');
+      setSubmitError('กรุณากดให้ระบบช่วยกรอกข้อมูลก่อน หรือเลือกกรอกแบบฟอร์มด้วยตนเอง');
       return;
     }
     if (!summary.trim()) {
@@ -205,7 +206,7 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
   const showStep2Fields = manualFallback || hasExtracted;
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 max-w-4xl mx-auto w-full">
       <h1 className="text-2xl font-bold text-slate-900">
         {isResident ? 'แจ้งซ่อมออนไลน์' : 'รับแจ้งซ่อมแทนพนักงาน'}
       </h1>
@@ -482,19 +483,21 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
               </div>
 
               <div>
-                <label htmlFor="field-urgency" className="block text-sm font-semibold text-slate-900 mb-1.5">
-                  ความเร่งด่วน <span className="text-[#c8102e]">*</span>
-                </label>
-                <select
+                <div className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-900 mb-1.5">
+                  <span>ความเร่งด่วน</span>
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
+                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>แก้ไขไม่ได้</span>
+                  </span>
+                </div>
+                <div
                   id="field-urgency"
-                  value={urgency}
-                  onChange={(e) => setUrgency(e.target.value as RepairUrgency)}
-                  className="input-control"
+                  aria-readonly="true"
+                  className="input-control bg-slate-100 border-slate-300 flex items-center justify-between gap-2 cursor-not-allowed select-none"
                 >
-                  <option value="HAZARDOUS">อันตรายเร่งด่วน</option>
-                  <option value="URGENT">ด่วน</option>
-                  <option value="NORMAL">ปกติ</option>
-                </select>
+                  <UrgencyBadge urgency={urgency} />
+                  <span className="text-xs font-medium text-slate-600">ประเมินจากอาการอัตโนมัติ</span>
+                </div>
               </div>
             </div>
 
@@ -507,7 +510,11 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
                 rows={3}
                 value={summary}
                 onChange={(e) => {
-                  setSummary(e.target.value);
+                  const nextSummary = e.target.value;
+                  setSummary(nextSummary);
+                  if (manualFallback) {
+                    setUrgency(extractRepairFields(nextSummary).urgency);
+                  }
                   if (submitError) setSubmitError(null);
                 }}
                 placeholder="สรุปอาการสำคัญสั้นๆ"

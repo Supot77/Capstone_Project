@@ -367,7 +367,7 @@ export const AdminLayout: React.FC = () => {
       </a>
 
       <header className="bg-white border-b border-slate-200 border-t-4 border-t-[#c8102e] sticky top-0 z-30">
-        <div className="w-full px-4 sm:px-6 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-4">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-4">
           <div className="flex items-center gap-2.5 shrink-0 order-1">
             <button
               type="button"
@@ -416,37 +416,45 @@ export const AdminLayout: React.FC = () => {
         )}
 
         <div className="flex-1 flex flex-col min-w-0">
-          <div className="bg-white/90 border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-0.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-700 no-print">
-            <nav aria-label="ตำแหน่งหน้าปัจจุบัน" className="flex items-center gap-1.5 flex-wrap">
-              <NavLink
-                to="/admin"
-                className="inline-flex items-center min-h-[44px] font-semibold text-[#c8102e] hover:underline px-2 rounded-lg hover:bg-red-50/70"
-              >
-                หน้าหลัก
-              </NavLink>
-              {location.pathname !== '/admin' &&
-                crumbs.map((part, i) => (
-                  <React.Fragment key={part}>
-                    <span className="text-slate-500" aria-hidden="true">
-                      /
-                    </span>
-                    <span className={i === crumbs.length - 1 ? 'font-semibold text-slate-900' : 'text-slate-700'}>
-                      {part}
-                    </span>
-                  </React.Fragment>
-                ))}
-            </nav>
-            <div className="text-slate-600 font-medium hidden sm:block">
-              {formatThaiFullDate(referenceDate)}
+          <div className="bg-white/90 border-b border-slate-200 no-print">
+            <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-0.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-700">
+              <nav aria-label="ตำแหน่งหน้าปัจจุบัน" className="flex items-center gap-1.5 flex-wrap">
+                <NavLink
+                  to="/admin"
+                  className="inline-flex items-center min-h-[44px] font-semibold text-[#c8102e] hover:underline px-2 rounded-lg hover:bg-red-50/70"
+                >
+                  หน้าหลัก
+                </NavLink>
+                {location.pathname !== '/admin' &&
+                  crumbs.map((part, i) => (
+                    <React.Fragment key={part}>
+                      <span className="text-slate-500" aria-hidden="true">
+                        /
+                      </span>
+                      <span className={i === crumbs.length - 1 ? 'font-semibold text-slate-900' : 'text-slate-700'}>
+                        {part}
+                      </span>
+                    </React.Fragment>
+                  ))}
+              </nav>
+              <div className="text-slate-600 font-medium hidden sm:block">
+                {formatThaiFullDate(referenceDate)}
+              </div>
             </div>
           </div>
 
-          <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1360px] w-full focus:outline-none">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8 focus:outline-none"
+          >
             <Outlet />
           </main>
 
-          <footer className="px-4 sm:px-6 lg:px-8 py-3 border-t border-slate-200 bg-white text-xs text-slate-600 no-print">
-            ส่วนสวัสดิการบ้านพักพนักงาน • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด
+          <footer className="border-t border-slate-200 bg-white text-xs text-slate-600 no-print">
+            <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3">
+              ส่วนสวัสดิการบ้านพักพนักงาน • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด
+            </div>
           </footer>
         </div>
       </div>

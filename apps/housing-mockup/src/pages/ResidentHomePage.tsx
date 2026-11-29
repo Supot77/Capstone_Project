@@ -31,7 +31,7 @@ export const ResidentHomePage: React.FC<{ mode: 'home' | 'housing' }> = ({ mode 
     }
 
     return (
-      <div className="space-y-5 max-w-4xl">
+      <div className="space-y-5 max-w-4xl mx-auto w-full">
         <h1 className="text-2xl font-bold text-slate-900">ข้อมูลห้อง {unit.id}</h1>
 
         <section className="app-card p-6 space-y-5 border-t-4 border-t-[#c8102e]">

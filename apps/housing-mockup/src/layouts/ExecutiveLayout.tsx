@@ -112,7 +112,7 @@ export const ExecutiveLayout: React.FC = () => {
       </a>
 
       <header className="bg-white border-b border-slate-200 border-t-4 border-t-[#c8102e] sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-4">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-4">
           <div className="flex items-center gap-2.5 shrink-0 order-1">
             <button
               type="button"
@@ -144,7 +144,7 @@ export const ExecutiveLayout: React.FC = () => {
         </div>
 
         <div className="border-t border-slate-100 bg-slate-50/70">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+          <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
             <span className="inline-flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5 text-[#c8102e]" aria-hidden="true" />
               โหมดดูข้อมูลอย่างเดียว — ซ่อนชื่อและรหัสพนักงานตามกฎความเป็นส่วนตัว
@@ -253,13 +253,13 @@ export const ExecutiveLayout: React.FC = () => {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 focus:outline-none"
+        className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 focus:outline-none"
       >
         <Outlet />
       </main>
 
-      <footer className="bg-white border-t border-slate-200 px-4 sm:px-6 py-3 text-xs text-slate-600 no-print">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <footer className="bg-white border-t border-slate-200 px-4 sm:px-6 lg:px-8 py-3 text-xs text-slate-600 no-print">
+        <div className="w-full max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <span>ส่วนสวัสดิการบ้านพักพนักงาน • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด</span>
         </div>
       </footer>
