@@ -370,14 +370,14 @@ export const OverviewPage: React.FC = () => {
                           onClick={() => navigate('/admin/allocation?tab=intake')}
                           className="text-left p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white min-h-[44px] cursor-pointer space-y-1"
                         >
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="font-bold text-slate-900">{hr.applicantName}</span>
+                          <div className="flex items-center justify-between gap-2 text-xs min-w-0">
+                            <span className="font-bold text-slate-900 truncate">{hr.applicantName}</span>
                             <HousingRequestStatusBadge status={hr.status} />
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
-                            <span>{hr.id}</span>
-                            <span>•</span>
-                            <span>{hr.reason}</span>
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 min-w-0">
+                            <span className="shrink-0">{hr.id}</span>
+                            <span className="shrink-0">•</span>
+                            <span className="truncate">{hr.reason}</span>
                           </div>
                         </button>
                       ))}

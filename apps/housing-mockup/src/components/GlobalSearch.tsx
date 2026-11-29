@@ -129,7 +129,7 @@ export const GlobalSearch: React.FC = () => {
   };
 
   return (
-    <div className="w-full md:flex-1 md:max-w-md relative" ref={wrapRef}>
+    <div className="w-full min-w-0 lg:flex-1 lg:max-w-md relative" ref={wrapRef}>
       <label htmlFor="global-search-input" className="sr-only">
         ค้นหาบ้านพัก ห้องพัก คำร้องแจ้งซ่อม
       </label>
@@ -171,7 +171,7 @@ export const GlobalSearch: React.FC = () => {
             }
           }}
           placeholder={placeholder}
-          className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 focus:bg-white pl-10 pr-16 py-2 text-sm text-slate-900 placeholder:text-slate-600 transition-colors"
+          className="w-full min-w-0 min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 focus:bg-white pl-10 pr-4 lg:pr-16 py-2 text-sm text-slate-900 placeholder:text-slate-600 transition-colors"
         />
         {!query && (
           <kbd

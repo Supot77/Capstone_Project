@@ -112,19 +112,19 @@ export const ExecutiveLayout: React.FC = () => {
       </a>
 
       <header className="bg-white border-b border-slate-200 border-t-4 border-t-[#c8102e] sticky top-0 z-30">
-        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-4">
-          <div className="flex items-center gap-2.5 shrink-0 order-1">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-4">
+          <div className="flex items-center gap-2.5 min-w-0 order-1">
             <button
               type="button"
               onClick={() => setMobileNavOpen((v) => !v)}
-              className="btn-secondary px-3 py-2 text-sm min-h-[44px]"
+              className="btn-secondary px-3 py-2 text-sm min-h-[44px] shrink-0"
               aria-label="เปิดแถบเมนูหลัก"
               aria-expanded={mobileNavOpen}
             >
               {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
               <span>เมนู</span>
             </button>
-            <NavLink to="/executive" className="min-h-[44px] inline-flex items-center">
+            <NavLink to="/executive" className="min-h-[44px] inline-flex items-center min-w-0">
               <ScgLogo
                 size="sm"
                 title="รายงานสำหรับผู้บริหาร"
@@ -133,18 +133,18 @@ export const ExecutiveLayout: React.FC = () => {
             </NavLink>
           </div>
 
-          <div className="w-full md:flex-1 md:max-w-md order-3 md:order-2">
+          <div className="w-full min-w-0 lg:flex-1 lg:max-w-md order-3 lg:order-2">
             <GlobalSearch />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-2 md:order-3" ref={navRef}>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-2 lg:order-3" ref={navRef}>
             <NotificationBell />
             <AccountMenu />
           </div>
         </div>
 
         <div className="border-t border-slate-100 bg-slate-50/70">
-          <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+          <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
             <span className="inline-flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5 text-[#c8102e]" aria-hidden="true" />
               โหมดดูข้อมูลอย่างเดียว — ซ่อนชื่อและรหัสพนักงานตามกฎความเป็นส่วนตัว
@@ -253,13 +253,13 @@ export const ExecutiveLayout: React.FC = () => {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 focus:outline-none"
+        className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 focus:outline-none"
       >
         <Outlet />
       </main>
 
       <footer className="bg-white border-t border-slate-200 px-4 sm:px-6 lg:px-8 py-3 text-xs text-slate-600 no-print">
-        <div className="w-full max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div className="w-full max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <span>ส่วนสวัสดิการบ้านพักพนักงาน • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด</span>
         </div>
       </footer>

@@ -188,7 +188,7 @@ export const NotificationBell: React.FC = () => {
         <div
           role="region"
           aria-label="ศูนย์รวมการแจ้งเตือนและช่องทาง"
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-80 sm:w-[400px] bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 animate-modal-in"
+          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-80 sm:w-[400px] max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 animate-modal-in"
         >
           <div className="border-b border-slate-200 pb-2 mb-2 px-1">
             <div className="flex items-center justify-between gap-2">

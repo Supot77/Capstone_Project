@@ -121,9 +121,9 @@ export const AccountMenu: React.FC = () => {
           >
             {currentUser.initials}
           </span>
-          <span className="hidden sm:block leading-tight">
-            <span className="block text-sm font-bold text-slate-900">{currentUser.fullName}</span>
-            <span className="block text-xs text-slate-600">{currentUser.positionTitle}</span>
+          <span className="hidden md:block leading-tight max-w-[140px] xl:max-w-none">
+            <span className="block text-sm font-bold text-slate-900 truncate">{currentUser.fullName}</span>
+            <span className="hidden xl:block text-xs text-slate-600 truncate">{currentUser.positionTitle}</span>
           </span>
           <ChevronDown className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
         </button>
@@ -132,7 +132,7 @@ export const AccountMenu: React.FC = () => {
           <div
             role="menu"
             aria-label="บัญชีผู้ใช้งานและการตั้งค่า"
-            className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 space-y-2.5 animate-modal-in max-h-[85dvh] overflow-y-auto custom-scroll"
+            className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 space-y-2.5 animate-modal-in max-h-[85dvh] overflow-y-auto custom-scroll"
           >
             {/* Active Session Profile */}
             <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200">

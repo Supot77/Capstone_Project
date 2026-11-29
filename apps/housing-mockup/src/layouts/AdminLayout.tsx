@@ -367,19 +367,19 @@ export const AdminLayout: React.FC = () => {
       </a>
 
       <header className="bg-white border-b border-slate-200 border-t-4 border-t-[#c8102e] sticky top-0 z-30">
-        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-4">
-          <div className="flex items-center gap-2.5 shrink-0 order-1">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-4">
+          <div className="flex items-center gap-2.5 min-w-0 order-1">
             <button
               type="button"
               onClick={() => setDrawerOpen((v) => !v)}
-              className="btn-secondary px-3 py-2 text-sm min-h-[44px]"
+              className="btn-secondary px-3 py-2 text-sm min-h-[44px] shrink-0"
               aria-label="เปิดแถบเมนูหลัก"
               aria-expanded={drawerOpen}
             >
               <Menu className="w-5 h-5 sm:w-4 sm:h-4" aria-hidden="true" />
               <span>เมนู</span>
             </button>
-            <NavLink to="/admin" className="rounded-lg min-h-[44px] inline-flex items-center">
+            <NavLink to="/admin" className="rounded-lg min-h-[44px] inline-flex items-center min-w-0">
               <ScgLogo
                 title="ระบบบริหารจัดการที่พักอาศัย"
                 subtitle="บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด"
@@ -387,11 +387,11 @@ export const AdminLayout: React.FC = () => {
             </NavLink>
           </div>
 
-          <div className="w-full md:flex-1 md:max-w-md order-3 md:order-2">
+          <div className="w-full min-w-0 lg:flex-1 lg:max-w-md order-3 lg:order-2">
             <GlobalSearch />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-2 md:order-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-2 lg:order-3">
             <NotificationBell />
             <AccountMenu />
           </div>
@@ -417,11 +417,11 @@ export const AdminLayout: React.FC = () => {
 
         <div className="flex-1 flex flex-col min-w-0">
           <div className="bg-white/90 border-b border-slate-200 no-print">
-            <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-0.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-700">
+            <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-0.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-700">
               <nav aria-label="ตำแหน่งหน้าปัจจุบัน" className="flex items-center gap-1.5 flex-wrap">
                 <NavLink
                   to="/admin"
-                  className="inline-flex items-center min-h-[44px] font-semibold text-[#c8102e] hover:underline px-2 rounded-lg hover:bg-red-50/70"
+                  className="inline-flex items-center min-h-[44px] font-semibold text-[#c8102e] hover:underline pl-0 pr-2.5 rounded-lg hover:bg-red-50/70"
                 >
                   หน้าหลัก
                 </NavLink>
@@ -446,13 +446,13 @@ export const AdminLayout: React.FC = () => {
           <main
             id="main-content"
             tabIndex={-1}
-            className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8 focus:outline-none"
+            className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8 focus:outline-none"
           >
             <Outlet />
           </main>
 
           <footer className="border-t border-slate-200 bg-white text-xs text-slate-600 no-print">
-            <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3">
               ส่วนสวัสดิการบ้านพักพนักงาน • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด
             </div>
           </footer>
