@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Storyboard — สัมภาษณ์ Workflow งานบ้านพัก SCG ทุ่งสง</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1e40af;
+      --primary-soft: #eff6ff;
+      --accent: #b91c1c;
+      --accent-soft: #fef2f2;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --purple: #6d28d9;
+      --purple-soft: #f3e8ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Sarabun", "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 4px solid var(--accent);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    header p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #f1f5f9; }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.primary:hover { background: #1d4ed8; }
+    button.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+    button.ok:hover { background: #166534; }
+    button.danger { background: #fff; color: var(--accent); border-color: #fecaca; }
+    button.danger:hover { background: var(--accent-soft); }
+
+    main {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab {
+      padding: 9px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .tab .badge-ok {
+      margin-left: 6px;
+      font-size: 12px;
+      background: rgba(255,255,255,0.22);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .sub-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+    }
+    .sub-bar h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .sub-bar .hint {
+      margin: 2px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border);
+    }
+    .status-pill.draft { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+    .status-pill.confirmed { background: var(--ok-soft); color: var(--ok); border-color: #86efac; }
+
+    /* Storyboard visual track */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .frame {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      box-shadow: 0 1px 2px rgba(15,23,42,0.05);
+    }
+    .frame-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .actor-badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .actor-resident { background: var(--primary-soft); color: var(--primary); }
+    .actor-admin { background: var(--accent-soft); color: var(--accent); }
+    .actor-system { background: var(--purple-soft); color: var(--purple); }
+    .actor-hr { background: var(--warn-soft); color: var(--warn); }
+    .actor-tech { background: var(--ok-soft); color: var(--ok); }
+
+    .frame label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .frame input, .frame textarea, .frame select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 14px;
+      padding: 7px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+      color: var(--text);
+    }
+    .frame textarea { resize: vertical; min-height: 58px; }
+    .frame-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+    .frame-actions button {
+      padding: 4px 9px;
+      font-size: 12.5px;
+    }
+
+    /* Present mode hides inputs and renders crisp storyboard cards */
+    body.present-mode .edit-only { display: none !important; }
+    body:not(.present-mode) .view-only { display: none !important; }
+    .view-title { font-size: 16px; font-weight: 700; color: var(--text); margin: 0; }
+    .view-desc { font-size: 14.5px; color: #334155; margin: 0; white-space: pre-wrap; }
+    .view-meta {
+      font-size: 13px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #334155;
+    }
+    .view-meta strong { color: var(--text); }
+
+    .notes-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .notes-box h3 { margin: 0 0 8px; font-size: 16px; }
+    .notes-box textarea {
+      width: 100%;
+      min-height: 80px;
+      font-family: inherit;
+      font-size: 14px;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+
+    @media print {
+      header .toolbar, .tabs, .edit-only, .status-pill { display: none !important; }
+      body { background: #fff; }
+      .frame { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Live Storyboard — สัมภาษณ์ Workflow งานบ้านพัก SCG ทุ่งสง</h1>
+      <p>ใช้จดและแสดงขั้นตอนการทำงานจริงทั้ง 3 เส้นทาง (วงจรผู้พัก / ลงทะเบียนบ้าน-ห้อง / แจ้งซ่อม) เพื่อยืนยันความเข้าใจร่วมกันระหว่างประชุม</p>
+    </div>
+    <div class="toolbar">
+      <button id="btnToggleMode" class="primary">สลับโหมดนำเสนอลูกค้า</button>
+      <button id="btnAddStep" class="edit-only">+ เพิ่มขั้นตอน</button>
+      <button id="btnExportMd">คัดลอกสรุป Markdown</button>
+      <button id="btnPrint">พิมพ์ / บันทึก PDF</button>
+      <button id="btnReset" class="danger edit-only">รีเซ็ตค่าตั้งต้น</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="tabs" id="tabs"></div>
+
+    <div class="sub-bar">
+      <div>
+        <h2 id="flowTitle"></h2>
+        <p class="hint" id="flowHint"></p>
+      </div>
+      <div>
+        <span id="confirmPill" class="status-pill draft" title="คลิกเพื่อสลับสถานะการยืนยันกับลูกค้า"></span>
+      </div>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div class="notes-box">
+      <h3>บันทึกข้อตกลงเพิ่มเติม / เงื่อนไขพิเศษจากผู้แทน SCG (สำหรับเส้นทางนี้)</h3>
+      <textarea id="flowNotes" class="edit-only" placeholder="จดเงื่อนไขพิเศษ ข้อยกเว้น ช่องทางแจ้งผล หรือคำตอบที่ลูกค้ายืนยันเพิ่มเติม..."></textarea>
+      <p id="flowNotesView" class="view-only view-desc"></p>
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "scg_housing_live_storyboard_v1";
+
+    const ACTORS = {
+      resident: { label: "พนักงานผู้พักอาศัย", cls: "actor-resident" },
+      admin: { label: "ผู้ดูแลบ้านพัก (Admin)", cls: "actor-admin" },
+      system: { label: "ระบบสารสนเทศ", cls: "actor-system" },
+      hr: { label: "ฝ่าย HR / คณะกรรมการ", cls: "actor-hr" },
+      tech: { label: "ฝ่ายซ่อมบำรุง / ช่าง", cls: "actor-tech" }
+    };
+
+    const DEFAULT_FLOWS = [
+      {
+        id: "new-resident",
+        tab: "1.1 ผู้พักใหม่",
+        title: "เส้นทาง 1.1: กรณีผู้เข้าพักใหม่ (New Resident)",
+        hint: "ถามให้เล่าตั้งแต่พนักงานยื่นคำร้อง (ทำเองหรือผู้ดูแลทำให้) ตรวจสิทธิ์/โควตา การจัดสรรห้อง จนถึงแจ้งผลและเข้าอยู่",
+        confirmed: false,
+        notes: "",
+        steps: [
+          { actor: "resident", title: "ยื่นคำร้องขอเข้าพักใหม่", desc: "ระบุข้อมูลพนักงาน แผนก ระดับตำแหน่ง สถานะครอบครัว กะการทำงาน และความต้องการ (รอยืนยัน: ทำเองในระบบหรือส่งให้ผู้ดูแลบันทึก)", notify: "รับเรื่อง / ออกเลขคำร้อง" },
+          { actor: "admin", title: "ตรวจสิทธิ์และโควตาแผนก", desc: "ตรวจสอบสิทธิ์ตามตำแหน่ง (บ้านเดี่ยว/หอพัก) และยอดโควตาคงเหลือของแผนก", notify: "แจ้งหากข้อมูลไม่ครบหรือโควตาเต็ม" },
+          { actor: "system", title: "คำนวณทางเลือก Matching (3 ทางเลือก)", desc: "คัดกรองเงื่อนไขบังคับ ประเมินความเข้ากันได้เพื่อนบ้าน/รูมเมต และแสดงเหตุผลประกอบ", notify: "-" },
+          { actor: "admin", title: "พิจารณาและยืนยันจัดสรรห้อง", desc: "เลือกห้องที่เหมาะสมและกดยืนยันบันทึกการเข้าพัก (ระบบตรวจสถานะห้องล่าสุดซ้ำ)", notify: "แจ้งผลอนุมัติและเลขห้องให้พนักงาน" },
+          { actor: "resident", title: "รับทราบผลและเข้าพักจริง", desc: "ตรวจสอบรายละเอียดห้องพักในหน้า 'ที่พักของฉัน' และรับกุญแจเข้าอยู่", notify: "ยืนยันวันเข้าพักจริง" }
+        ]
+      },
+      {
+        id: "transfer",
+        tab: "1.2 ขอย้ายห้อง",
+        title: "เส้นทาง 1.2: กรณีขอย้ายห้อง / เปลี่ยนบ้านพัก (Transfer)",
+        hint: "ถามเหตุผลที่อนุญาตให้ย้าย สิทธิ์ยื่นคำร้องเอง ลำดับความสำคัญเทียบผู้พักใหม่ และการคืนห้องเดิม",
+        confirmed: false,
+        notes: "",
+        steps: [
+          { actor: "resident", title: "ยื่นคำร้องขอย้ายห้องพร้อมเหตุผล", desc: "ระบุเหตุผล (เช่น เปลี่ยนสถานะครอบครัว เปลี่ยนกะงาน ห้องชำรุด) (รอยืนยัน: ยื่นเองหรือผ่านผู้ดูแล)", notify: "แจ้งผู้ดูแลมีคำร้องขอย้าย" },
+          { actor: "admin", title: "ตรวจสอบเหตุผลและสิทธิ์ห้องใหม่", desc: "ตรวจสอบคุณสมบัติ โควตา และลำดับความสำคัญเทียบคำร้องผู้พักใหม่", notify: "แจ้งผลอนุมัติ/ไม่อนุมัติเบื้องต้น" },
+          { actor: "system", title: "แนะนำห้องใหม่ที่เหมาะสม", desc: "รัน Matching สำหรับห้องเป้าหมาย โดยไม่กระทบผู้พักเดิมโดยพลการ", notify: "-" },
+          { actor: "admin", title: "ยืนยันย้ายและปรับสถานะ 2 ห้อง", desc: "อัปเดตประวัติการพัก ปิดสถานะห้องเดิมเป็นว่าง/รอตรวจสภาพ และเปิดสิทธิ์ห้องใหม่", notify: "แจ้งวันย้ายและขั้นตอนคืนกุญแจ" }
+        ]
+      },
+      {
+        id: "moveout-evict",
+        tab: "1.3 ย้ายออก / การให้ออก",
+        title: "เส้นทาง 1.3: การย้ายออกด้วยตนเอง และการให้ออก (Move-out & Termination)",
+        hint: "แยกขั้นตอนกรณีพนักงานขอออกเอง ลาออก ย้ายสาขา กับกรณีถูกให้ออกหรือหมดสิทธิ์พักอาศัย",
+        confirmed: false,
+        notes: "",
+        steps: [
+          { actor: "hr", title: "แจ้งเหตุสิ้นสุดสิทธิ์หรือพนักงานแจ้งย้ายออก", desc: "กรณีลาออก ย้ายสาขา ขอคืนสิทธิ์เอง หรือครบเงื่อนไขการให้ออกตามระเบียบ", notify: "แจ้งกำหนดวันคืนห้อง" },
+          { actor: "admin", title: "ตรวจสภาพห้องและรับคืนกุญแจ", desc: "ตรวจสอบทรัพย์สินและบันทึกหากพบความเสียหายที่ต้องซ่อมก่อนจัดสรรใหม่", notify: "-" },
+          { actor: "admin", title: "บันทึกย้ายออกและคืนโควตา", desc: "ปิดประวัติการเข้าพัก คืนโควตาให้แผนก และเปลี่ยนสถานะห้องเป็น 'ว่าง' หรือ 'ชำรุดหนัก'", notify: "แจ้งยืนยันการคืนห้องเสร็จสิ้น" }
+        ]
+      },
+      {
+        id: "renewal",
+        tab: "1.4 ยืนยันพักต่อ / กรณีพิเศษ",
+        title: "เส้นทาง 1.4: การยืนยันการพักต่อ และกรณีพิเศษอื่นๆ ที่เคยเกิดขึ้น",
+        hint: "ถามรอบทบทวนสิทธิ์ประจำปี วิธีแจ้งเตือนล่วงหน้า การไม่มายืนยันตามกำหนด และเคสพิเศษหน้างาน",
+        confirmed: false,
+        notes: "",
+        steps: [
+          { actor: "system", title: "เปิดรอบยืนยันการพักต่อและแจ้งเตือนล่วงหน้า", desc: "ส่งแจ้งเตือนก่อนครบกำหนดรอบต่อสิทธิ์ให้ผู้พักอาศัยและผู้ดูแล", notify: "แจ้งเตือนล่วงหน้า (ช่องทางรอยืนยัน)" },
+          { actor: "resident", title: "กดยืนยันการพักต่อและอัปเดตข้อมูล", desc: "ยืนยันประสงค์พักต่อและปรับปรุงข้อมูลครัวเรือน/กะงานให้เป็นปัจจุบัน (รอยืนยัน: ทำเองหรือผู้ดูแลทำให้)", notify: "ยืนยันการรับข้อมูลพักต่อ" },
+          { actor: "admin", title: "ตรวจสอบสิทธิ์และจัดการกรณีพิเศษ", desc: "ทบทวนเคสที่ไม่มายืนยัน เคสย้ายแผนก เคสพักชั่วคราว หรือข้อยกเว้นอื่นๆ ตามนโยบาย", notify: "แจ้งผลการต่อสิทธิ์หรือแจ้งเตือนติดตาม" }
+        ]
+      },
+      {
+        id: "unit-register",
+        tab: "2. ลงทะเบียนบ้าน-ห้อง",
+        title: "เส้นทาง 2: การลงทะเบียนบ้านพักและห้องพัก (Master Registration)",
+        hint: "ถามขั้นตอนเพิ่มบ้าน/ห้องใหม่ แก้ไขความจุ ระบุตำแหน่งบนผัง หน่วยข้างเคียง และปิดซ่อมบำรุง",
+        confirmed: false,
+        notes: "",
+        steps: [
+          { actor: "admin", title: "สร้างหรือแก้ไขข้อมูลบ้านเดี่ยว / ห้องหอพัก", desc: "กรอกรหัสหน่วย โซน/อาคาร ชั้น ประเภทที่พัก ความจุสูงสุด และระยะทางจุดทำงาน", notify: "-" },
+          { actor: "admin", title: "กำหนดโควตาแผนกและหน่วยข้างเคียง", desc: "ผูกโควตาตามแผนก ระบุห้องติดกันซ้าย-ขวา-บน-ล่าง และเงื่อนไขเฉพาะ (เช่น โซนสัตว์เลี้ยง)", notify: "-" },
+          { actor: "system", title: "ตรวจสอบความถูกต้องและอัปเดตแผนผัง", desc: "แสดงสถานะ 2 แกน (สถานะการพัก + สถานะงานซ่อม) บนแผนผังและทะเบียนรวม", notify: "พร้อมใช้งานในระบบจัดสรร" }
+        ]
+      },
+      {
+        id: "repair",
+        tab: "3. การแจ้งซ่อม",
+        title: "เส้นทาง 3: การแจ้งซ่อมและการจัดการงานซ่อม (Repair Workflow)",
+        hint: "ถามตั้งแต่พบอาการเสีย ช่องทางแจ้ง การคัดกรองเคสอันตราย ส่งต่อช่าง 4 สถานะ จนถึงปิดงานและแจ้งผล",
+        confirmed: false,
+        notes: "",
+        steps: [
+          { actor: "resident", title: "แจ้งซ่อมด้วยภาษาไทยธรรมชาติหรือแบบฟอร์ม", desc: "พิมพ์อาการเสีย ระบบตัดข้อมูลส่วนบุคคลและช่วยแยก 4 ช่อง ให้ผู้แจ้งตรวจยืนยันก่อนส่ง", notify: "แสดงเลขคำร้องและสถานะ 'รับเรื่อง'" },
+          { actor: "system", title: "จัดลำดับความเร่งด่วนและแจ้งเตือนเหตุอันตราย", desc: "ดันเคสอันตรายขึ้นบนสุดของคิวและส่งอีเมลแจ้งเตือนทันทีไปยังกล่องอีเมลกลาง", notify: "อีเมลเตือนทันที (เคสอันตราย)" },
+          { actor: "admin", title: "ตรวจคิวและส่งต่องานให้ฝ่ายซ่อมบำรุง", desc: "ปรับสถานะเป็น 'กำลังดำเนินการ' หรือ 'รอดำเนินการ' (บังคับระบุเหตุผล) และประสานช่างนอกระบบ", notify: "แจ้งความคืบหน้าให้ผู้พักทราบ" },
+          { actor: "tech", title: "เข้าซ่อมหน้างานและแจ้งผลกลับผู้ดูแล", desc: "ดำเนินการซ่อมและแจ้งสรุปการปิดงานให้ผู้ดูแลบ้านพักบันทึก", notify: "-" },
+          { actor: "admin", title: "ปิดงานซ่อมและบันทึกประวัติ", desc: "ปรับสถานะเป็น 'เสร็จสิ้น' และปลดสถานะห้องชำรุดหนัก (หากมี)", notify: "แจ้งผลการซ่อมเสร็จสิ้นให้พนักงาน" }
+        ]
+      }
+    ];
+
+    let state = loadState();
+    let activeId = state.flows[0].id;
+    let presentMode = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { flows: JSON.parse(JSON.stringify(DEFAULT_FLOWS)) };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getFlow() {
+      return state.flows.find(f => f.id === activeId) || state.flows[0];
+    }
+
+    function render() {
+      document.body.classList.toggle("present-mode", presentMode);
+      document.getElementById("btnToggleMode").textContent = presentMode ? "กลับโหมดแก้ไข" : "สลับโหมดนำเสนอลูกค้า";
+
+      const tabsEl = document.getElementById("tabs");
+      tabsEl.innerHTML = "";
+      state.flows.forEach(f => {
+        const btn = document.createElement("button");
+        btn.className = "tab" + (f.id === activeId ? " active" : "");
+        btn.innerHTML = f.tab + (f.confirmed ? ' <span class="badge-ok">ยืนยันแล้ว</span>' : "");
+        btn.onclick = () => { activeId = f.id; render(); };
+        tabsEl.appendChild(btn);
+      });
+
+      const flow = getFlow();
+      document.getElementById("flowTitle").textContent = flow.title;
+      document.getElementById("flowHint").textContent = flow.hint;
+
+      const pill = document.getElementById("confirmPill");
+      pill.className = "status-pill " + (flow.confirmed ? "confirmed" : "draft");
+      pill.textContent = flow.confirmed ? "ยืนยันตรงกันกับ SCG แล้ว" : "ร่างเบื้องต้น (คลิกเมื่อลูกค้ายืนยันแล้ว)";
+      pill.onclick = () => {
+        flow.confirmed = !flow.confirmed;
+        saveState();
+        render();
+      };
+
+      const board = document.getElementById("board");
+      board.innerHTML = "";
+      flow.steps.forEach((step, idx) => {
+        const actorInfo = ACTORS[step.actor] || ACTORS.admin;
+        const card = document.createElement("div");
+        card.className = "frame";
+        card.innerHTML = `
+          <div class="frame-head">
+            <span class="step-num">${idx + 1}</span>
+            <span class="actor-badge ${actorInfo.cls}">${actorInfo.label}</span>
+          </div>
+          <div class="view-only">
+            <p class="view-title">${escapeHtml(step.title || "(ยังไม่ระบุชื่อขั้น)")}</p>
+          </div>
+          <div class="view-only">
+            <p class="view-desc">${escapeHtml(step.desc || "-")}</p>
+          </div>
+          <div class="view-only view-meta">
+            <strong>การแจ้งผล / แจ้งเตือน:</strong> ${escapeHtml(step.notify || "-")}
+          </div>
+
+          <div class="edit-only">
+            <label>ผู้กระทำ (Actor)</label>
+            <select data-field="actor">
+              ${Object.entries(ACTORS).map(([k, v]) => `<option value="${k}" ${k === step.actor ? "selected" : ""}>${v.label}</option>`).join("")}
+            </select>
+          </div>
+          <div class="edit-only">
+            <label>ขั้นตอน</label>
+            <input type="text" data-field="title" value="${escapeAttr(step.title)}" />
+          </div>
+          <div class="edit-only">
+            <label>รายละเอียด / เงื่อนไขตัดสินใจ</label>
+            <textarea data-field="desc">${escapeHtml(step.desc)}</textarea>
+          </div>
+          <div class="edit-only">
+            <label>การแจ้งผล / แจ้งเตือน</label>
+            <input type="text" data-field="notify" value="${escapeAttr(step.notify)}" />
+          </div>
+          <div class="frame-actions edit-only">
+            <button data-act="left" ${idx === 0 ? "disabled" : ""}>&larr;</button>
+            <button data-act="right" ${idx === flow.steps.length - 1 ? "disabled" : ""}>&rarr;</button>
+            <button data-act="del" class="danger">ลบ</button>
+          </div>
+        `;
+
+        card.querySelectorAll("[data-field]").forEach(el => {
+          el.addEventListener("input", () => {
+            step[el.dataset.field] = el.value;
+            saveState();
+            if (el.dataset.field === "actor") render();
+          });
+        });
+
+        card.querySelectorAll("[data-act]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const act = btn.dataset.act;
+            if (act === "left" && idx > 0) {
+              [flow.steps[idx - 1], flow.steps[idx]] = [flow.steps[idx], flow.steps[idx - 1]];
+            } else if (act === "right" && idx < flow.steps.length - 1) {
+              [flow.steps[idx + 1], flow.steps[idx]] = [flow.steps[idx], flow.steps[idx + 1]];
+            } else if (act === "del") {
+              flow.steps.splice(idx, 1);
+            }
+            saveState();
+            render();
+          });
+        });
+
+        board.appendChild(card);
+      });
+
+      const notesEl = document.getElementById("flowNotes");
+      notesEl.value = flow.notes || "";
+      notesEl.oninput = () => {
+        flow.notes = notesEl.value;
+        saveState();
+        document.getElementById("flowNotesView").textContent = flow.notes || "ยังไม่มีบันทึกเพิ่มเติม";
+      };
+      document.getElementById("flowNotesView").textContent = flow.notes || "ยังไม่มีบันทึกเพิ่มเติม";
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/"/g, "&quot;");
+    }
+
+    document.getElementById("btnToggleMode").onclick = () => { presentMode = !presentMode; render(); };
+    document.getElementById("btnAddStep").onclick = () => {
+      getFlow().steps.push({ actor: "admin", title: "ขั้นตอนใหม่", desc: "", notify: "-" });
+      saveState();
+      render();
+    };
+    document.getElementById("btnPrint").onclick = () => {
+      const prev = presentMode;
+      presentMode = true;
+      render();
+      window.print();
+      presentMode = prev;
+      render();
+    };
+    document.getElementById("btnReset").onclick = () => {
+      if (confirm("ต้องการรีเซ็ต Storyboard ทั้งหมดกลับเป็นค่าตั้งต้นใช่หรือไม่?")) {
+        state = { flows: JSON.parse(JSON.stringify(DEFAULT_FLOWS)) };
+        saveState();
+        render();
+      }
+    };
+    document.getElementById("btnExportMd").onclick = async () => {
+      const lines = ["# สรุป Storyboard จากการสัมภาษณ์ Workflow SCG ทุ่งสง", ""];
+      state.flows.forEach(f => {
+        lines.push(`## ${f.title} (${f.confirmed ? "ยืนยันแล้ว" : "รอยืนยัน"})`);
+        f.steps.forEach((s, i) => {
+          const act = (ACTORS[s.actor] || ACTORS.admin).label;
+          lines.push(`${i + 1}. **[${act}] ${s.title}** — ${s.desc}${s.notify && s.notify !== "-" ? ` | แจ้งผล: ${s.notify}` : ""}`);
+        });
+        if (f.notes) lines.push(`- **บันทึกเพิ่มเติม:** ${f.notes}`);
+        lines.push("");
+      });
+      const text = lines.join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        alert("คัดลอกสรุป Storyboard เป็น Markdown เรียบร้อยแล้ว");
+      } catch (e) {
+        prompt("คัดลอกข้อความ Markdown ด้านล่าง:", text);
+      }
+    };
+
+    render();
+  </script>
+</body>
+</html>
