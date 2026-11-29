@@ -1,21 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, CheckCircle2, FileText } from 'lucide-react';
 import {
   RESIDENT_DEMO_UNIT_ID,
   ROLES,
+  formatRenewalDueLabel,
   getInspectionDueStatus,
+  getRenewalDueStatus,
   sortRepairsByPriority
 } from '../domain/housingRules';
-import { formatThaiDate } from '../domain/formatters';
+import {
+  HOUSING_REQ_STATUS_META,
+  HOUSING_REQ_TYPE_META,
+  REPAIR_STATUS_META,
+  formatThaiDate
+} from '../domain/formatters';
+import type { NotificationChannel } from '../domain/types';
 import { useHousing } from '../context/HousingContext';
+import { NotificationChannelBadge } from './StatusBadges';
 
 interface NotifItem {
   id: string;
   title: string;
   detail: string;
   to: string;
-  tone: 'hazard' | 'urgent' | 'info';
+  tone: 'hazard' | 'urgent' | 'info' | 'success';
+  channel: NotificationChannel;
+  icon: 'hazard' | 'calendar' | 'request' | 'done';
 }
 
 export const NotificationBell: React.FC = () => {
@@ -49,15 +60,78 @@ export const NotificationBell: React.FC = () => {
     const role = currentUser.role;
 
     if (role === ROLES.RESIDENT) {
-      return sortRepairsByPriority(
-        data.repairs.filter((r) => r.unitId === RESIDENT_DEMO_UNIT_ID && r.status !== 'COMPLETED')
-      ).map((r) => ({
-        id: r.id,
-        title: `คำร้อง ${r.id} (ห้อง ${r.unitId})`,
-        detail: `${r.category}: ${r.summary}`,
-        to: `/resident/repairs?ticket=${encodeURIComponent(r.id)}`,
-        tone: r.urgency === 'HAZARDOUS' ? 'hazard' : 'info'
-      }));
+      const items: NotifItem[] = [];
+      const residentHh =
+        data.households.find((h) => h.employeeId === currentUser.employeeId) ||
+        data.households.find((h) => h.unitId === RESIDENT_DEMO_UNIT_ID);
+      const empId = residentHh?.employeeId || currentUser.employeeId;
+
+      const renewalDue = getRenewalDueStatus(residentHh?.nextRenewalDate, referenceDate);
+      if (renewalDue.status !== 'OK' && residentHh?.nextRenewalDate) {
+        items.push({
+          id: `REN-${residentHh.id}`,
+          title: `แจ้งเตือนรอบยืนยันการพักต่อประจำปี (${formatRenewalDueLabel(renewalDue)})`,
+          detail: `ห้อง ${residentHh.unitId} ครบกำหนด ${formatThaiDate(residentHh.nextRenewalDate)}`,
+          to: '/resident/housing-requests',
+          tone: renewalDue.status === 'OVERDUE' ? 'hazard' : 'urgent',
+          channel: 'IN_APP_CONFIRM_SCG',
+          icon: 'calendar'
+        });
+      }
+
+      const myHousingReqs = [...(data.housingRequests ?? [])]
+        .filter((r) => r.employeeId === empId)
+        .sort((a, b) => (a.submittedAt < b.submittedAt ? 1 : -1))
+        .slice(0, 4);
+
+      for (const req of myHousingReqs) {
+        const typeLbl = HOUSING_REQ_TYPE_META[req.requestType]?.label || req.requestType;
+        const stLbl = HOUSING_REQ_STATUS_META[req.status]?.label || req.status;
+        items.push({
+          id: `HREQ-${req.id}`,
+          title: `คำร้องที่พัก ${req.id} (${typeLbl}): ${stLbl}`,
+          detail: req.decisionNote || req.reason,
+          to: '/resident/housing-requests',
+          tone: req.status === 'APPROVED' ? 'success' : req.status === 'REJECTED' ? 'urgent' : 'info',
+          channel: req.status === 'APPROVED' || req.status === 'REJECTED' ? 'IN_APP_CONFIRM_SCG' : 'IN_APP',
+          icon: req.status === 'APPROVED' ? 'done' : 'request'
+        });
+      }
+
+      const myRepairs = sortRepairsByPriority(data.repairs.filter((r) => r.unitId === RESIDENT_DEMO_UNIT_ID));
+      for (const r of myRepairs) {
+        const stLbl = REPAIR_STATUS_META[r.status]?.label || r.status;
+        items.push({
+          id: `REP-${r.id}`,
+          title: `แจ้งซ่อม ${r.id} (ห้อง ${r.unitId}): ${stLbl}`,
+          detail: `${r.category} — ${r.summary}`,
+          to: `/resident/repairs?ticket=${encodeURIComponent(r.id)}`,
+          tone: r.status === 'COMPLETED' ? 'success' : r.urgency === 'HAZARDOUS' ? 'hazard' : 'info',
+          channel: r.urgency === 'HAZARDOUS' ? 'IN_APP_AND_EMAIL' : 'IN_APP',
+          icon: r.status === 'COMPLETED' ? 'done' : r.urgency === 'HAZARDOUS' ? 'hazard' : 'calendar'
+        });
+      }
+      return items;
+    }
+
+    const items: NotifItem[] = [];
+    const pendingHousing = (data.housingRequests ?? []).filter((r) => r.status === 'PENDING_REVIEW');
+    if (pendingHousing.length > 0) {
+      items.push({
+        id: 'ADMIN-PENDING-HOUSING',
+        title: `มีคำร้องเข้าพัก/ย้าย/พักต่อรอตรวจสิทธิ์ (${pendingHousing.length} รายการ)`,
+        detail:
+          role === ROLES.ADMIN
+            ? pendingHousing
+                .slice(0, 2)
+                .map((r) => `${r.id} ${r.applicantName}`)
+                .join(' • ')
+            : 'ยอดคำร้องที่พักรอผู้ดูแลบ้านพักพิจารณา (ซ่อนข้อมูลส่วนบุคคล)',
+        to: role === ROLES.ADMIN ? '/admin/allocation?tab=intake' : '/executive',
+        tone: 'urgent',
+        channel: 'IN_APP_AND_EMAIL',
+        icon: 'request'
+      });
     }
 
     const repairBase = role === ROLES.ADMIN ? '/admin/repairs' : '/executive/maintenance';
@@ -70,7 +144,9 @@ export const NotificationBell: React.FC = () => {
         title: r.urgency === 'HAZARDOUS' ? `[อันตราย] ${r.id} ห้อง ${r.unitId}` : `[ด่วน] ${r.id} ห้อง ${r.unitId}`,
         detail: r.summary,
         to: `${repairBase}?ticket=${encodeURIComponent(r.id)}`,
-        tone: r.urgency === 'HAZARDOUS' ? 'hazard' : 'urgent'
+        tone: r.urgency === 'HAZARDOUS' ? 'hazard' : 'urgent',
+        channel: r.urgency === 'HAZARDOUS' ? 'IN_APP_AND_EMAIL' : 'IN_APP',
+        icon: 'hazard'
       }));
 
     const dueItems: NotifItem[] = data.inspections
@@ -80,10 +156,12 @@ export const NotificationBell: React.FC = () => {
         title: `รอบตรวจ ${ins.id} (${getInspectionDueStatus(ins.nextDueDate, referenceDate) === 'OVERDUE' ? 'เกินกำหนด' : 'ใกล้ถึงกำหนด'})`,
         detail: `${ins.title} — ครบกำหนด ${formatThaiDate(ins.nextDueDate)}`,
         to: `${prevBase}?ins=${encodeURIComponent(ins.id)}`,
-        tone: 'info'
+        tone: 'info',
+        channel: 'IN_APP_AND_EMAIL',
+        icon: 'calendar'
       }));
 
-    return [...urgentItems, ...dueItems];
+    return [...items, ...urgentItems, ...dueItems];
   }, [data, currentUser, referenceDate]);
 
   if (!currentUser) return null;
@@ -95,7 +173,7 @@ export const NotificationBell: React.FC = () => {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-label={notifications.length > 0 ? `การแจ้งเตือนด่วน ${notifications.length} รายการ` : 'ไม่มีการแจ้งเตือนด่วน'}
+        aria-label={notifications.length > 0 ? `การแจ้งเตือน ${notifications.length} รายการ` : 'ไม่มีการแจ้งเตือน'}
         className="relative inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
       >
         <Bell className="w-5 h-5" aria-hidden="true" />
@@ -109,22 +187,22 @@ export const NotificationBell: React.FC = () => {
       {open && (
         <div
           role="region"
-          aria-label="รายการแจ้งเตือนด่วน"
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 animate-modal-in"
+          aria-label="ศูนย์รวมการแจ้งเตือนและช่องทาง"
+          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-80 sm:w-[400px] bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 animate-modal-in"
         >
           <div className="border-b border-slate-200 pb-2 mb-2 px-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-sm text-slate-900">รายการแจ้งเตือนด่วน ({notifications.length})</span>
-              <span className="text-xs text-slate-600">คลิกเพื่อไปที่รายการ</span>
+              <span className="font-bold text-sm text-slate-900">แจ้งเตือนเหตุการณ์ ({notifications.length})</span>
+              <span className="text-xs text-slate-600">แสดงช่องทางแจ้งเตือน</span>
             </div>
             <div className="text-xs text-slate-600 mt-0.5">
               {currentUser.role === ROLES.RESIDENT
-                ? 'แสดงเฉพาะคำร้องของห้องคุณที่ยังไม่เสร็จ'
-                : 'รวมงานซ่อมอันตราย/ด่วน และรอบตรวจถึงกำหนด'}
+                ? 'รวมผลคำร้องที่พัก เตือนรอบพักต่อ และสถานะ/ปิดงานซ่อม'
+                : 'รวมคำร้องที่พักรอตรวจ งานซ่อมอันตราย/ด่วน และรอบตรวจอาคาร'}
             </div>
           </div>
 
-          <div className="space-y-1.5 max-h-80 overflow-y-auto custom-scroll">
+          <div className="space-y-1.5 max-h-96 overflow-y-auto custom-scroll">
             {notifications.length > 0 ? (
               notifications.map((n) => (
                 <button
@@ -139,22 +217,31 @@ export const NotificationBell: React.FC = () => {
                       ? 'border-orange-300 bg-orange-50 text-orange-950'
                       : n.tone === 'urgent'
                         ? 'border-amber-300 bg-amber-50 text-amber-950'
-                        : 'border-slate-200 bg-slate-50 text-slate-900'
+                        : n.tone === 'success'
+                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                          : 'border-slate-200 bg-slate-50 text-slate-900'
                   }`}
                 >
-                  {n.tone === 'hazard' ? (
+                  {n.icon === 'hazard' ? (
                     <AlertTriangle className="w-4 h-4 text-orange-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  ) : n.icon === 'done' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  ) : n.icon === 'request' ? (
+                    <FileText className="w-4 h-4 text-[#c8102e] shrink-0 mt-0.5" aria-hidden="true" />
                   ) : (
                     <CalendarClock className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" aria-hidden="true" />
                   )}
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="text-xs font-bold">{n.title}</div>
-                    <div className="text-xs text-slate-700 mt-0.5">{n.detail}</div>
+                    <div className="text-xs text-slate-700">{n.detail}</div>
+                    <div>
+                      <NotificationChannelBadge channel={n.channel} />
+                    </div>
                   </div>
                 </button>
               ))
             ) : (
-              <div className="text-sm text-slate-600 p-4 text-center">ไม่มีการแจ้งเตือนเร่งด่วนในขณะนี้</div>
+              <div className="text-sm text-slate-600 p-4 text-center">ไม่มีการแจ้งเตือนในขณะนี้</div>
             )}
           </div>
         </div>

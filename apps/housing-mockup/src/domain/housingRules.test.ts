@@ -11,13 +11,24 @@ import {
   canAccessPortalPath,
   canMutate,
   computeDepartmentUsage,
+  evaluateEligibility,
+  getRenewalDueStatus,
   isDuplicateInspectionCompletion,
   sortRepairsByPriority,
   validateAllocationTransaction,
+  validateExitTransition,
   validateRepairTransition
 } from './housingRules';
 import { extractRepairFields, maskThaiPii } from './nlpSimulator';
-import type { DepartmentQuota, Household, HousingUnit, LifestyleCluster, PendingRequest, RepairTicket } from './types';
+import type {
+  DepartmentQuota,
+  Household,
+  HousingRequest,
+  HousingUnit,
+  LifestyleCluster,
+  PendingRequest,
+  RepairTicket
+} from './types';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.resolve(__dirname, '../../public/data');
@@ -39,7 +50,7 @@ describe('SCG Workforce Housing Core Domain Rules', () => {
     expect(canAccessPortalPath(ROLES.ADMIN, '/resident')).toBe(false);
     expect(canMutate(ROLES.ADMIN)).toBe(true);
 
-    expect(canAccessPortalPath(ROLES.RESIDENT, '/resident/repairs')).toBe(true);
+    expect(canAccessPortalPath(ROLES.RESIDENT, '/resident/housing-requests')).toBe(true);
     expect(canAccessPortalPath(ROLES.RESIDENT, '/admin/map')).toBe(false);
     expect(canMutate(ROLES.RESIDENT)).toBe(false);
 
@@ -56,12 +67,19 @@ describe('SCG Workforce Housing Core Domain Rules', () => {
     expect(calculateNextDueDate('2026-02-20', 12)).toBe('2027-02-20');
   });
 
-  it('prevents same-day duplicate inspection completion', () => {
+  it('prevents same-day duplicate inspection completion & evaluates annual renewal due window', () => {
     expect(isDuplicateInspectionCompletion({ lastCompletedDate: '2026-11-24' }, '2026-11-24')).toBe(true);
     expect(isDuplicateInspectionCompletion({ lastCompletedDate: '2026-11-24' }, '2026-11-25')).toBe(false);
+
+    expect(getRenewalDueStatus('2026-12-01', '2026-11-24')).toEqual({
+      status: 'DUE_SOON',
+      daysRemaining: 7
+    });
+    expect(getRenewalDueStatus('2026-11-20', '2026-11-24').status).toBe('OVERDUE');
+    expect(getRenewalDueStatus('2027-05-01', '2026-11-24').status).toBe('OK');
   });
 
-  it('sorts HAZARDOUS repairs first and enforces hold reason on ON_HOLD', () => {
+  it('sorts HAZARDOUS repairs first and enforces mandatory reasons on ON_HOLD and exit transitions', () => {
     const repairs = loadFixture<RepairTicket[]>('repairs.json');
     const sorted = sortRepairsByPriority(repairs);
     expect(sorted[0].urgency).toBe('HAZARDOUS');
@@ -71,6 +89,10 @@ describe('SCG Workforce Housing Core Domain Rules', () => {
     expect(validateRepairTransition('ON_HOLD', '   ').ok).toBe(false);
     expect(validateRepairTransition('ON_HOLD', 'รออะไหล่จากคลัง').ok).toBe(true);
     expect(validateRepairTransition('IN_PROGRESS', '').ok).toBe(true);
+
+    expect(validateExitTransition('MOVE_OUT', '').ok).toBe(false);
+    expect(validateExitTransition('TERMINATION', '  ').ok).toBe(false);
+    expect(validateExitTransition('TERMINATION', 'ลาออกจากบริษัท').ok).toBe(true);
   });
 
   it('masks Thai PII and prioritizes electrical/gas hazards in NLP extraction', () => {
@@ -90,16 +112,28 @@ describe('SCG Workforce Housing Core Domain Rules', () => {
     expect(gas.urgency).toBe('HAZARDOUS');
   });
 
-  it('builds 3 allocation options with dynamic fairness and diagnoses infeasible cases', () => {
+  it('evaluates 4-step matching pipeline: eligibility, hard elimination breakdown, soft scoring (L/R, Up/Down, Roommate), priority & infeasible diagnosis', () => {
     const units = loadFixture<HousingUnit[]>('units.json');
     const hhData = loadFixture<{
       clusters: LifestyleCluster[];
       compatibilityMatrix: Record<string, Record<string, number>>;
       households: Household[];
       pendingRequests: PendingRequest[];
+      housingRequests: HousingRequest[];
     }>('households.json');
     const quotasData = loadFixture<{ departments: DepartmentQuota[] }>('quotas.json');
 
+    // Step 1: Single operator requesting HOUSE fails single-house eligibility rule
+    const singleOpHouse = evaluateEligibility({
+      requestedType: 'HOUSE',
+      householdSize: 1,
+      hasYoungChildren: false,
+      hasPets: false,
+      positionLevel: 'OPERATOR'
+    });
+    expect(singleOpHouse.passed).toBe(false);
+
+    // Step 2-4: REQ-01 (DORM, NIGHT, C1) vs pending queue including REQ-05 (TRANSFER)
     const req1 = hhData.pendingRequests.find((r) => r.id === 'REQ-01')!;
     const res1 = buildAllocationOptions({
       request: req1,
@@ -107,12 +141,70 @@ describe('SCG Workforce Housing Core Domain Rules', () => {
       households: hhData.households,
       quotas: quotasData.departments,
       clusters: hhData.clusters,
-      compatibilityMatrix: hhData.compatibilityMatrix
+      compatibilityMatrix: hhData.compatibilityMatrix,
+      allPendingRequests: hhData.pendingRequests
     });
     expect(res1.feasible).toBe(true);
+    expect(res1.eligibility.passed).toBe(true);
     expect(res1.options).toHaveLength(3);
-    expect(res1.fairnessSummary).not.toBeNull();
+    expect(res1.hardFilterReport.eliminatedCount).toBeGreaterThan(0);
+    expect(res1.hardFilterReport.breakdown.some((b) => b.ruleCode === 'GENDER_POLICY')).toBe(true);
 
+    // Verify Soft Scoring Breakdown includes Left/Right, Up/Down, Roommate, Commute, Preference
+    const topOpt = res1.options[0];
+    expect(topOpt.breakdown.neighborWeightPct).toBe(35);
+    expect(topOpt.breakdown.roommateWeightPct).toBe(20);
+    expect(topOpt.breakdown.commuteWeightPct).toBe(25);
+    expect(topOpt.breakdown.preferenceWeightPct).toBe(20);
+    expect(topOpt.breakdown.neighborLeftRightPct).not.toBeNull();
+    expect(topOpt.breakdown.neighborUpDownPct).not.toBeNull();
+    expect(topOpt.breakdown.roommatePct).not.toBeNull();
+
+    // Verify Priority Tier comparison (REQ-05 TRANSFER is Tier 1, competing against REQ-01 NEW Tier 2)
+    expect(res1.prioritySummary.tierRank).toBe(2);
+    expect(res1.prioritySummary.hasHigherPriorityInQueue).toBe(true);
+
+    const req5 = hhData.pendingRequests.find((r) => r.id === 'REQ-05')!;
+    const res5 = buildAllocationOptions({
+      request: req5,
+      units,
+      households: hhData.households,
+      quotas: quotasData.departments,
+      clusters: hhData.clusters,
+      compatibilityMatrix: hhData.compatibilityMatrix,
+      allPendingRequests: hhData.pendingRequests
+    });
+    expect(res5.feasible).toBe(true);
+    expect(res5.prioritySummary.tierRank).toBe(1);
+    expect(res5.prioritySummary.hasCompetingNewRequests).toBe(true);
+
+    // Shared Roommate unit D1-204 (currently occupied 1/2 by male C3 HH-008) accepts 1 more male, blocks female
+    const d1_204 = units.find((u) => u.id === 'D1-204')!;
+    const d1_204Occupants = hhData.households.filter((h) => h.unitId === 'D1-204');
+    const usage = computeDepartmentUsage(units, hhData.households, quotasData.departments);
+    const prodQuota = quotasData.departments.find((d) => d.code === 'PROD')!;
+    expect(
+      validateAllocationTransaction({
+        unit: d1_204,
+        household: req1,
+        usage: usage.PROD,
+        departmentQuota: prodQuota,
+        occupantsInUnit: d1_204Occupants
+      }).ok
+    ).toBe(true);
+
+    const req2 = hhData.pendingRequests.find((r) => r.id === 'REQ-02')!;
+    expect(
+      validateAllocationTransaction({
+        unit: d1_204,
+        household: req2,
+        usage: usage.QC,
+        departmentQuota: quotasData.departments.find((d) => d.code === 'QC')!,
+        occupantsInUnit: d1_204Occupants
+      }).ok
+    ).toBe(false);
+
+    // Infeasible diagnosis for REQ-04 (PROD house quota 2/2 full)
     const req4 = hhData.pendingRequests.find((r) => r.id === 'REQ-04')!;
     const res4 = buildAllocationOptions({
       request: req4,
@@ -120,10 +212,12 @@ describe('SCG Workforce Housing Core Domain Rules', () => {
       households: hhData.households,
       quotas: quotasData.departments,
       clusters: hhData.clusters,
-      compatibilityMatrix: hhData.compatibilityMatrix
+      compatibilityMatrix: hhData.compatibilityMatrix,
+      allPendingRequests: hhData.pendingRequests
     });
     expect(res4.feasible).toBe(false);
     expect(res4.reasons.length).toBeGreaterThan(0);
+    expect(hhData.housingRequests.length).toBeGreaterThanOrEqual(7);
   });
 
   it('rejects race conflict and major repair in single-transaction allocation validation', () => {

@@ -10,6 +10,7 @@ import {
   Wrench
 } from 'lucide-react';
 import {
+  NOTIFICATION_EVENT_MATRIX,
   calculateNextDueDate,
   getInspectionDueStatus
 } from '../domain/housingRules';
@@ -18,6 +19,7 @@ import type { InspectionItem } from '../domain/types';
 import { useHousing } from '../context/HousingContext';
 import { AccessibleModal } from '../components/AccessibleModal';
 import { FilterChipsBar, type ActiveFilterChip } from '../components/FilterChipsBar';
+import { NotificationChannelBadge } from '../components/StatusBadges';
 import { RepairQueuePage } from './RepairQueuePage';
 
 const DUE_RANK: Record<'OVERDUE' | 'DUE_SOON' | 'OK', number> = {
@@ -546,6 +548,32 @@ export const PreventivePage: React.FC<{
               </button>
             </div>
           )}
+        </div>
+      </section>
+
+      {/* Notification Event & Channel Matrix for SCG Stakeholder Validation */}
+      <section className="app-card p-5 space-y-4">
+        <div className="border-b border-slate-200 pb-3">
+          <h2 className="text-lg font-bold text-slate-900">
+            เหตุการณ์และช่องทางแจ้งเตือนอัตโนมัติ (สำหรับยืนยันกติกากับ SCG ทุ่งสง)
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {NOTIFICATION_EVENT_MATRIX.map((evt) => (
+            <article key={evt.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-800">
+                  {evt.id} • {evt.roleLabel}
+                </span>
+                <NotificationChannelBadge channel={evt.channel} />
+              </div>
+              <div className="text-sm font-bold text-slate-900">{evt.eventTitle}</div>
+              <div className="text-xs text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                <span className="font-bold text-[#991b1b]">จุดถามยืนยัน ({evt.scopeCode}):</span> {evt.questionForScg}
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 

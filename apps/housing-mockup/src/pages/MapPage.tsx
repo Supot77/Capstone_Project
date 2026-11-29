@@ -14,7 +14,7 @@ import {
   Wrench
 } from 'lucide-react';
 import { DEPT_LABELS, MAINTENANCE_META, OCCUPANCY_META, SHIFT_LABELS } from '../domain/formatters';
-import type { HousingUnit } from '../domain/types';
+import type { Household, HousingUnit } from '../domain/types';
 import { useHousing } from '../context/HousingContext';
 import {
   MaintenanceBadge,
@@ -25,6 +25,8 @@ import {
 import { AccessibleModal } from '../components/AccessibleModal';
 import type { FloorCameraPreset } from '../components/VillageMap3D';
 import { FilterChipsBar, type ActiveFilterChip } from '../components/FilterChipsBar';
+
+import { Spinner } from '../components/ProgressIndicators';
 
 const VillageMap3D = lazy(() =>
   import('../components/VillageMap3D').then((m) => ({ default: m.VillageMap3D }))
@@ -88,10 +90,19 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
   const navigate = useNavigate();
 
   const paramUnit = searchParams.get('unit');
+  const paramView = searchParams.get('view');
   const highlightUnit = searchParams.get('highlight');
   const returnReq = searchParams.get('returnReq');
 
-  const [viewMode, setViewMode] = useState<'3D' | '2D' | 'LIST'>('3D');
+  const [viewMode, setViewMode] = useState<'3D' | '2D' | 'LIST'>(
+    paramView === '2D' || paramView === 'LIST' ? paramView : '3D'
+  );
+
+  useEffect(() => {
+    if (paramView === '3D' || paramView === '2D' || paramView === 'LIST') {
+      setViewMode(paramView);
+    }
+  }, [paramView]);
   const [floorFilter, setFloorFilter] = useState<FloorCameraPreset>('ALL');
   const [selectedId, setSelectedId] = useState<string>(paramUnit || 'D1-103');
 
@@ -122,9 +133,21 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     }
   }, [paramUnit, data]);
 
+  const occupantsByUnit = useMemo(() => {
+    const map = new Map<string, Household[]>();
+    for (const h of data?.households ?? []) {
+      const list = map.get(h.unitId) || [];
+      list.push(h);
+      map.set(h.unitId, list);
+    }
+    return map;
+  }, [data]);
+
   const householdsByUnit = useMemo(() => {
-    const map = new Map<string, NonNullable<typeof data>['households'][number]>();
-    for (const h of data?.households ?? []) map.set(h.unitId, h);
+    const map = new Map<string, Household>();
+    for (const h of data?.households ?? []) {
+      if (!map.has(h.unitId)) map.set(h.unitId, h);
+    }
     return map;
   }, [data]);
 
@@ -153,12 +176,15 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
       if (petFilter === 'YES' && !u.petsAllowed) return false;
       if (petFilter === 'NO' && u.petsAllowed) return false;
 
-      const hh = householdsByUnit.get(u.id);
-      if (deptFilter !== 'ALL' && (!hh || (hh.originDepartment !== deptFilter && hh.currentDepartment !== deptFilter))) {
+      const occs = occupantsByUnit.get(u.id) || [];
+      if (
+        deptFilter !== 'ALL' &&
+        !occs.some((hh) => hh.originDepartment === deptFilter || hh.currentDepartment === deptFilter)
+      ) {
         return false;
       }
-      if (shiftFilter !== 'ALL' && (!hh || hh.shift !== shiftFilter)) return false;
-      if (clusterFilter !== 'ALL' && (!hh || hh.lifestyleClusterId !== clusterFilter)) return false;
+      if (shiftFilter !== 'ALL' && !occs.some((hh) => hh.shift === shiftFilter)) return false;
+      if (clusterFilter !== 'ALL' && !occs.some((hh) => hh.lifestyleClusterId === clusterFilter)) return false;
 
       if (q) {
         const matchUnit =
@@ -167,8 +193,9 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           u.typeLabel.toLowerCase().includes(q);
         const matchHh =
           !readOnly &&
-          hh &&
-          (hh.residentName.toLowerCase().includes(q) || hh.employeeId.toLowerCase().includes(q));
+          occs.some(
+            (hh) => hh.residentName.toLowerCase().includes(q) || hh.employeeId.toLowerCase().includes(q)
+          );
         if (!matchUnit && !matchHh) return false;
       }
       return true;
@@ -184,7 +211,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     shiftFilter,
     clusterFilter,
     searchText,
-    householdsByUnit,
+    occupantsByUnit,
     readOnly
   ]);
 
@@ -193,8 +220,9 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
   if (!data) return null;
 
   const selectedUnit = data.units.find((u) => u.id === selectedId) ?? data.units[0];
-  const selectedHh = householdsByUnit.get(selectedUnit.id);
-  const selectedCluster = selectedHh ? clustersById.get(selectedHh.lifestyleClusterId) : null;
+  const selectedOccupants = occupantsByUnit.get(selectedUnit.id) || [];
+  const hasExpandedUnits = data.units.some((u) => u.svg.y >= 390);
+  const maxSvgY = Math.max(396, ...data.units.map((u) => u.svg.y + u.svg.h + 18));
   const selectedRepairs = data.repairs.filter(
     (r) => r.unitId === selectedUnit.id && r.status !== 'COMPLETED'
   );
@@ -387,7 +415,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
               onClick={() => setFloorFilter(tab.id)}
               className={`tab-pill ${active ? 'is-active' : ''}`}
             >
-              {tab.label}
+              {tab.id === 'ALL' ? `ทั้งหมด (${data.units.length})` : tab.label}
             </button>
           );
         })}
@@ -542,7 +570,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
 
             <div>
               <label htmlFor="map-filter-cluster" className="block text-xs font-semibold text-slate-700 mb-1">
-                กลุ่มไลฟ์สไตล์
+                กลุ่มวิถีชีวิตเพื่อนบ้าน
               </label>
               <select
                 id="map-filter-cluster"
@@ -608,14 +636,15 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           {viewMode === '3D' && (
             <Suspense
               fallback={
-                <div className="h-[420px] sm:h-[480px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-sm font-semibold text-slate-700">
-                  กำลังโหลดแผนผัง 3 มิติ...
+                <div className="h-[420px] sm:h-[480px] rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center justify-center gap-3 text-sm font-semibold text-slate-700">
+                  <Spinner size="lg" label="กำลังโหลดแผนผัง 3 มิติ..." />
                 </div>
               }
             >
               <VillageMap3D
                 units={data.units}
                 householdsByUnit={householdsByUnit}
+                occupantsByUnit={occupantsByUnit}
                 matchedUnitIds={matchedIds}
                 selectedUnitId={selectedUnit.id}
                 highlightUnitId={highlightUnit}
@@ -630,9 +659,9 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           {viewMode === '2D' && (
             <div className="w-full overflow-x-auto custom-scroll pb-1">
               <svg
-                viewBox="0 0 1004 396"
+                viewBox={`0 0 1004 ${maxSvgY}`}
                 role="img"
-                aria-label="แผนผัง 2 มิติ หมู่บ้านพักอาศัย SCG ทุ่งสง 24 หน่วย"
+                aria-label={`แผนผัง 2 มิติ หมู่บ้านพักอาศัย SCG ทุ่งสง ${data.units.length} หน่วย`}
                 className="w-full min-w-[600px] h-auto select-none bg-[#f8fafc] rounded-xl border border-slate-200"
               >
                 <rect x="14" y="14" width="516" height="252" rx="12" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
@@ -663,12 +692,32 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                   หอพักหญิง อาคาร 2 (ชั้น 2 / ชั้น 1)
                 </text>
 
+                {hasExpandedUnits && (
+                  <>
+                    <rect
+                      x="14"
+                      y="390"
+                      width="978"
+                      height={Math.max(92, maxSvgY - 402)}
+                      rx="12"
+                      fill="#ffffff"
+                      stroke="#e2e8f0"
+                      strokeWidth="1.5"
+                    />
+                    <text x="28" y="410" fill="#0f172a" fontSize="13.5" fontWeight="700">
+                      หน่วยพักเพิ่มเติมที่ลงทะเบียนใหม่
+                    </text>
+                  </>
+                )}
+
                 {data.units.map((u) => {
                   const matched = matchedIds.has(u.id);
                   const isSelected = u.id === selectedUnit.id;
                   const isHighlighted = highlightUnit === u.id;
                   const style = getSvgStyle(u);
-                  const hh = householdsByUnit.get(u.id);
+                  const occs = occupantsByUnit.get(u.id) || [];
+                  const hh = occs[0];
+                  const usedBeds = occs.reduce((s, o) => s + (Number(o.householdSize) || 1), 0);
                   const hasHazard = u.maintenanceStatus === 'HAZARDOUS';
                   const hasUrgent = u.maintenanceStatus === 'URGENT';
                   const hasMinor = u.maintenanceStatus === 'MINOR_REPAIR';
@@ -680,9 +729,11 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                         ? 'ว่าง'
                         : u.occupancyStatus === 'RESERVED'
                           ? 'จองแล้ว'
-                          : hh
-                            ? `${DEPT_LABELS[hh.originDepartment]?.replace('ฝ่าย', '') || hh.originDepartment}`
-                            : 'มีผู้พัก';
+                          : u.type === 'DORM' && u.capacity > 1 && usedBeds > 0 && usedBeds < u.capacity
+                            ? `แชร์ ${usedBeds}/${u.capacity}`
+                            : hh
+                              ? `${DEPT_LABELS[hh.originDepartment]?.replace('ฝ่าย', '') || hh.originDepartment}`
+                              : 'มีผู้พัก';
 
                   return (
                     <g
@@ -887,28 +938,40 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
             </div>
           )}
 
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-sm">
-            <div className="text-xs font-bold uppercase text-slate-600">ผู้พักปัจจุบัน</div>
-            {selectedHh ? (
-              <>
-                <div className="font-bold text-slate-900">
-                  {readOnly
-                    ? `รหัสครัวเรือน ${selectedHh.id} (สงวนชื่อ)`
-                    : `${selectedHh.residentName} (${selectedHh.employeeId})`}
-                </div>
-                <div className="text-xs text-slate-700">
-                  โควตา: <strong>{DEPT_LABELS[selectedHh.originDepartment]}</strong>
-                  {selectedHh.originDepartment !== selectedHh.currentDepartment && (
-                    <span> • ปัจจุบัน: {DEPT_LABELS[selectedHh.currentDepartment]}</span>
-                  )}
-                </div>
-                <div className="text-xs text-slate-700">
-                  {SHIFT_LABELS[selectedHh.shift]} • {selectedHh.householdSize} คน
-                </div>
-                {selectedCluster && (
-                  <div className="text-xs font-semibold text-[#991b1b] pt-0.5">{selectedCluster.name}</div>
-                )}
-              </>
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase text-slate-600">ผู้พักปัจจุบัน</span>
+              {selectedUnit.type === 'DORM' && selectedUnit.capacity > 1 && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-900 border border-sky-200 tabular-nums">
+                  {selectedOccupants.reduce((s, o) => s + (Number(o.householdSize) || 1), 0)}/{selectedUnit.capacity} เตียง
+                </span>
+              )}
+            </div>
+            {selectedOccupants.length > 0 ? (
+              selectedOccupants.map((occ) => {
+                const occCluster = clustersById.get(occ.lifestyleClusterId);
+                return (
+                  <div key={occ.id} className="space-y-0.5 pb-1.5 last:pb-0 border-b last:border-b-0 border-slate-200">
+                    <div className="font-bold text-slate-900">
+                      {readOnly
+                        ? `รหัสครัวเรือน ${occ.id} (สงวนชื่อ)`
+                        : `${occ.residentName} (${occ.employeeId})`}
+                    </div>
+                    <div className="text-xs text-slate-700">
+                      โควตา: <strong>{DEPT_LABELS[occ.originDepartment]}</strong>
+                      {occ.originDepartment !== occ.currentDepartment && (
+                        <span> • ปัจจุบัน: {DEPT_LABELS[occ.currentDepartment]}</span>
+                      )}
+                    </div>
+                    <div className="text-xs text-slate-700">
+                      {SHIFT_LABELS[occ.shift]} • {occ.householdSize} คน
+                    </div>
+                    {occCluster && (
+                      <div className="text-xs font-semibold text-[#991b1b] pt-0.5">{occCluster.name}</div>
+                    )}
+                  </div>
+                );
+              })
             ) : (
               <div className="text-xs text-slate-600">
                 {selectedUnit.occupancyStatus === 'RESERVED' ? 'จองรอเข้าพัก' : 'ว่างพร้อมอยู่'}

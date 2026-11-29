@@ -1,11 +1,13 @@
 import React from 'react';
 import { Check, PauseCircle } from 'lucide-react';
 import type { RepairTicket } from '../domain/types';
+import { ProgressBar } from './ProgressIndicators';
 
 export const RepairStepper: React.FC<{ repair: RepairTicket }> = ({ repair }) => {
   const isOnHold = repair.status === 'ON_HOLD';
   const isDone = repair.status === 'COMPLETED';
   const isInProgress = repair.status === 'IN_PROGRESS';
+  const progressValue = isDone ? 100 : isInProgress || isOnHold ? 66 : 33;
 
   const steps = [
     {
@@ -86,6 +88,13 @@ export const RepairStepper: React.FC<{ repair: RepairTicket }> = ({ repair }) =>
           );
         })}
       </ol>
+
+      <ProgressBar
+        value={progressValue}
+        label="แถบความคืบหน้างานซ่อม"
+        tone={isDone ? 'success' : isOnHold ? 'warning' : 'brand'}
+        heightClass="h-1.5"
+      />
 
       {isOnHold && repair.holdReason && (
         <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 text-xs sm:text-sm">

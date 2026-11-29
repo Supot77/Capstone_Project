@@ -56,7 +56,7 @@ export const LoginPage: React.FC = () => {
     {
       role: 'ADMIN',
       label: 'ผู้ดูแลบ้านพัก',
-      badge: 'Admin',
+      badge: 'เจ้าหน้าที่',
       icon: <ShieldCheck className="w-5 h-5 text-[#c8102e]" aria-hidden="true" />,
       accent: 'hover:border-[#c8102e] hover:bg-red-50/40'
     },

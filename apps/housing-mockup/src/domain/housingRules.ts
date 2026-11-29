@@ -3,14 +3,23 @@ import type {
   AllocationResult,
   DepartmentQuota,
   DepartmentUsage,
+  EligibilityCheckItem,
+  EligibilityResult,
+  ExitType,
+  HardConstraintReport,
+  HardFilterRuleStat,
   Household,
   HousingUnit,
   InspectionItem,
   LifestyleCluster,
   PendingRequest,
+  PositionLevel,
+  PrioritySummary,
   RepairStatus,
   RepairTicket,
   Role,
+  SoftScoreBreakdown,
+  UnitAdjacency,
   UserAccount
 } from './types';
 
@@ -34,7 +43,7 @@ export const USER_ACCOUNTS: Record<Role, UserAccount> = Object.freeze({
     initials: 'สพ',
     positionTitle: 'เจ้าหน้าที่สวัสดิการบ้านพักอาศัย',
     departmentLabel: 'ส่วนสวัสดิการและบริหารชุมชน',
-    portalLabel: 'ระบบปฏิบัติการผู้ดูแลบ้านพัก',
+    portalLabel: 'ระบบงานเจ้าหน้าที่ดูแลบ้านพัก',
     portalHomePath: '/admin'
   },
   RESIDENT: {
@@ -46,7 +55,7 @@ export const USER_ACCOUNTS: Record<Role, UserAccount> = Object.freeze({
     initials: 'สช',
     positionTitle: 'พนักงานปฏิบัติการ (กะดึก)',
     departmentLabel: 'ฝ่ายผลิต • ห้อง D1-203',
-    portalLabel: 'พอร์ทัลพนักงานผู้พักอาศัย',
+    portalLabel: 'ระบบสำหรับพนักงานผู้พักอาศัย',
     portalHomePath: '/resident',
     unitId: RESIDENT_DEMO_UNIT_ID
   },
@@ -59,7 +68,7 @@ export const USER_ACCOUNTS: Record<Role, UserAccount> = Object.freeze({
     initials: 'วช',
     positionTitle: 'หัวหน้าส่วนสวัสดิการ (กำกับดูแล)',
     departmentLabel: 'ฝ่ายบริหารงานบุคคล ทุ่งสง',
-    portalLabel: 'ศูนย์รายงานผู้บริหาร',
+    portalLabel: 'หน้ารายงานสำหรับผู้บริหาร',
     portalHomePath: '/executive'
   }
 });
@@ -103,6 +112,21 @@ export function canMutate(role: Role): boolean {
   return role === ROLES.ADMIN;
 }
 
+export function deriveClusterId({
+  hasPets,
+  hasYoungChildren,
+  shift
+}: {
+  hasPets: boolean;
+  hasYoungChildren: boolean;
+  shift: 'DAY' | 'NIGHT' | 'ROTATING';
+}): string {
+  if (hasPets) return 'C4';
+  if (hasYoungChildren) return 'C2';
+  if (shift === 'NIGHT' || shift === 'ROTATING') return 'C1';
+  return 'C3';
+}
+
 export function calculateNextDueDate(completedIsoDate: string, intervalMonths: number): string {
   const [yearStr, monthStr, dayStr] = String(completedIsoDate).slice(0, 10).split('-');
   const year = Number(yearStr);
@@ -143,6 +167,32 @@ export function getInspectionDueStatus(
   return 'OK';
 }
 
+export function getRenewalDueStatus(
+  nextRenewalDate?: string,
+  referenceIsoDate: string = REFERENCE_DATE
+): { status: 'OVERDUE' | 'DUE_SOON' | 'OK'; daysRemaining: number | null } {
+  if (!nextRenewalDate) return { status: 'OK', daysRemaining: null };
+  const dueMs = Date.parse(`${String(nextRenewalDate).slice(0, 10)}T00:00:00Z`);
+  const refMs = Date.parse(`${String(referenceIsoDate).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(dueMs) || Number.isNaN(refMs)) return { status: 'OK', daysRemaining: null };
+  const diffDays = Math.round((dueMs - refMs) / 86400000);
+  if (diffDays < 0) return { status: 'OVERDUE', daysRemaining: diffDays };
+  if (diffDays <= 30) return { status: 'DUE_SOON', daysRemaining: diffDays };
+  return { status: 'OK', daysRemaining: diffDays };
+}
+
+export function formatRenewalDueLabel(due: {
+  status: 'OVERDUE' | 'DUE_SOON' | 'OK';
+  daysRemaining: number | null;
+}): string {
+  if (due.daysRemaining === null) return 'ปกติ';
+  if (due.status === 'OVERDUE') return `เกินกำหนด ${Math.abs(due.daysRemaining)} วัน`;
+  if (due.status === 'DUE_SOON') {
+    return due.daysRemaining === 0 ? 'ครบกำหนดวันนี้' : `อีก ${due.daysRemaining} วัน`;
+  }
+  return `ปกติ (อีก ${due.daysRemaining} วัน)`;
+}
+
 const URGENCY_RANK: Record<string, number> = Object.freeze({
   HAZARDOUS: 0,
   URGENT: 1,
@@ -176,13 +226,32 @@ export function validateRepairTransition(
   return { ok: true };
 }
 
+export function validateExitTransition(
+  exitType: ExitType,
+  reason = ''
+): { ok: true } | { ok: false; error: string } {
+  if (!reason.trim()) {
+    return {
+      ok: false,
+      error:
+        exitType === 'TERMINATION'
+          ? 'กรุณาระบุสาเหตุการให้ออก / ยกเลิกสิทธิ์ที่พัก'
+          : 'กรุณาระบุเหตุผลการย้ายออก'
+    };
+  }
+  return { ok: true };
+}
+
 export function computeDepartmentUsage(
   units: HousingUnit[],
   households: Household[],
   departments: DepartmentQuota[]
 ): Record<string, DepartmentUsage> {
   const unitMap = new Map(units.map((u) => [u.id, u]));
+  const distinctHouses: Record<string, Set<string>> = {};
+  const distinctDorms: Record<string, Set<string>> = {};
   const summary: Record<string, DepartmentUsage> = {};
+
   for (const dept of departments) {
     summary[dept.code] = {
       code: dept.code,
@@ -193,6 +262,8 @@ export function computeDepartmentUsage(
       transferInCount: 0,
       transferOutCount: 0
     };
+    distinctHouses[dept.code] = new Set();
+    distinctDorms[dept.code] = new Set();
   }
 
   for (const hh of households) {
@@ -200,8 +271,11 @@ export function computeDepartmentUsage(
     if (!unit) continue;
     const originBucket = summary[hh.originDepartment];
     if (originBucket) {
-      if (unit.type === 'HOUSE') originBucket.usedHouses += 1;
-      else originBucket.usedDormRooms += 1;
+      if (unit.type === 'HOUSE') {
+        distinctHouses[hh.originDepartment].add(unit.id);
+      } else {
+        distinctDorms[hh.originDepartment].add(unit.id);
+      }
       originBucket.usedPeople += Number(hh.householdSize) || 1;
     }
     if (hh.originDepartment !== hh.currentDepartment) {
@@ -209,71 +283,268 @@ export function computeDepartmentUsage(
       if (summary[hh.currentDepartment]) summary[hh.currentDepartment].transferInCount += 1;
     }
   }
+
+  for (const dept of departments) {
+    summary[dept.code].usedHouses = distinctHouses[dept.code].size;
+    summary[dept.code].usedDormRooms = distinctDorms[dept.code].size;
+  }
+
   return summary;
 }
 
+/**
+ * Step 1: Position & Family Status Eligibility Check (Mock policy for SCG validation).
+ */
+export function evaluateEligibility(
+  request: Pick<
+    PendingRequest,
+    'requestedType' | 'householdSize' | 'hasYoungChildren' | 'hasPets' | 'positionLevel'
+  >
+): EligibilityResult {
+  const pos: PositionLevel = request.positionLevel || 'OPERATOR';
+  const size = Number(request.householdSize) || 1;
+  const checks: EligibilityCheckItem[] = [];
+
+  if (request.requestedType === 'HOUSE') {
+    const hasFamilyOrSenior =
+      size >= 2 || request.hasYoungChildren || request.hasPets || pos !== 'OPERATOR';
+    checks.push({
+      label: 'สิทธิ์ประเภทบ้านพักเดี่ยว (ตำแหน่ง / สถานะครอบครัว)',
+      passed: hasFamilyOrSenior,
+      detail: hasFamilyOrSenior
+        ? pos !== 'OPERATOR'
+          ? `ตำแหน่งระดับ ${pos === 'ENGINEER' ? 'วิศวกร' : 'หัวหน้างาน'} / ครอบครัว ${size} คน — มีสิทธิ์บ้านพักเดี่ยว`
+          : `ครอบครัว ${size} คน${request.hasYoungChildren ? ' (มีเด็กเล็ก)' : ''} — ผ่านเกณฑ์บ้านพักเดี่ยว`
+        : 'พนักงานโสดระดับปฏิบัติการ (1 คน ไม่มีครอบครัว) สิทธิ์ปกติคือหอพัก (รอคณะกรรมการยืนยันข้อยกเว้น)'
+    });
+    return {
+      passed: checks.every((c) => c.passed),
+      ruleSetLabel: 'กติกาบ้านพักเดี่ยว (ครอบครัว / หัวหน้างาน / อนุญาตสัตว์เลี้ยงเฉพาะโซน)',
+      summary: hasFamilyOrSenior
+        ? 'ผ่านเกณฑ์สิทธิ์ขอเข้าพักบ้านเดี่ยว (เกณฑ์จำลองเพื่อรอยืนยันกับ SCG)'
+        : 'ไม่ผ่านเกณฑ์สิทธิ์บ้านเดี่ยว — แนะนำเปลี่ยนคำขอเป็นหอพัก',
+      checks
+    };
+  }
+
+  const dormAllowed = !request.hasYoungChildren && !request.hasPets && size <= 2;
+  checks.push({
+    label: 'สิทธิ์เข้าพักหอพัก (อยู่คนเดียว หรือพักคู่ 2 คน)',
+    passed: dormAllowed,
+    detail: dormAllowed
+      ? `สมาชิก ${size} คน ไม่มีเด็กเล็กและสัตว์เลี้ยง เหมาะกับหอพัก 1 หรือ 2`
+      : 'มีเด็กเล็ก สัตว์เลี้ยง หรือสมาชิกเกิน 2 คน เข้าหอพักไม่ได้ ต้องจัดลงบ้านพักเดี่ยว'
+  });
+
+  return {
+    passed: checks.every((c) => c.passed),
+    ruleSetLabel: 'กติกาหอพัก (แยกตึกชาย–หญิง ห้ามเด็กเล็กและสัตว์เลี้ยง พักได้สูงสุดห้องละ 2 คน)',
+    summary: dormAllowed
+      ? 'ผ่านเกณฑ์ขอเข้าพักหอพักพนักงาน'
+      : 'ไม่ผ่านเกณฑ์หอพัก ต้องขอเป็นบ้านพักเดี่ยวแทน',
+    checks
+  };
+}
+
+/**
+ * Step 2: Single-transaction constraint check supporting:
+ * - Decoupled 2-axis maintenance lock (MAJOR_REPAIR)
+ * - Shared dorm rooms (capacity > current occupants, same gender)
+ * - Relocation net-delta quota fairness when vacating currentUnitId of same type
+ * - Concurrency race-conflict detection
+ */
 export function validateAllocationTransaction({
   unit,
   household,
   usage,
   departmentQuota,
+  occupantsInUnit = [],
+  currentUnit,
   simulateConflict = false
 }: {
   unit: HousingUnit | undefined;
-  household: Pick<PendingRequest, 'householdSize' | 'hasPets' | 'gender'> | undefined;
+  household: Pick<
+    PendingRequest,
+    'householdSize' | 'hasPets' | 'gender' | 'isRelocation' | 'currentUnitId'
+  > | undefined;
   usage: DepartmentUsage | undefined;
   departmentQuota: DepartmentQuota | undefined;
+  occupantsInUnit?: Household[];
+  currentUnit?: HousingUnit | undefined;
   simulateConflict?: boolean;
-}): { ok: true } | { ok: false; reason: string } {
+}): { ok: true; ruleCode?: undefined } | { ok: false; reason: string; ruleCode: string } {
   if (simulateConflict) {
     return {
       ok: false,
-      reason: 'ข้อมูลห้องพักมีการเปลี่ยนแปลงโดยเจ้าหน้าที่ท่านอื่นก่อนหน้า ระบบยกเลิกการบันทึกเพื่อกันการจองซ้อน กรุณาคำนวณทางเลือกใหม่อีกครั้ง'
+      ruleCode: 'CONCURRENCY',
+      reason:
+        'ข้อมูลห้องพักมีการเปลี่ยนแปลงโดยเจ้าหน้าที่ท่านอื่นก่อนหน้า ระบบยกเลิกการบันทึกเพื่อกันการจองซ้อน กรุณาคำนวณทางเลือกใหม่อีกครั้ง'
     };
   }
   if (!unit || !household) {
-    return { ok: false, reason: 'ไม่พบข้อมูลบ้านพักหรือคำขอที่เลือก' };
+    return { ok: false, ruleCode: 'MISSING', reason: 'ไม่พบข้อมูลบ้านพักหรือคำขอที่เลือก' };
   }
-  if (unit.occupancyStatus !== 'VACANT') {
-    return { ok: false, reason: `หน่วยที่พัก ${unit.id} ไม่ได้อยู่ในสถานะว่าง (สถานะปัจจุบัน: ${unit.occupancyStatus})` };
+  if (household.currentUnitId && household.currentUnitId === unit.id) {
+    return { ok: false, ruleCode: 'SAME_UNIT', reason: `ผู้พักอาศัยอยู่ในห้อง ${unit.id} อยู่แล้ว` };
   }
   if (unit.maintenanceStatus === 'MAJOR_REPAIR') {
-    return { ok: false, reason: `หน่วยที่พัก ${unit.id} อยู่ระหว่างซ่อมแซมหนัก จึงงดจัดสรรชั่วคราว` };
+    return {
+      ok: false,
+      ruleCode: 'MAJOR_REPAIR',
+      reason: `หน่วยที่พัก ${unit.id} อยู่ระหว่างซ่อมแซมหนัก จึงงดจัดสรรชั่วคราว`
+    };
   }
+  if (unit.occupancyStatus === 'RESERVED') {
+    return {
+      ok: false,
+      ruleCode: 'OCCUPANCY',
+      reason: `หน่วยที่พัก ${unit.id} ถูกจองรอเข้าพักอยู่แล้ว`
+    };
+  }
+
   const size = Number(household.householdSize) || 1;
-  if (size > unit.capacity) {
-    return { ok: false, reason: `จำนวนสมาชิก (${size} คน) เกินความจุของ ${unit.id} (รับได้ ${unit.capacity} คน)` };
-  }
-  if (household.hasPets && !unit.petsAllowed) {
-    return { ok: false, reason: `${unit.id} ไม่อนุญาตให้เลี้ยงสัตว์` };
-  }
-  if (unit.genderPolicy === 'MALE' && household.gender !== 'MALE') {
-    return { ok: false, reason: `${unit.id} เป็นหอพักชายล้วน` };
-  }
-  if (unit.genderPolicy === 'FEMALE' && household.gender !== 'FEMALE') {
-    return { ok: false, reason: `${unit.id} เป็นหอพักหญิงล้วน` };
-  }
-  if (departmentQuota && usage) {
-    if (unit.type === 'HOUSE' && usage.usedHouses >= departmentQuota.houseQuota) {
+  const usedBeds = occupantsInUnit.reduce((sum, h) => sum + (Number(h.householdSize) || 1), 0);
+  const canShareDorm = unit.type === 'DORM' && unit.capacity > 1 && size === 1;
+
+  if (unit.occupancyStatus === 'OCCUPIED') {
+    if (!canShareDorm || usedBeds >= unit.capacity) {
       return {
         ok: false,
+        ruleCode: 'OCCUPANCY',
+        reason: `ห้อง ${unit.id} มีผู้พักเต็มแล้ว`
+      };
+    }
+    const existingGenderConflict = occupantsInUnit.some((occ) => occ.gender !== household.gender);
+    if (existingGenderConflict) {
+      return {
+        ok: false,
+        ruleCode: 'GENDER_POLICY',
+        reason: `${unit.id} มีผู้พักเดิมอยู่แล้ว ไม่ให้พักรวมต่างเพศ`
+      };
+    }
+  }
+
+  const effectiveRemaining =
+    unit.occupancyStatus === 'VACANT' ? unit.capacity : Math.max(0, unit.capacity - usedBeds);
+  if (size > effectiveRemaining) {
+    return {
+      ok: false,
+      ruleCode: 'CAPACITY',
+      reason: `จำนวนสมาชิก (${size} คน) เกินความจุที่ว่างของ ${unit.id} (คงเหลือ ${effectiveRemaining}/${unit.capacity} คน)`
+    };
+  }
+  if (household.hasPets && !unit.petsAllowed) {
+    return { ok: false, ruleCode: 'PETS_POLICY', reason: `${unit.id} ไม่อนุญาตให้เลี้ยงสัตว์` };
+  }
+  if (unit.genderPolicy === 'MALE' && household.gender !== 'MALE') {
+    return { ok: false, ruleCode: 'GENDER_POLICY', reason: `${unit.id} เป็นหอพักชายล้วน` };
+  }
+  if (unit.genderPolicy === 'FEMALE' && household.gender !== 'FEMALE') {
+    return { ok: false, ruleCode: 'GENDER_POLICY', reason: `${unit.id} เป็นหอพักหญิงล้วน` };
+  }
+
+  if (departmentQuota && usage) {
+    const isSameTypeRelocation = Boolean(
+      household.isRelocation && currentUnit && currentUnit.type === unit.type
+    );
+    const alreadyUsedBySameOriginRoom =
+      unit.type === 'DORM' &&
+      occupantsInUnit.some((occ) => occ.originDepartment === departmentQuota.code);
+
+    if (unit.type === 'HOUSE' && !isSameTypeRelocation && usage.usedHouses >= departmentQuota.houseQuota) {
+      return {
+        ok: false,
+        ruleCode: 'DEPARTMENT_QUOTA',
         reason: `โควตาบ้านพักเดี่ยวของ${departmentQuota.name}เต็มแล้ว (${usage.usedHouses}/${departmentQuota.houseQuota} หลัง)`
       };
     }
-    if (unit.type === 'DORM' && usage.usedDormRooms >= departmentQuota.dormQuota) {
+    if (
+      unit.type === 'DORM' &&
+      !isSameTypeRelocation &&
+      !alreadyUsedBySameOriginRoom &&
+      usage.usedDormRooms >= departmentQuota.dormQuota
+    ) {
       return {
         ok: false,
+        ruleCode: 'DEPARTMENT_QUOTA',
         reason: `โควตาห้องหอพักของ${departmentQuota.name}เต็มแล้ว (${usage.usedDormRooms}/${departmentQuota.dormQuota} ห้อง)`
       };
     }
-    if (usage.usedPeople + size > departmentQuota.headcountQuota) {
+    const netAddedPeople = household.isRelocation ? 0 : size;
+    if (usage.usedPeople + netAddedPeople > departmentQuota.headcountQuota) {
       return {
         ok: false,
-        reason: `จำนวนผู้พักรวมของ${departmentQuota.name}จะเกินเพดานสิทธิ์ (${usage.usedPeople + size}/${departmentQuota.headcountQuota} คน)`
+        ruleCode: 'DEPARTMENT_QUOTA',
+        reason: `จำนวนผู้พักรวมของ${departmentQuota.name}จะเกินเพดานสิทธิ์ (${usage.usedPeople + netAddedPeople}/${departmentQuota.headcountQuota} คน)`
       };
     }
   }
   return { ok: true };
+}
+
+function classifyAdjacencyAxis(adj: UnitAdjacency): 'LEFT_RIGHT' | 'UP_DOWN' | 'OPPOSITE' {
+  if (adj.axis) return adj.axis;
+  const rel = adj.relation || '';
+  if (/ชั้นบน|ชั้นล่าง|บน-ล่าง|บน–ล่าง/.test(rel)) return 'UP_DOWN';
+  if (/ตรงข้าม/.test(rel)) return 'OPPOSITE';
+  return 'LEFT_RIGHT';
+}
+
+function scorePreferenceMatch(unit: HousingUnit, request: PendingRequest, neighborAvg: number): {
+  score: number;
+  note: string;
+} {
+  const pref = (request.preference || '').toLowerCase();
+  const hits: string[] = [];
+  let score = 74;
+
+  if (/เงียบ|สงบ|กลางวัน|กะดึก/.test(pref)) {
+    if (neighborAvg >= 5) {
+      score += 18;
+      hits.push('เพื่อนบ้านเข้ากันได้สงบ');
+    } else if (neighborAvg < 0) {
+      score -= 18;
+    }
+  }
+  if (/ใกล้โรงงาน|เดินสะดวก|เดินทางเร็ว|ใกล้จุด/.test(pref)) {
+    if (unit.distanceMeters <= 275) {
+      score += 16;
+      hits.push(`ใกล้โรงงาน (${unit.distanceMeters} ม.)`);
+    } else if (unit.distanceMeters >= 420) {
+      score -= 8;
+    }
+  }
+  if (/ชั้นล่าง|ชั้น 1/.test(pref)) {
+    if (unit.floor === 1) {
+      score += 22;
+      hits.push('อยู่ชั้น 1 ตามต้องการ');
+    } else {
+      score -= 16;
+    }
+  }
+  if (/ชั้นบน|ชั้น 2/.test(pref)) {
+    if (unit.floor === 2) {
+      score += 20;
+      hits.push('อยู่ชั้น 2 ตามต้องการ');
+    } else {
+      score -= 10;
+    }
+  }
+  if (/สัตว์เลี้ยง|สุนัข|แมว/.test(pref) && unit.petsAllowed) {
+    score += 20;
+    hits.push('อนุญาตสัตว์เลี้ยง');
+  }
+  if (/ครอบครัว|เด็กเล็ก|ปลอดภัย/.test(pref) && unit.zone.includes('ครอบครัว')) {
+    score += 16;
+    hits.push('โซนครอบครัว');
+  }
+
+  const clamped = Math.max(30, Math.min(100, Math.round(score)));
+  const note =
+    hits.length > 0
+      ? `ตรงเงื่อนไข: ${hits.join(' • ')}`
+      : 'สอดคล้องเงื่อนไขพื้นฐานของคำขอ';
+  return { score: clamped, note };
 }
 
 interface ScoredCandidate {
@@ -283,30 +554,38 @@ interface ScoredCandidate {
   compatibilityPct: number;
   commuteScore: number;
   overallScore: number;
+  breakdown: SoftScoreBreakdown;
   neighborDetails: { unitId: string; relation: string; occupied: boolean; score: number; summary: string }[];
 }
 
 function scoreUnitForRequest({
   unit,
   request,
-  householdsByUnit,
+  occupantsByUnit,
   compatibilityMatrix,
   clustersById
 }: {
   unit: HousingUnit;
   request: PendingRequest;
-  householdsByUnit: Map<string, Household>;
+  occupantsByUnit: Map<string, Household[]>;
   compatibilityMatrix: Record<string, Record<string, number>>;
   clustersById: Map<string, LifestyleCluster>;
 }): ScoredCandidate {
   let weightedSum = 0;
   let totalWeight = 0;
+  let lrSum = 0;
+  let lrWeight = 0;
+  let udSum = 0;
+  let udWeight = 0;
   let minNeighborScore = 10;
   const neighborDetails: ScoredCandidate['neighborDetails'] = [];
 
   for (const adj of unit.adjacencies || []) {
-    const neighborHh = householdsByUnit.get(adj.unitId);
-    if (!neighborHh) {
+    const axis = classifyAdjacencyAxis(adj);
+    const neighborList = occupantsByUnit.get(adj.unitId) || [];
+    const primaryNeighbor = neighborList[0];
+
+    if (!primaryNeighbor) {
       neighborDetails.push({
         unitId: adj.unitId,
         relation: adj.relation,
@@ -316,14 +595,31 @@ function scoreUnitForRequest({
       });
       weightedSum += 4 * adj.weight;
       totalWeight += adj.weight;
+      if (axis === 'UP_DOWN') {
+        udSum += 4 * adj.weight;
+        udWeight += adj.weight;
+      } else {
+        lrSum += 4 * adj.weight;
+        lrWeight += adj.weight;
+      }
       continue;
     }
 
-    const pairScore = compatibilityMatrix?.[request.lifestyleClusterId]?.[neighborHh.lifestyleClusterId] ?? 0;
-    const neighborCluster = clustersById.get(neighborHh.lifestyleClusterId);
+    const pairScores = neighborList.map(
+      (nh) => compatibilityMatrix?.[request.lifestyleClusterId]?.[nh.lifestyleClusterId] ?? 0
+    );
+    const pairScore = Number((pairScores.reduce((a, b) => a + b, 0) / pairScores.length).toFixed(1));
+    const neighborCluster = clustersById.get(primaryNeighbor.lifestyleClusterId);
     minNeighborScore = Math.min(minNeighborScore, pairScore);
     weightedSum += pairScore * adj.weight;
     totalWeight += adj.weight;
+    if (axis === 'UP_DOWN') {
+      udSum += pairScore * adj.weight;
+      udWeight += adj.weight;
+    } else {
+      lrSum += pairScore * adj.weight;
+      lrWeight += adj.weight;
+    }
 
     const compatWord =
       pairScore >= 5
@@ -340,11 +636,54 @@ function scoreUnitForRequest({
     });
   }
 
+  const toPct = (avgVal: number) => Math.max(0, Math.min(100, Math.round(((avgVal + 10) / 20) * 100)));
   const neighborAvg = totalWeight > 0 ? Number((weightedSum / totalWeight).toFixed(2)) : 5;
-  const compatibilityPct = Math.max(0, Math.min(100, Math.round(((neighborAvg + 10) / 20) * 100)));
+  const neighborCombinedPct = toPct(neighborAvg);
+  const neighborLeftRightPct = lrWeight > 0 ? toPct(lrSum / lrWeight) : null;
+  const neighborUpDownPct = udWeight > 0 ? toPct(udSum / udWeight) : null;
+
+  // เพื่อนร่วมห้อง (เฉพาะหอพัก)
+  const currentRoommates = occupantsByUnit.get(unit.id) || [];
+  let roommatePct: number | null = null;
+  let roommateNote = 'บ้านพักเดี่ยว (อยู่แยกหลัง ไม่มีเพื่อนร่วมห้อง)';
+  if (unit.type === 'DORM') {
+    if (currentRoommates.length > 0) {
+      const rm = currentRoommates[0];
+      const rmRaw = compatibilityMatrix?.[request.lifestyleClusterId]?.[rm.lifestyleClusterId] ?? 0;
+      roommatePct = toPct(rmRaw);
+      const rmCluster = clustersById.get(rm.lifestyleClusterId);
+      roommateNote = `พักร่วมกับ ${rm.residentName} (${rmCluster?.name || rm.lifestyleClusterId}) เข้ากัน ${roommatePct}%`;
+    } else if (unit.capacity > 1) {
+      roommatePct = 85;
+      roommateNote = `ห้องคู่ว่าง (${unit.capacity} เตียง) ยังไม่มีเพื่อนร่วมห้อง`;
+    } else {
+      roommatePct = 100;
+      roommateNote = 'ห้องเดี่ยว 1 คน (อยู่คนเดียว)';
+    }
+  }
+
   const commuteScore = Math.max(0, Math.min(100, Math.round(100 - ((unit.distanceMeters - 200) / 350) * 40)));
-  const maintenancePenalty = unit.maintenanceStatus === 'MINOR_REPAIR' ? -6 : 0;
-  const overallScore = Math.round(compatibilityPct * 0.65 + commuteScore * 0.35 + maintenancePenalty);
+  const { score: preferenceScore, note: preferenceNote } = scorePreferenceMatch(unit, request, neighborAvg);
+  const maintenancePenalty = unit.maintenanceStatus === 'MINOR_REPAIR' ? -5 : 0;
+
+  // Explicit weighted formula (House: 50/30/20; Dorm: 35/20/25/20)
+  const isDorm = unit.type === 'DORM';
+  const neighborWeightPct = isDorm ? 35 : 50;
+  const roommateWeightPct = isDorm ? 20 : 0;
+  const commuteWeightPct = isDorm ? 25 : 30;
+  const preferenceWeightPct = 20;
+
+  const weightedRaw =
+    neighborCombinedPct * (neighborWeightPct / 100) +
+    (roommatePct ?? 0) * (roommateWeightPct / 100) +
+    commuteScore * (commuteWeightPct / 100) +
+    preferenceScore * (preferenceWeightPct / 100) +
+    maintenancePenalty;
+  const overallScore = Math.max(0, Math.min(100, Math.round(weightedRaw)));
+
+  const compatibilityPct = isDorm && roommatePct !== null
+    ? Math.round(neighborCombinedPct * 0.65 + roommatePct * 0.35)
+    : neighborCombinedPct;
 
   return {
     unit,
@@ -353,7 +692,82 @@ function scoreUnitForRequest({
     compatibilityPct,
     commuteScore,
     overallScore,
+    breakdown: {
+      neighborLeftRightPct,
+      neighborUpDownPct,
+      neighborCombinedPct,
+      neighborWeightPct,
+      roommatePct,
+      roommateWeightPct,
+      roommateNote,
+      commuteScore,
+      commuteWeightPct,
+      preferenceScore,
+      preferenceWeightPct,
+      preferenceNote,
+      maintenancePenalty,
+      weightedTotal: overallScore
+    },
     neighborDetails
+  };
+}
+
+export function buildPriorityAndTieBreaker(
+  request: PendingRequest,
+  allPendingRequests: PendingRequest[] = []
+): PrioritySummary {
+  const reqType = request.requestType || (request.isRelocation ? 'TRANSFER' : 'NEW');
+  const isPriority1 = reqType === 'TRANSFER' || reqType === 'RENEWAL';
+  const sameTypePeers = allPendingRequests.filter(
+    (r) => r.id !== request.id && r.requestedType === request.requestedType
+  );
+  const hasCompetingNewRequests =
+    isPriority1 &&
+    sameTypePeers.some((r) => (r.requestType || (r.isRelocation ? 'TRANSFER' : 'NEW')) === 'NEW');
+  const hasHigherPriorityInQueue =
+    !isPriority1 &&
+    sameTypePeers.some((r) => {
+      const t = r.requestType || (r.isRelocation ? 'TRANSFER' : 'NEW');
+      return t === 'TRANSFER' || t === 'RENEWAL';
+    });
+
+  const requestTypeLabel =
+    reqType === 'TRANSFER'
+      ? 'ขอย้ายห้อง / เปลี่ยนบ้านพัก'
+      : reqType === 'RENEWAL'
+        ? 'ยืนยันการพักต่อ'
+        : 'ขอเข้าพักใหม่';
+
+  let priorityNote = '';
+  if (isPriority1) {
+    priorityNote = hasCompetingNewRequests
+      ? `คำร้อง${requestTypeLabel}ได้สิทธิ์ลำดับที่ 1 (สูงกว่าคำขอเข้าพักใหม่ในประเภทเดียวกัน)`
+      : `คำร้อง${requestTypeLabel}อยู่ลำดับความสำคัญที่ 1`;
+  } else {
+    const higherIds = sameTypePeers
+      .filter((r) => {
+        const t = r.requestType || (r.isRelocation ? 'TRANSFER' : 'NEW');
+        return t === 'TRANSFER' || t === 'RENEWAL';
+      })
+      .map((r) => r.id);
+    priorityNote = hasHigherPriorityInQueue
+      ? `คำขอเข้าพักใหม่อยู่ลำดับที่ 2 — ปัจจุบันมีคำร้องขอย้ายห้อง (${higherIds.join(', ')}) ที่ได้สิทธิ์พิจารณาเดิมก่อน`
+      : 'คำขอเข้าพักใหม่อยู่ลำดับที่ 2 (เรียงตามวันที่ยื่นคำขอ)';
+  }
+
+  return {
+    tierRank: isPriority1 ? 1 : 2,
+    tierLabel: isPriority1 ? 'ลำดับความสำคัญที่ 1 (ผู้พักเดิมย้าย/พักต่อ)' : 'ลำดับความสำคัญที่ 2 (ผู้ขอเข้าพักใหม่)',
+    requestTypeLabel,
+    hasCompetingNewRequests,
+    hasHigherPriorityInQueue,
+    priorityNote,
+    tieBreakers: [
+      '1) คะแนนความเหมาะสมรวมสูงสุด',
+      '2) เข้ากับเพื่อนบ้านและเพื่อนร่วมห้องได้มากที่สุด',
+      '3) ไม่ต้องย้ายห้องผู้พักคนอื่นออกก่อน (0 ราย)',
+      '4) เดินทางไปโรงงานใกล้สุด และเรียงตามเลขห้อง'
+    ]
   };
 }
 
@@ -363,7 +777,8 @@ export function buildAllocationOptions({
   households,
   quotas,
   clusters,
-  compatibilityMatrix
+  compatibilityMatrix,
+  allPendingRequests = []
 }: {
   request: PendingRequest;
   units: HousingUnit[];
@@ -371,70 +786,120 @@ export function buildAllocationOptions({
   quotas: DepartmentQuota[];
   clusters: LifestyleCluster[];
   compatibilityMatrix: Record<string, Record<string, number>>;
+  allPendingRequests?: PendingRequest[];
 }): AllocationResult {
+  const eligibility = evaluateEligibility(request);
+  const prioritySummary = buildPriorityAndTieBreaker(request, allPendingRequests);
+
   const usageMap = computeDepartmentUsage(units, households, quotas);
   const deptQuota = quotas.find((d) => d.code === request.originDepartment);
   const deptUsage = usageMap[request.originDepartment];
-  const householdsByUnit = new Map(households.map((h) => [h.unitId, h]));
+  const currentUnit = request.currentUnitId
+    ? units.find((u) => u.id === request.currentUnitId)
+    : undefined;
+
+  const occupantsByUnit = new Map<string, Household[]>();
+  for (const hh of households) {
+    const arr = occupantsByUnit.get(hh.unitId) || [];
+    arr.push(hh);
+    occupantsByUnit.set(hh.unitId, arr);
+  }
   const clustersById = new Map((clusters || []).map((c) => [c.id, c]));
 
   const desiredUnits = units.filter((u) => !request.requestedType || u.type === request.requestedType);
-  const vacantUnits = desiredUnits.filter((u) => u.occupancyStatus === 'VACANT');
-
   const candidates: ScoredCandidate[] = [];
   const blockerReasons = new Set<string>();
 
-  if (deptQuota && deptUsage) {
-    if (request.requestedType === 'HOUSE' && deptUsage.usedHouses >= deptQuota.houseQuota) {
-      blockerReasons.add(
-        `โควตาบ้านพักเดี่ยวของ${deptQuota.name}ถูกใช้งานครบแล้ว (${deptUsage.usedHouses}/${deptQuota.houseQuota} หลัง)`
-      );
-    }
-    if (request.requestedType === 'DORM' && deptUsage.usedDormRooms >= deptQuota.dormQuota) {
-      blockerReasons.add(
-        `โควตาห้องหอพักของ${deptQuota.name}ถูกใช้งานครบแล้ว (${deptUsage.usedDormRooms}/${deptQuota.dormQuota} ห้อง)`
-      );
-    }
-  }
+  const ruleBuckets: Record<
+    string,
+    { label: string; unitIds: string[]; sampleReason: string }
+  > = {
+    OCCUPANCY: { label: 'ห้องไม่ว่าง / เต็มความจุ / จองรอแล้ว', unitIds: [], sampleReason: '' },
+    MAJOR_REPAIR: { label: 'ชำรุดหนัก (งดจัดสรรชั่วคราว)', unitIds: [], sampleReason: '' },
+    GENDER_POLICY: { label: 'นโยบายแยกหอพักชาย–หญิง', unitIds: [], sampleReason: '' },
+    CAPACITY: { label: 'ขนาดครอบครัวเกินความจุห้อง', unitIds: [], sampleReason: '' },
+    PETS_POLICY: { label: 'ไม่อนุญาตให้เลี้ยงสัตว์', unitIds: [], sampleReason: '' },
+    DEPARTMENT_QUOTA: { label: 'เกินโควตาแผนกต้นทาง (บ้าน/ห้อง/คน)', unitIds: [], sampleReason: '' },
+    SAME_UNIT: { label: 'เป็นห้องพักปัจจุบันของผู้ขอ', unitIds: [], sampleReason: '' }
+  };
 
-  for (const unit of vacantUnits) {
+  for (const unit of desiredUnits) {
     const check = validateAllocationTransaction({
       unit,
       household: request,
       usage: deptUsage,
       departmentQuota: deptQuota,
+      occupantsInUnit: occupantsByUnit.get(unit.id) || [],
+      currentUnit,
       simulateConflict: false
     });
     if (check.ok) {
       candidates.push(
-        scoreUnitForRequest({ unit, request, householdsByUnit, compatibilityMatrix, clustersById })
+        scoreUnitForRequest({ unit, request, occupantsByUnit, compatibilityMatrix, clustersById })
       );
     } else {
       blockerReasons.add(check.reason);
+      const bucket = ruleBuckets[check.ruleCode];
+      if (bucket) {
+        bucket.unitIds.push(unit.id);
+        if (!bucket.sampleReason) bucket.sampleReason = check.reason;
+      }
     }
   }
 
-  if (vacantUnits.length === 0) {
-    blockerReasons.add('ไม่มีหน่วยที่พักว่างในประเภทที่ขอเข้าพักขณะนี้');
+  const breakdown: HardFilterRuleStat[] = Object.entries(ruleBuckets)
+    .filter(([, b]) => b.unitIds.length > 0)
+    .map(([code, b]) => ({
+      ruleCode: code,
+      ruleLabel: b.label,
+      rejectedCount: b.unitIds.length,
+      rejectedUnitIds: b.unitIds,
+      sampleReason: b.sampleReason
+    }));
+
+  const hardFilterReport: HardConstraintReport = {
+    totalUnitsEvaluated: units.length,
+    sameTypeCount: desiredUnits.length,
+    passedCount: candidates.length,
+    eliminatedCount: desiredUnits.length - candidates.length,
+    breakdown
+  };
+
+  if (desiredUnits.length === 0) {
+    blockerReasons.add('ไม่มีหน่วยที่พักในประเภทที่ขอเข้าพักในระบบ');
   }
 
   if (candidates.length === 0) {
     return {
       feasible: false,
+      eligibility,
+      hardFilterReport,
+      prioritySummary,
       options: [],
       reasons: [...blockerReasons],
       fairnessSummary: null
     };
   }
 
+  // Deterministic tie-breaker comparator
+  const tieBreak = (a: ScoredCandidate, b: ScoredCandidate) =>
+    b.overallScore - a.overallScore ||
+    b.compatibilityPct - a.compatibilityPct ||
+    a.unit.distanceMeters - b.unit.distanceMeters ||
+    a.unit.id.localeCompare(b.unit.id);
+
   const byCompatibility = [...candidates].sort(
-    (a, b) => b.compatibilityPct - a.compatibilityPct || a.unit.distanceMeters - b.unit.distanceMeters
+    (a, b) =>
+      b.compatibilityPct - a.compatibilityPct ||
+      b.overallScore - a.overallScore ||
+      a.unit.distanceMeters - b.unit.distanceMeters ||
+      a.unit.id.localeCompare(b.unit.id)
   );
   const byMinimalDisruption = [...candidates].sort(
-    (a, b) => b.minNeighborScore - a.minNeighborScore || b.overallScore - a.overallScore
+    (a, b) => b.minNeighborScore - a.minNeighborScore || tieBreak(a, b)
   );
   const byCommute = [...candidates].sort(
-    (a, b) => a.unit.distanceMeters - b.unit.distanceMeters || b.compatibilityPct - a.compatibilityPct
+    (a, b) => a.unit.distanceMeters - b.unit.distanceMeters || tieBreak(a, b)
   );
 
   const pickedIds = new Set<string>();
@@ -448,21 +913,21 @@ export function buildAllocationOptions({
     {
       optionRank: 1,
       strategyCode: 'COMPATIBILITY_FIRST',
-      strategyLabel: 'ทางเลือกที่ 1: เพื่อนบ้านเข้ากันได้สูงสุด',
+      strategyLabel: 'ทางเลือกที่ 1: เข้ากับเพื่อนบ้านและเพื่อนร่วมห้องมากที่สุด',
       highlightBadge: 'แนะนำอันดับ 1',
       candidate: pickDistinct(byCompatibility)
     },
     {
       optionRank: 2,
       strategyCode: 'MINIMAL_RELOCATION',
-      strategyLabel: 'ทางเลือกที่ 2: ไม่กระทบผู้พักเดิม (เข้าอยู่ได้ทันที)',
+      strategyLabel: 'ทางเลือกที่ 2: คะแนนรวมสมดุลและเข้าอยู่ได้ทันที',
       highlightBadge: 'ลดผลกระทบ',
       candidate: pickDistinct(byMinimalDisruption)
     },
     {
       optionRank: 3,
       strategyCode: 'COMMUTE_BALANCE',
-      strategyLabel: 'ทางเลือกที่ 3: ใกล้จุดปฏิบัติงานและสมดุลโควตา',
+      strategyLabel: 'ทางเลือกที่ 3: ใกล้จุดปฏิบัติงานที่สุด',
       highlightBadge: 'เดินทางใกล้สุด',
       candidate: pickDistinct(byCommute)
     }
@@ -473,17 +938,20 @@ export function buildAllocationOptions({
   for (const s of strategies) {
     if (seenUnits.has(s.candidate.unit.id) && candidates.length < 3) continue;
     seenUnits.add(s.candidate.unit.id);
-    const { unit, compatibilityPct, commuteScore, overallScore, neighborDetails } = s.candidate;
+    const { unit, compatibilityPct, commuteScore, overallScore, breakdown: sb, neighborDetails } =
+      s.candidate;
     const quotaRemaining =
       unit.type === 'HOUSE'
-        ? `${(deptQuota?.houseQuota ?? 0) - (deptUsage?.usedHouses ?? 0)} หลัง`
-        : `${(deptQuota?.dormQuota ?? 0) - (deptUsage?.usedDormRooms ?? 0)} ห้อง`;
+        ? `${Math.max(0, (deptQuota?.houseQuota ?? 0) - (deptUsage?.usedHouses ?? 0))} หลัง`
+        : `${Math.max(0, (deptQuota?.dormQuota ?? 0) - (deptUsage?.usedDormRooms ?? 0))} ห้อง`;
 
     const explanations = [
-      `สอดคล้องกับกลุ่ม "${clustersById.get(request.lifestyleClusterId)?.name || '-'}" — ความเข้ากันได้เพื่อนบ้าน ${compatibilityPct}%`,
+      `กลุ่ม "${clustersById.get(request.lifestyleClusterId)?.name || '-'}" — เพื่อนบ้าน ${sb.neighborCombinedPct}%` +
+        (sb.neighborLeftRightPct !== null ? ` (ซ้าย–ขวา ${sb.neighborLeftRightPct}%` : '') +
+        (sb.neighborUpDownPct !== null ? `, บน–ล่าง ${sb.neighborUpDownPct}%)` : sb.neighborLeftRightPct !== null ? ')' : ''),
+      sb.roommateNote,
       ...neighborDetails.slice(0, 2).map((n) => n.summary),
-      `ไม่มียอดการย้ายผู้พักเดิมออกจากห้อง (${unit.id} ว่างพร้อมเข้าพัก)`,
-      `ระยะทางไปโรงงาน ${unit.distanceMeters} เมตร | โควตา${deptQuota?.name || request.originDepartment}คงเหลือ ${quotaRemaining}`
+      `${sb.preferenceNote} • ระยะไปโรงงาน ${unit.distanceMeters} ม. | โควตา${deptQuota?.name || request.originDepartment}คงเหลือ ${quotaRemaining}`
     ];
 
     uniqueOptions.push({
@@ -499,11 +967,11 @@ export function buildAllocationOptions({
       commuteScore,
       overallScore,
       relocationCount: 0,
+      breakdown: sb,
       explanations
     });
   }
 
-  // Dynamic shift commute fairness calculated from current households & units
   const unitById = new Map(units.map((u) => [u.id, u]));
   const shiftScores: { DAY: number[]; OTHER: number[] } = { DAY: [], OTHER: [] };
   for (const hh of households) {
@@ -519,12 +987,15 @@ export function buildAllocationOptions({
 
   return {
     feasible: true,
+    eligibility,
+    hardFilterReport,
+    prioritySummary,
     options: uniqueOptions,
     reasons: [],
     fairnessSummary: {
       maxDepartmentGapPct: gapPct,
       isWithinTarget: gapPct <= 10,
-      shiftBalanceNote: `ความต่างคะแนนระยะทางเฉลี่ยระหว่างกะเช้ากับกะดึก/หมุนเวียนอยู่ที่ ${gapPct}% จากข้อมูลตัวอย่างปัจจุบัน (${gapPct <= 10 ? 'อยู่ในเกณฑ์จำลองไม่เกิน 10%' : 'ควรพิจารณากระจายห้องใกล้โรงงานเพิ่ม'})`,
+      shiftBalanceNote: `ความต่างคะแนนระยะทางเฉลี่ยระหว่างกะเช้ากับกะดึก/หมุนเวียนอยู่ที่ ${gapPct}% (${gapPct <= 10 ? 'อยู่ในเกณฑ์จำลอง ≤ 10%' : 'ควรพิจารณากระจายห้องใกล้โรงงานเพิ่ม'})`,
       bestScore
     }
   };
@@ -533,3 +1004,63 @@ export function buildAllocationOptions({
 export function buildIdempotencyKey(eventType: string, refId: string, isoDate: string): string {
   return `${eventType}:${refId}:${String(isoDate).slice(0, 10)}`;
 }
+
+export interface NotificationChannelEventSpec {
+  id: string;
+  roleLabel: string;
+  eventTitle: string;
+  channel: 'IN_APP' | 'IN_APP_AND_EMAIL' | 'IN_APP_CONFIRM_SCG';
+  scopeCode: string;
+  questionForScg: string;
+}
+
+export const NOTIFICATION_EVENT_MATRIX: NotificationChannelEventSpec[] = [
+  {
+    id: 'EVT-01',
+    roleLabel: 'ผู้พักอาศัย',
+    eventTitle: 'ผลอนุมัติ / ปฏิเสธคำร้องขอเข้าพักใหม่ ขอย้ายห้อง หรือพักต่อ',
+    channel: 'IN_APP_CONFIRM_SCG',
+    scopeCode: 'งานคำร้องที่พัก',
+    questionForScg: 'ต้องการให้ส่งอีเมลถึงพนักงานเพิ่มเติมจากการแจ้งเตือนในระบบหรือไม่?'
+  },
+  {
+    id: 'EVT-02',
+    roleLabel: 'ผู้พักอาศัย',
+    eventTitle: 'แจ้งเตือนล่วงหน้า (30 วัน) ก่อนครบกำหนดยืนยันการพักต่อประจำปี',
+    channel: 'IN_APP_CONFIRM_SCG',
+    scopeCode: 'รอบพักต่อประจำปี',
+    questionForScg: 'รอบยืนยันพักต่อจริงของโรงงานทุ่งสงเป็นทุก 1 ปี และแจ้งล่วงหน้ากี่วัน?'
+  },
+  {
+    id: 'EVT-03',
+    roleLabel: 'ผู้พักอาศัย',
+    eventTitle: 'แจ้งความคืบหน้า 4 ขั้นตอน และการปิดงานซ่อมห้องของตนเอง',
+    channel: 'IN_APP',
+    scopeCode: 'งานแจ้งซ่อม',
+    questionForScg: 'เมื่อซ่อมเสร็จ ผู้ดูแลปิดงานได้เลยหรือให้ผู้พักกดยืนยันรับงานด้วย?'
+  },
+  {
+    id: 'EVT-04',
+    roleLabel: 'ผู้ดูแลบ้านพัก',
+    eventTitle: 'มีคำร้องเข้าพักใหม่ ขอย้าย หรือยืนยันพักต่อเข้ามาใหม่',
+    channel: 'IN_APP_AND_EMAIL',
+    scopeCode: 'คำร้องและอีเมลสรุป',
+    questionForScg: 'ให้รวมรายการคำร้องที่พักใหม่ลงในอีเมลสรุปประจำวัน 07:00 น. ด้วยหรือไม่?'
+  },
+  {
+    id: 'EVT-05',
+    roleLabel: 'ผู้ดูแลบ้านพัก',
+    eventTitle: 'แจ้งซ่อมเหตุอันตรายเร่งด่วน (ไฟฟ้า แก๊ส หรือโครงสร้างเสี่ยง)',
+    channel: 'IN_APP_AND_EMAIL',
+    scopeCode: 'แจ้งซ่อมอันตราย',
+    questionForScg: 'อีเมลกลางของผู้รับเหตุฉุกเฉินคืออีเมลแผนกไหน?'
+  },
+  {
+    id: 'EVT-06',
+    roleLabel: 'ผู้ดูแลบ้านพัก',
+    eventTitle: 'รายการตรวจอาคารตามรอบใกล้ถึงกำหนด หรือเกินกำหนด',
+    channel: 'IN_APP_AND_EMAIL',
+    scopeCode: 'ตรวจอาคารตามรอบ',
+    questionForScg: 'รายการตรวจและเกณฑ์เตือนล่วงหน้า 7 วัน รวมถึงงานค้างเกินกำหนดตรงกับหน้างานหรือไม่?'
+  }
+];

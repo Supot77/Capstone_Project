@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BarChart3, Building2, Eye, FileSpreadsheet, Map as MapIcon, Menu, X } from 'lucide-react';
+import { BarChart3, Building2, ChevronDown, Eye, FileSpreadsheet, Map as MapIcon, Menu, X } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { formatThaiFullDate } from '../domain/formatters';
 import { useHousing } from '../context/HousingContext';
 import { ScgLogo } from '../components/ScgLogo';
@@ -8,26 +9,97 @@ import { GlobalSearch } from '../components/GlobalSearch';
 import { NotificationBell } from '../components/NotificationBell';
 import { AccountMenu } from '../components/AccountMenu';
 
-/**
- * Distinct Executive & Oversight Read-Only Portal:
- * Clean white-red reporting chrome with explicit PDPA read-only badge and zero edit tools.
- */
+interface ExecSubItem {
+  to: string;
+  label: string;
+  isMatch: (pathname: string, search: string) => boolean;
+}
+
+interface ExecNavItem {
+  id: string;
+  to: string;
+  end?: boolean;
+  label: string;
+  icon: LucideIcon;
+  subItems?: ExecSubItem[];
+}
+
 export const ExecutiveLayout: React.FC = () => {
   const { referenceDate } = useHousing();
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
+  const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMobileNavOpen(false);
+    setOpenSubmenuId(null);
     window.scrollTo(0, 0);
     document.getElementById('main-content')?.focus({ preventScroll: true });
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
-  const navItems = [
-    { to: '/executive', end: true, label: 'สรุปผู้บริหาร', icon: BarChart3 },
-    { to: '/executive/quotas', label: 'รายงานโควตาและทะเบียน', icon: Building2 },
-    { to: '/executive/map', label: 'แผนผังสถานะที่พัก', icon: MapIcon },
-    { to: '/executive/maintenance', label: 'รายงานงานซ่อมและรอบตรวจ', icon: FileSpreadsheet }
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    document.body.classList.add('overflow-hidden');
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.classList.remove('overflow-hidden');
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [mobileNavOpen]);
+
+  const navItems: ExecNavItem[] = [
+    { id: 'summary', to: '/executive', end: true, label: 'ภาพรวมสำหรับผู้บริหาร', icon: BarChart3 },
+    {
+      id: 'quotas',
+      to: '/executive/quotas',
+      label: 'ทะเบียนและสิทธิ์แผนก',
+      icon: Building2,
+      subItems: [
+        {
+          to: '/executive/quotas?tab=quotas',
+          label: 'สรุปสิทธิ์รายแผนก',
+          isMatch: (p, s) => p === '/executive/quotas' && !s.includes('tab=units') && !s.includes('tab=clusters')
+        },
+        {
+          to: '/executive/quotas?tab=units',
+          label: 'รายชื่อบ้านและห้องพัก (ดูอย่างเดียว)',
+          isMatch: (p, s) => p === '/executive/quotas' && s.includes('tab=units')
+        },
+        {
+          to: '/executive/quotas?tab=clusters',
+          label: 'กลุ่มวิถีชีวิตผู้พักอาศัย',
+          isMatch: (p, s) => p === '/executive/quotas' && s.includes('tab=clusters')
+        }
+      ]
+    },
+    {
+      id: 'map',
+      to: '/executive/map',
+      label: 'แผนผังบ้านและห้องพัก',
+      icon: MapIcon,
+      subItems: [
+        {
+          to: '/executive/map?view=3D',
+          label: 'แผนผังแบบ 3 มิติ',
+          isMatch: (p, s) => p === '/executive/map' && !s.includes('view=2D') && !s.includes('view=LIST')
+        },
+        {
+          to: '/executive/map?view=2D',
+          label: 'แผนผัง 2 มิติ (แยกชั้น)',
+          isMatch: (p, s) => p === '/executive/map' && s.includes('view=2D')
+        },
+        {
+          to: '/executive/map?view=LIST',
+          label: 'ดูแบบตารางรายห้อง',
+          isMatch: (p, s) => p === '/executive/map' && s.includes('view=LIST')
+        }
+      ]
+    },
+    { id: 'maint', to: '/executive/maintenance', label: 'รายงานงานซ่อมและตรวจอาคาร', icon: FileSpreadsheet }
   ];
 
   return (
@@ -45,8 +117,8 @@ export const ExecutiveLayout: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileNavOpen((v) => !v)}
-              className="md:hidden btn-secondary px-3 py-2 text-sm"
-              aria-label="เปิดเมนูรายงานผู้บริหาร"
+              className="btn-secondary px-3 py-2 text-sm min-h-[44px]"
+              aria-label="เปิดแถบเมนูหลัก"
               aria-expanded={mobileNavOpen}
             >
               {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -55,8 +127,8 @@ export const ExecutiveLayout: React.FC = () => {
             <NavLink to="/executive" className="min-h-[44px] inline-flex items-center">
               <ScgLogo
                 size="sm"
-                title="ศูนย์รายงานและกำกับดูแลผู้บริหาร"
-                subtitle="บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด • อ่านอย่างเดียว"
+                title="รายงานสำหรับผู้บริหาร"
+                subtitle="บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด • ดูอย่างเดียว"
               />
             </NavLink>
           </div>
@@ -65,74 +137,118 @@ export const ExecutiveLayout: React.FC = () => {
             <GlobalSearch />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-2 md:order-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-2 md:order-3" ref={navRef}>
             <NotificationBell />
             <AccountMenu />
           </div>
         </div>
 
-        {/* Executive Horizontal Reporting Navigation + PDPA Read-Only Strip */}
-        <div className="border-t border-slate-100 bg-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2">
-            <nav aria-label="เมนูรายงานผู้บริหาร" className="hidden md:flex items-center gap-1">
+        <div className="border-t border-slate-100 bg-slate-50/70">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+            <span className="inline-flex items-center gap-1.5">
+              <Eye className="w-3.5 h-3.5 text-[#c8102e]" aria-hidden="true" />
+              โหมดดูข้อมูลอย่างเดียว — ซ่อนชื่อและรหัสพนักงานตามกฎความเป็นส่วนตัว
+            </span>
+            <span className="text-slate-600">ข้อมูล ณ {formatThaiFullDate(referenceDate)}</span>
+          </div>
+        </div>
+      </header>
+
+      {/* Collapsible Left Side Drawer Navigation (Hidden by default on desktop & mobile) */}
+      {mobileNavOpen && (
+        <>
+          <div
+            className="fixed inset-0 bg-slate-900/50 z-40"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            aria-label="แถบเมนูรายงานผู้บริหาร"
+            className="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-white z-50 shadow-2xl border-r border-slate-200 flex flex-col animate-modal-in"
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-slate-50">
+              <span className="font-bold text-slate-900 text-sm">รายการเมนู</span>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                className="btn-secondary px-3 py-1.5 text-xs min-h-[40px]"
+                aria-label="ปิดแถบเมนู"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+                <span>ปิด</span>
+              </button>
+            </div>
+
+            <nav aria-label="เมนูรายงานผู้บริหาร" className="flex-1 p-4 space-y-1.5 overflow-y-auto custom-scroll">
               {navItems.map((item) => {
                 const Icon = item.icon;
+                if (item.subItems && item.subItems.length > 0) {
+                  const isExpanded = openSubmenuId === item.id;
+                  const isActiveBranch = item.subItems.some((s) => s.isMatch(location.pathname, location.search));
+                  return (
+                    <div key={item.id} className="space-y-1">
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() => setOpenSubmenuId((prev) => (prev === item.id ? null : item.id))}
+                        className={`nav-item w-full cursor-pointer ${
+                          isActiveBranch ? 'bg-red-50/70 text-[#c8102e]' : ''
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                          <span className="font-semibold text-sm truncate">{item.label}</span>
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      {isExpanded && (
+                        <div className="ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+                          {item.subItems.map((sub) => (
+                            <NavLink
+                              key={sub.to}
+                              to={sub.to}
+                              onClick={() => setMobileNavOpen(false)}
+                              className={`flex items-center px-3 py-2.5 rounded-lg text-xs font-semibold min-h-[44px] ${
+                                sub.isMatch(location.pathname, location.search)
+                                  ? 'bg-red-50 text-[#c8102e]'
+                                  : 'text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              {sub.label}
+                            </NavLink>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 return (
                   <NavLink
-                    key={item.to}
+                    key={item.id}
                     to={item.to}
                     end={item.end}
-                    className={({ isActive }) =>
-                      `inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 min-h-[46px] transition-colors ${
-                        isActive
-                          ? 'border-[#c8102e] text-[#c8102e] bg-red-50/40'
-                          : 'border-transparent text-slate-700 hover:text-slate-900 hover:bg-slate-50'
-                      }`
-                    }
+                    onClick={() => setMobileNavOpen(false)}
+                    className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                   >
-                    <Icon className="w-4 h-4" aria-hidden="true" />
-                    <span>{item.label}</span>
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="w-5 h-5" aria-hidden="true" />
+                      <span className="font-semibold text-sm">{item.label}</span>
+                    </span>
                   </NavLink>
                 );
               })}
             </nav>
 
-            <div className="py-2 md:py-0 flex items-center gap-2 text-xs font-semibold text-slate-700">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300 text-slate-800">
-                <Eye className="w-3.5 h-3.5 text-[#c8102e]" aria-hidden="true" />
-                สิทธิ์กำกับดูแล (อ่านอย่างเดียว • ซ่อนชื่อส่วนบุคคล)
-              </span>
-              <span className="hidden xl:inline text-slate-600">
-                ณ {formatThaiFullDate(referenceDate)}
-              </span>
+            <div className="p-4 border-t border-slate-200 bg-slate-50 text-xs text-slate-600 space-y-1">
+              <div className="font-semibold text-slate-900">สำหรับผู้บริหารและผู้กำกับดูแล</div>
+              <div>ดูภาพรวมได้อย่างเดียว ไม่แก้ไขข้อมูล</div>
             </div>
-          </div>
-        </div>
-
-        {mobileNavOpen && (
-          <nav
-            aria-label="เมนูรายงานผู้บริหาร (มือถือ)"
-            className="md:hidden border-t border-slate-200 bg-white p-3 space-y-1.5 shadow-lg"
-          >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="w-5 h-5" aria-hidden="true" />
-                    <span className="font-semibold text-sm">{item.label}</span>
-                  </span>
-                </NavLink>
-              );
-            })}
-          </nav>
-        )}
-      </header>
+          </aside>
+        </>
+      )}
 
       <main
         id="main-content"

@@ -21,6 +21,8 @@ import {
 import type { RepairAiOriginal, RepairUrgency } from '../domain/types';
 import { useHousing } from '../context/HousingContext';
 import { AccessibleModal } from '../components/AccessibleModal';
+import { ProgressBar, Spinner } from '../components/ProgressIndicators';
+import { UrgencyBadge } from '../components/StatusBadges';
 
 export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mode }) => {
   const { data, currentUser, submitRepair, showToast } = useHousing();
@@ -51,6 +53,7 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [clearModalOpen, setClearModalOpen] = useState(false);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
   const step1Ref = useRef<HTMLElement>(null);
   const step2Ref = useRef<HTMLElement>(null);
@@ -153,6 +156,11 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
       return;
     }
 
+    setConfirmSubmitOpen(true);
+  };
+
+  const handleConfirmedRepairSubmit = () => {
+    setConfirmSubmitOpen(false);
     const fallbackMasked = maskThaiPii(rawText || summary).maskedText;
     const edited = Boolean(
       aiOriginal &&
@@ -201,6 +209,14 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
       <h1 className="text-2xl font-bold text-slate-900">
         {isResident ? 'แจ้งซ่อมออนไลน์' : 'รับแจ้งซ่อมแทนพนักงาน'}
       </h1>
+
+      <ProgressBar
+        value={showStep2Fields ? 100 : 50}
+        label={`ความคืบหน้าขั้นตอนแจ้งซ่อม (ขั้นที่ ${activeStep} จาก 2)`}
+        valueLabel={`ขั้นที่ ${activeStep} / 2`}
+        tone="brand"
+        showHeader
+      />
 
       {/* Compact 2-Step Indicator */}
       <ol aria-label="ขั้นตอนการแจ้งซ่อม" className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
@@ -338,15 +354,24 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
                 )}
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  {extracting && (
+                    <Spinner size="sm" label="กำลังอ่านข้อความและช่วยกรอกข้อมูลให้..." />
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => runExtraction(rawText)}
                   disabled={extracting}
                   className="btn-primary text-sm"
                 >
-                  <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  <span>{extracting ? 'กำลังวิเคราะห์...' : 'วิเคราะห์ข้อความอัตโนมัติ'}</span>
+                  {extracting ? (
+                    <Spinner size="sm" tone="white" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>{extracting ? 'กำลังกรอกข้อมูล...' : 'ให้ระบบช่วยกรอกข้อมูล'}</span>
                 </button>
               </div>
             </>
@@ -534,6 +559,43 @@ export const RepairSubmitPage: React.FC<{ mode: 'resident' | 'admin' }> = ({ mod
         }
       >
         <p className="text-sm text-slate-700">ต้องการล้างข้อความและผลการวิเคราะห์ที่กรอกไว้ใช่หรือไม่?</p>
+      </AccessibleModal>
+
+      <AccessibleModal
+        open={confirmSubmitOpen}
+        onClose={() => setConfirmSubmitOpen(false)}
+        title={`ยืนยันส่งคำร้องแจ้งซ่อม — ห้อง ${unitId}`}
+        footer={
+          <>
+            <button type="button" onClick={() => setConfirmSubmitOpen(false)} className="btn-secondary text-sm">
+              กลับไปแก้ไข
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmedRepairSubmit}
+              className={urgency === 'HAZARDOUS' ? 'btn-hazard text-sm' : 'btn-primary text-sm'}
+            >
+              ยืนยันส่งคำร้อง
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm text-slate-800">
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-slate-900">
+                ห้อง {unitId} • {category} ({locationInUnit})
+              </span>
+              <UrgencyBadge urgency={urgency} />
+            </div>
+            <div className="text-slate-700">{summary}</div>
+          </div>
+          {urgency === 'HAZARDOUS' && (
+            <div role="status" className="p-3 rounded-xl bg-orange-50 border border-orange-300 text-xs font-bold text-orange-950">
+              ระดับอันตรายเร่งด่วน: ระบบจะแจ้งเตือนอีเมลผู้ดูแลบ้านพักทันทีหลังกดยืนยัน
+            </div>
+          )}
+        </div>
       </AccessibleModal>
     </div>
   );

@@ -4,14 +4,21 @@ export type UnitType = 'HOUSE' | 'DORM';
 export type GenderPolicy = 'ALL' | 'MALE' | 'FEMALE';
 export type Gender = 'MALE' | 'FEMALE';
 export type ShiftType = 'DAY' | 'NIGHT' | 'ROTATING';
+export type PositionLevel = 'OPERATOR' | 'SUPERVISOR' | 'ENGINEER';
 export type OccupancyStatus = 'VACANT' | 'OCCUPIED' | 'RESERVED';
 export type MaintenanceStatus = 'NORMAL' | 'MINOR_REPAIR' | 'URGENT' | 'HAZARDOUS' | 'MAJOR_REPAIR';
 export type RepairUrgency = 'HAZARDOUS' | 'URGENT' | 'NORMAL';
 export type RepairStatus = 'RECEIVED' | 'IN_PROGRESS' | 'ON_HOLD' | 'COMPLETED';
 
+export type HousingRequestType = 'NEW' | 'TRANSFER' | 'RENEWAL';
+export type HousingRequestStatus = 'PENDING_REVIEW' | 'IN_ALLOCATION_QUEUE' | 'APPROVED' | 'REJECTED';
+export type ExitType = 'MOVE_OUT' | 'TERMINATION';
+export type NotificationChannel = 'IN_APP' | 'IN_APP_AND_EMAIL' | 'IN_APP_CONFIRM_SCG';
+
 export interface UnitAdjacency {
   unitId: string;
   relation: string;
+  axis?: 'LEFT_RIGHT' | 'UP_DOWN' | 'OPPOSITE';
   weight: number;
 }
 
@@ -26,6 +33,7 @@ export interface HousingUnit {
   distanceMeters: number;
   petsAllowed: boolean;
   genderPolicy: GenderPolicy;
+  dedicatedDepartment?: string | null;
   occupancyStatus: OccupancyStatus;
   maintenanceStatus: MaintenanceStatus;
   maintenanceNote?: string;
@@ -50,6 +58,7 @@ export interface OccupancyLogEntry {
   residentName?: string;
   employeeId?: string;
   originDepartment?: string;
+  exitType?: ExitType;
 }
 
 export interface Household {
@@ -57,6 +66,7 @@ export interface Household {
   residentName: string;
   employeeId: string;
   gender: Gender;
+  positionLevel?: PositionLevel;
   originDepartment: string;
   currentDepartment: string;
   shift: ShiftType;
@@ -66,15 +76,20 @@ export interface Household {
   lifestyleClusterId: string;
   unitId: string;
   checkInDate: string;
+  lastRenewalDate?: string;
+  nextRenewalDate?: string;
   preference: string;
   history: OccupancyLogEntry[];
 }
 
 export interface PendingRequest {
   id: string;
+  requestType?: HousingRequestType;
+  housingRequestId?: string;
   applicantName: string;
   employeeId: string;
   gender: Gender;
+  positionLevel?: PositionLevel;
   originDepartment: string;
   currentDepartment: string;
   shift: ShiftType;
@@ -84,9 +99,38 @@ export interface PendingRequest {
   requestedType: UnitType;
   lifestyleClusterId: string;
   preference: string;
+  reason?: string;
   submittedAt: string;
   isRelocation: boolean;
   currentUnitId: string | null;
+}
+
+export interface HousingRequest {
+  id: string;
+  requestType: HousingRequestType;
+  status: HousingRequestStatus;
+  applicantName: string;
+  employeeId: string;
+  householdId?: string | null;
+  gender: Gender;
+  positionLevel: PositionLevel;
+  originDepartment: string;
+  currentDepartment: string;
+  shift: ShiftType;
+  householdSize: number;
+  hasYoungChildren: boolean;
+  hasPets: boolean;
+  requestedType: UnitType;
+  lifestyleClusterId: string;
+  currentUnitId: string | null;
+  targetPreference: string;
+  reason: string;
+  submittedAt: string;
+  submittedByRole: 'RESIDENT' | 'ADMIN';
+  decisionAt?: string;
+  decisionBy?: string;
+  decisionNote?: string;
+  assignedUnitId?: string | null;
 }
 
 export interface DepartmentQuota {
@@ -162,7 +206,7 @@ export interface InspectionItem {
 
 export interface EmailLog {
   id: string;
-  type: 'HAZARDOUS_ALERT' | 'DAILY_DIGEST';
+  type: 'HAZARDOUS_ALERT' | 'DAILY_DIGEST' | 'HOUSING_NOTICE';
   typeLabel: string;
   recipient: string;
   subject: string;
@@ -173,17 +217,23 @@ export interface EmailLog {
   bodyLines: string[];
 }
 
+export interface SystemPolicies {
+  allowResidentSelfServiceRequests: boolean;
+}
+
 export interface HousingDataset {
   units: HousingUnit[];
   clusters: LifestyleCluster[];
   compatibilityMatrix: Record<string, Record<string, number>>;
   households: Household[];
   pendingRequests: PendingRequest[];
+  housingRequests: HousingRequest[];
   departments: DepartmentQuota[];
   repairs: RepairTicket[];
   inspections: InspectionItem[];
   emails: EmailLog[];
   unitLogs: Record<string, OccupancyLogEntry[]>;
+  policies: SystemPolicies;
 }
 
 export interface UserAccount {
@@ -200,6 +250,62 @@ export interface UserAccount {
   unitId?: string;
 }
 
+export interface EligibilityCheckItem {
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface EligibilityResult {
+  passed: boolean;
+  ruleSetLabel: string;
+  summary: string;
+  checks: EligibilityCheckItem[];
+}
+
+export interface HardFilterRuleStat {
+  ruleCode: string;
+  ruleLabel: string;
+  rejectedCount: number;
+  rejectedUnitIds: string[];
+  sampleReason: string;
+}
+
+export interface HardConstraintReport {
+  totalUnitsEvaluated: number;
+  sameTypeCount: number;
+  passedCount: number;
+  eliminatedCount: number;
+  breakdown: HardFilterRuleStat[];
+}
+
+export interface SoftScoreBreakdown {
+  neighborLeftRightPct: number | null;
+  neighborUpDownPct: number | null;
+  neighborCombinedPct: number;
+  neighborWeightPct: number;
+  roommatePct: number | null;
+  roommateWeightPct: number;
+  roommateNote: string;
+  commuteScore: number;
+  commuteWeightPct: number;
+  preferenceScore: number;
+  preferenceWeightPct: number;
+  preferenceNote: string;
+  maintenancePenalty: number;
+  weightedTotal: number;
+}
+
+export interface PrioritySummary {
+  tierRank: 1 | 2;
+  tierLabel: string;
+  requestTypeLabel: string;
+  hasCompetingNewRequests: boolean;
+  hasHigherPriorityInQueue: boolean;
+  priorityNote: string;
+  tieBreakers: string[];
+}
+
 export interface AllocationOption {
   optionRank: number;
   strategyCode: string;
@@ -213,6 +319,7 @@ export interface AllocationOption {
   commuteScore: number;
   overallScore: number;
   relocationCount: number;
+  breakdown: SoftScoreBreakdown;
   explanations: string[];
 }
 
@@ -225,6 +332,9 @@ export interface FairnessSummary {
 
 export interface AllocationResult {
   feasible: boolean;
+  eligibility: EligibilityResult;
+  hardFilterReport: HardConstraintReport;
+  prioritySummary: PrioritySummary;
   options: AllocationOption[];
   reasons: string[];
   fairnessSummary: FairnessSummary | null;

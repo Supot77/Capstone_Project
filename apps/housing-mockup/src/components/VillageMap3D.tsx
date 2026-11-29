@@ -10,6 +10,7 @@ export type FloorCameraPreset = 'ALL' | 'HOUSE' | 'D1_F2' | 'D1_F1' | 'D2_F2' | 
 interface VillageMap3DProps {
   units: HousingUnit[];
   householdsByUnit: Map<string, Household>;
+  occupantsByUnit?: Map<string, Household[]>;
   matchedUnitIds: Set<string>;
   selectedUnitId: string;
   highlightUnitId?: string | null;
@@ -41,41 +42,78 @@ const CAMERA_PRESETS: Record<
   D2_F1: { pos: [10.8, 10.5, 19.5], target: [10.5, 1.0, 4.4] }
 };
 
-function getUnit3DCoords(u: HousingUnit): Unit3DPos {
-  if (u.id.startsWith('A-')) {
-    const idx = Number(u.id.slice(2)) - 101;
-    return { x: -12.5 + idx * 3.5, y: 0, z: -5.4, w: 2.5, h: 1.7, d: 2.4, isHouse: true };
+function getUnit3DCoords(u: HousingUnit, allUnits: HousingUnit[]): Unit3DPos {
+  const mA = /^A-(\d+)$/.exec(u.id);
+  if (mA) {
+    const idx = Number(mA[1]) - 101;
+    if (idx >= 0 && idx < 5) {
+      return { x: -12.5 + idx * 3.5, y: 0, z: -5.4, w: 2.5, h: 1.7, d: 2.4, isHouse: true };
+    }
   }
-  if (u.id.startsWith('B-')) {
-    const idx = Number(u.id.slice(2)) - 101;
-    return { x: -12.5 + idx * 3.5, y: 0, z: 0.8, w: 2.5, h: 1.7, d: 2.4, isHouse: true };
+  const mB = /^B-(\d+)$/.exec(u.id);
+  if (mB) {
+    const idx = Number(mB[1]) - 101;
+    if (idx >= 0 && idx < 5) {
+      return { x: -12.5 + idx * 3.5, y: 0, z: 0.8, w: 2.5, h: 1.7, d: 2.4, isHouse: true };
+    }
   }
-  if (u.id.startsWith('D1-')) {
-    const num = Number(u.id.slice(3));
+  const mD1 = /^D1-(\d+)$/.exec(u.id);
+  if (mD1) {
+    const num = Number(mD1[1]);
     const col = (num % 100) - 1; // 0..3
     const floor = Math.floor(num / 100); // 1 or 2
-    return {
-      x: 6.4 + col * 2.75,
-      y: floor === 2 ? 2.25 : 0.05,
-      z: -4.4,
-      w: 2.45,
-      h: 1.95,
-      d: 3.1,
-      isHouse: false
-    };
+    if (col >= 0 && col < 4 && (floor === 1 || floor === 2)) {
+      return {
+        x: 6.4 + col * 2.75,
+        y: floor === 2 ? 2.25 : 0.05,
+        z: -4.4,
+        w: 2.45,
+        h: 1.95,
+        d: 3.1,
+        isHouse: false
+      };
+    }
   }
-  // D2 (3 rooms per floor)
-  const num = Number(u.id.slice(3));
-  const col = (num % 100) - 1; // 0..2
-  const floor = Math.floor(num / 100); // 1 or 2
+  const mD2 = /^D2-(\d+)$/.exec(u.id);
+  if (mD2) {
+    const num = Number(mD2[1]);
+    const col = (num % 100) - 1; // 0..2
+    const floor = Math.floor(num / 100); // 1 or 2
+    if (col >= 0 && col < 3 && (floor === 1 || floor === 2)) {
+      return {
+        x: 7.2 + col * 3.3,
+        y: floor === 2 ? 2.25 : 0.05,
+        z: 4.4,
+        w: 2.95,
+        h: 1.95,
+        d: 3.1,
+        isHouse: false
+      };
+    }
+  }
+
+  // Dynamically registered / expansion units placed in a clean front expansion row
+  const customList = allUnits.filter((item) => {
+    const isBaseA = /^A-(10[1-5])$/.test(item.id);
+    const isBaseB = /^B-(10[1-5])$/.test(item.id);
+    const isBaseD1 = /^D1-([12]0[1-4])$/.test(item.id);
+    const isBaseD2 = /^D2-([12]0[1-3])$/.test(item.id);
+    return !(isBaseA || isBaseB || isBaseD1 || isBaseD2);
+  });
+  const extraIdx = Math.max(
+    0,
+    customList.findIndex((item) => item.id === u.id)
+  );
+  const col = extraIdx % 5;
+  const row = Math.floor(extraIdx / 5);
   return {
-    x: 7.2 + col * 3.3,
-    y: floor === 2 ? 2.25 : 0.05,
-    z: 4.4,
-    w: 2.95,
-    h: 1.95,
-    d: 3.1,
-    isHouse: false
+    x: -11.5 + col * 4.4,
+    y: u.type === 'DORM' && u.floor >= 2 ? 2.25 : 0,
+    z: 9.8 + row * 4.0,
+    w: u.type === 'HOUSE' ? 2.5 : 2.7,
+    h: u.type === 'HOUSE' ? 1.7 : 1.95,
+    d: u.type === 'HOUSE' ? 2.4 : 2.9,
+    isHouse: u.type === 'HOUSE'
   };
 }
 
@@ -176,6 +214,7 @@ interface BuiltUnitNode {
 export const VillageMap3D: React.FC<VillageMap3DProps> = ({
   units,
   householdsByUnit,
+  occupantsByUnit,
   matchedUnitIds,
   selectedUnitId,
   highlightUnitId,
@@ -184,6 +223,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
   onSelectUnit,
   onFallback2D
 }) => {
+  const unitIdsKey = units.map((u) => u.id).join(',');
   const containerRef = useRef<HTMLDivElement>(null);
   const [webglError, setWebglError] = useState(false);
   const [hoveredInfo, setHoveredInfo] = useState<{
@@ -458,10 +498,10 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
     const windowMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3 }));
     const beaconGeo = track(new THREE.OctahedronGeometry(0.36, 0));
 
-    // Build all 24 Interactive Unit Groups
+    // Build all Interactive Unit Groups (including newly registered expansion units)
     const nodes = new Map<string, BuiltUnitNode>();
     for (const u of unitsRef.current) {
-      const c = getUnit3DCoords(u);
+      const c = getUnit3DCoords(u, unitsRef.current);
       const pal = getStatusPalette(u);
       const group = new THREE.Group();
       group.position.set(c.x, c.y, c.z);
@@ -721,7 +761,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
       renderer.dispose();
       sceneNodesRef.current.clear();
     };
-  }, []);
+  }, [unitIdsKey]);
 
   // Sync live status colors, dimming, selection rings, and floating labels whenever data/filters/selection change
   useEffect(() => {
@@ -733,7 +773,11 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
       const isSelected = u.id === selectedUnitId;
       const isHighlighted = u.id === highlightUnitId;
       const pal = getStatusPalette(u);
-      const hh = householdsByUnit.get(u.id);
+      const occs = occupantsByUnit?.get(u.id) || [];
+      const hh = occs[0] || householdsByUnit.get(u.id);
+      const usedBeds = occs.length > 0
+        ? occs.reduce((s, o) => s + (Number(o.householdSize) || 1), 0)
+        : hh ? hh.householdSize : 0;
 
       node.bodyMat.color.setHex(pal.body);
       node.roofMat.color.setHex(pal.roof);
@@ -759,9 +803,11 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
             ? 'ว่าง'
             : u.occupancyStatus === 'RESERVED'
               ? 'จองแล้ว'
-              : hh
-                ? (DEPT_LABELS[hh.originDepartment] || hh.originDepartment).replace('ฝ่าย', '')
-                : 'มีผู้พัก';
+              : u.type === 'DORM' && u.capacity > 1 && usedBeds > 0 && usedBeds < u.capacity
+                ? `แชร์ ${usedBeds}/${u.capacity} คน`
+                : hh
+                  ? (DEPT_LABELS[hh.originDepartment] || hh.originDepartment).replace('ฝ่าย', '')
+                  : 'มีผู้พัก';
 
       const spMat = node.labelSprite.material as THREE.SpriteMaterial;
       spMat.map?.dispose();
@@ -775,7 +821,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
       spMat.opacity = matched ? 1 : 0.12;
       spMat.needsUpdate = true;
     }
-  }, [units, householdsByUnit, matchedUnitIds, selectedUnitId, highlightUnitId]);
+  }, [units, householdsByUnit, occupantsByUnit, matchedUnitIds, selectedUnitId, highlightUnitId]);
 
   // Smooth camera focus when floor/zone tab changes
   useEffect(() => {
@@ -786,17 +832,19 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
   if (webglError) {
     return (
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center space-y-3">
-        <div className="font-bold text-slate-900">เบราว์เซอร์ไม่รองรับโหมดแผนผัง 3 มิติ (WebGL)</div>
+        <div className="font-bold text-slate-900">เบราว์เซอร์นี้แสดงแผนผังแบบ 3 มิติไม่ได้</div>
         {onFallback2D && (
           <button type="button" onClick={onFallback2D} className="btn-primary text-sm">
-            สลับไปแผนผัง 2 มิติ
+            ดูแผนผัง 2 มิติแทน
           </button>
         )}
       </div>
     );
   }
 
-  const hoveredHh = hoveredInfo ? householdsByUnit.get(hoveredInfo.unit.id) : null;
+  const hoveredOccupants = hoveredInfo
+    ? occupantsByUnit?.get(hoveredInfo.unit.id) || (householdsByUnit.get(hoveredInfo.unit.id) ? [householdsByUnit.get(hoveredInfo.unit.id)!] : [])
+    : [];
 
   return (
     <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-[#f1f5f9]">
@@ -825,7 +873,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
           onClick={() => {
             const targetUnit = units.find((u) => u.id === selectedUnitId);
             if (!targetUnit) return;
-            const c = getUnit3DCoords(targetUnit);
+            const c = getUnit3DCoords(targetUnit, units);
             triggerCamera([c.x + 5.5, c.y + 7.5, c.z + 8.5], [c.x, c.y + 1, c.z]);
           }}
           aria-label="ซูมไปห้องที่เลือก"
@@ -852,7 +900,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
         ref={containerRef}
         className="w-full h-[420px] sm:h-[480px]"
         role="img"
-        aria-label="แผนผัง 3 มิติ หมู่บ้านพักอาศัย SCG ทุ่งสง 24 หน่วย"
+        aria-label={`แผนผัง 3 มิติ หมู่บ้านพักอาศัย SCG ทุ่งสง ${units.length} หน่วย`}
       />
 
       {/* Minimal bottom-left control hint */}
@@ -876,13 +924,13 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
             {OCCUPANCY_META[hoveredInfo.unit.occupancyStatus].label} •{' '}
             {MAINTENANCE_META[hoveredInfo.unit.maintenanceStatus].label}
           </div>
-          {hoveredHh && (
-            <div className="text-slate-300 mt-0.5">
+          {hoveredOccupants.map((occ) => (
+            <div key={occ.id} className="text-slate-300 mt-0.5">
               {readOnly
-                ? DEPT_LABELS[hoveredHh.originDepartment]
-                : `${hoveredHh.residentName} (${DEPT_LABELS[hoveredHh.originDepartment]})`}
+                ? DEPT_LABELS[occ.originDepartment]
+                : `${occ.residentName} (${DEPT_LABELS[occ.originDepartment]})`}
             </div>
-          )}
+          ))}
         </div>
       )}
     </div>

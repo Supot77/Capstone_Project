@@ -70,6 +70,13 @@ export const RepairQueuePage: React.FC<{
   const [statusNote, setStatusNote] = useState('');
   const [modalError, setModalError] = useState<string | null>(null);
 
+  // Quick Transition Confirmation Modal (so all confirmations use Modal Dialog)
+  const [quickConfirmTarget, setQuickConfirmTarget] = useState<{
+    ticket: RepairTicket;
+    nextStatus: 'IN_PROGRESS' | 'COMPLETED';
+  } | null>(null);
+  const [quickConfirmNote, setQuickConfirmNote] = useState('');
+
   const resetAllFilters = () => {
     setStatusFilter('ALL');
     setCategoryFilter('ALL');
@@ -234,8 +241,8 @@ export const RepairQueuePage: React.FC<{
   if (sourceFilter !== 'ALL') {
     const sMap: Record<SourceFilter, string> = {
       ALL: '',
-      AI: 'AI ถอดข้อความตรง',
-      EDITED: 'ผู้แจ้งแก้ไขผลถอด',
+      AI: 'ระบบช่วยกรอกข้อมูล',
+      EDITED: 'พนักงานแก้ไขข้อมูล',
       MANUAL: 'กรอกแบบฟอร์มเอง'
     };
     activeChips.push({ key: 'src', label: `ที่มา: ${sMap[sourceFilter]}`, onRemove: () => setSourceFilter('ALL') });
@@ -262,12 +269,21 @@ export const RepairQueuePage: React.FC<{
     setModalError(null);
   };
 
-  const handleQuickAdvance = (ticket: RepairTicket, target: 'IN_PROGRESS' | 'COMPLETED') => {
-    const note =
+  const openQuickAdvanceModal = (ticket: RepairTicket, target: 'IN_PROGRESS' | 'COMPLETED') => {
+    setQuickConfirmTarget({ ticket, nextStatus: target });
+    setQuickConfirmNote(
       target === 'IN_PROGRESS'
         ? 'เจ้าหน้าที่รับงานและเริ่มเข้าตรวจสอบซ่อมบำรุง'
-        : 'ดำเนินการซ่อมบำรุงเสร็จเรียบร้อย';
-    const res = updateRepairStatus(ticket.id, target, '', note);
+        : 'ดำเนินการซ่อมบำรุงเสร็จเรียบร้อย'
+    );
+  };
+
+  const handleQuickAdvanceConfirm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickConfirmTarget) return;
+    const { ticket, nextStatus: target } = quickConfirmTarget;
+    const res = updateRepairStatus(ticket.id, target, '', quickConfirmNote.trim());
+    setQuickConfirmTarget(null);
     if (!res.ok) {
       showToast(res.error, 'error');
       return;
@@ -478,8 +494,8 @@ export const RepairQueuePage: React.FC<{
                 className="input-control"
               >
                 <option value="ALL">ทั้งหมด</option>
-                <option value="AI">AI ถอดข้อความตรง</option>
-                <option value="EDITED">ผู้แจ้งแก้ไขผลถอด</option>
+                <option value="AI">ระบบช่วยกรอกข้อมูล</option>
+                <option value="EDITED">พนักงานแก้ไขข้อมูล</option>
                 <option value="MANUAL">กรอกแบบฟอร์มเอง</option>
               </select>
             </div>
@@ -580,7 +596,7 @@ export const RepairQueuePage: React.FC<{
                       {r.status === 'RECEIVED' && (
                         <button
                           type="button"
-                          onClick={() => handleQuickAdvance(r, 'IN_PROGRESS')}
+                          onClick={() => openQuickAdvanceModal(r, 'IN_PROGRESS')}
                           className={isOpenHazard ? 'btn-hazard text-sm' : 'btn-primary text-sm'}
                         >
                           <Play className="w-4 h-4" aria-hidden="true" />
@@ -590,7 +606,7 @@ export const RepairQueuePage: React.FC<{
                       {(r.status === 'IN_PROGRESS' || r.status === 'ON_HOLD') && (
                         <button
                           type="button"
-                          onClick={() => handleQuickAdvance(r, 'COMPLETED')}
+                          onClick={() => openQuickAdvanceModal(r, 'COMPLETED')}
                           className="btn-primary text-sm"
                         >
                           <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
@@ -747,6 +763,53 @@ export const RepairQueuePage: React.FC<{
                 {modalError}
               </div>
             )}
+          </form>
+        )}
+      </AccessibleModal>
+
+      {/* Quick Advance Confirmation Modal */}
+      <AccessibleModal
+        open={Boolean(quickConfirmTarget)}
+        onClose={() => setQuickConfirmTarget(null)}
+        title={
+          quickConfirmTarget?.nextStatus === 'COMPLETED'
+            ? `ยืนยันปิดงานซ่อม — ${quickConfirmTarget.ticket.id}`
+            : `ยืนยันเริ่มดำเนินการซ่อม — ${quickConfirmTarget?.ticket.id || ''}`
+        }
+        footer={
+          <>
+            <button type="button" onClick={() => setQuickConfirmTarget(null)} className="btn-secondary text-sm">
+              ยกเลิก
+            </button>
+            <button type="submit" form="quick-repair-confirm-form" className="btn-primary text-sm">
+              ยืนยันบันทึกสถานะ
+            </button>
+          </>
+        }
+      >
+        {quickConfirmTarget && (
+          <form id="quick-repair-confirm-form" onSubmit={handleQuickAdvanceConfirm} className="space-y-4 text-sm">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+              <div className="font-bold text-slate-900">
+                {quickConfirmTarget.ticket.id} • ห้อง {quickConfirmTarget.ticket.unitId} ({quickConfirmTarget.ticket.category})
+              </div>
+              <div className="text-slate-700">{quickConfirmTarget.ticket.summary}</div>
+              <div className="text-xs font-semibold text-[#c8102e] pt-1">
+                เปลี่ยนสถานะเป็น: {REPAIR_STATUS_META[quickConfirmTarget.nextStatus].label}
+              </div>
+            </div>
+            <div>
+              <label htmlFor="quick-repair-note" className="block text-xs font-bold text-slate-800 mb-1">
+                บันทึกการดำเนินการ
+              </label>
+              <textarea
+                id="quick-repair-note"
+                rows={2}
+                value={quickConfirmNote}
+                onChange={(e) => setQuickConfirmNote(e.target.value)}
+                className="input-control py-2"
+              />
+            </div>
           </form>
         )}
       </AccessibleModal>

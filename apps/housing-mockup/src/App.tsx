@@ -15,7 +15,9 @@ import { RepairSubmitPage } from './pages/RepairSubmitPage';
 import { RepairQueuePage } from './pages/RepairQueuePage';
 import { ExecutiveMaintenancePage, PreventivePage } from './pages/PreventivePage';
 import { ResidentHomePage } from './pages/ResidentHomePage';
+import { ResidentRequestsPage } from './pages/ResidentRequestsPage';
 import { ExecutiveSummaryPage } from './pages/ExecutiveSummaryPage';
+import { Spinner } from './components/ProgressIndicators';
 
 const RequireRole: React.FC<{ allow: Role; children: React.ReactElement }> = ({ allow, children }) => {
   const { currentUser } = useHousing();
@@ -47,7 +49,10 @@ const AppRoutes: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-[#f6f7f9] p-6">
-        <div className="app-card p-6 max-w-md w-full text-center space-y-2 border-t-4 border-t-[#c8102e]">
+        <div className="app-card p-6 max-w-md w-full text-center space-y-3 border-t-4 border-t-[#c8102e]">
+          <div className="flex justify-center">
+            <Spinner size="lg" />
+          </div>
           <div className="text-base font-bold text-slate-900">กำลังโหลดระบบบริหารจัดการที่พักอาศัย SCG ทุ่งสง...</div>
           <div className="text-xs text-slate-600">กำลังเตรียมข้อมูลบ้านพัก โควตา และงานซ่อม</div>
         </div>
@@ -104,6 +109,7 @@ const AppRoutes: React.FC = () => {
         >
           <Route index element={<ResidentHomePage mode="home" />} />
           <Route path="housing" element={<ResidentHomePage mode="housing" />} />
+          <Route path="housing-requests" element={<ResidentRequestsPage />} />
           <Route path="repair-new" element={<RepairSubmitPage mode="resident" />} />
           <Route path="repairs" element={<RepairQueuePage scope="resident" />} />
           <Route path="*" element={<Navigate to="/resident" replace />} />

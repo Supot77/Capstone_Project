@@ -3,17 +3,19 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
   Building2,
+  FileText,
   History,
   LogIn,
   LogOut,
   MapPin,
+  Plus,
   Search,
   SlidersHorizontal,
   Users
 } from 'lucide-react';
 import { computeDepartmentUsage } from '../domain/housingRules';
-import { DEPT_LABELS, MAINTENANCE_META, SHIFT_LABELS, formatThaiDate } from '../domain/formatters';
-import type { Gender, Household, HousingUnit, ShiftType } from '../domain/types';
+import { DEPT_LABELS, EXIT_TYPE_LABELS, MAINTENANCE_META, SHIFT_LABELS, formatThaiDate } from '../domain/formatters';
+import type { ExitType, Gender, GenderPolicy, Household, HousingUnit, ShiftType, UnitType } from '../domain/types';
 import { useHousing } from '../context/HousingContext';
 import { MaintenanceBadge, OccupancyBadge } from '../components/StatusBadges';
 import { AccessibleModal } from '../components/AccessibleModal';
@@ -26,8 +28,9 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
     data,
     referenceDate,
     checkInHousehold,
-    checkOutHousehold,
+    exitHousehold,
     transferDepartment,
+    registerNewUnit,
     showToast
   } = useHousing();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -64,6 +67,29 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
   const [checkInUnit, setCheckInUnit] = useState<HousingUnit | null>(null);
   const [checkOutTarget, setCheckOutTarget] = useState<Household | null>(null);
   const [transferTarget, setTransferTarget] = useState<Household | null>(null);
+  const [registerOpen, setRegisterOpen] = useState(false);
+
+  // Move-out / Termination form state
+  const [exitType, setExitType] = useState<ExitType>('MOVE_OUT');
+  const [exitReason, setExitReason] = useState('');
+  const [postExitCondition, setPostExitCondition] = useState<'VACANT_READY' | 'MAJOR_REPAIR'>('VACANT_READY');
+  const [exitMaintNote, setExitMaintNote] = useState('');
+  const [exitError, setExitError] = useState<string | null>(null);
+
+  // Register new unit form state
+  const [nuId, setNuId] = useState('');
+  const [nuType, setNuType] = useState<UnitType>('HOUSE');
+  const [nuBuilding, setNuBuilding] = useState('โซน A');
+  const [nuZone, setNuZone] = useState('โซนบ้านพัก A');
+  const [nuFloor, setNuFloor] = useState(1);
+  const [nuCap, setNuCap] = useState(4);
+  const [nuDistance, setNuDistance] = useState(320);
+  const [nuGenderPolicy, setNuGenderPolicy] = useState<GenderPolicy>('ALL');
+  const [nuPetsAllowed, setNuPetsAllowed] = useState(true);
+  const [nuDedicatedDept, setNuDedicatedDept] = useState('SHARED');
+  const [nuLeftRightIds, setNuLeftRightIds] = useState<string[]>([]);
+  const [nuUpDownId, setNuUpDownId] = useState('');
+  const [nuError, setNuError] = useState<string | null>(null);
 
   // Check-in form state
   const [ciName, setCiName] = useState('');
@@ -94,9 +120,13 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
     return computeDepartmentUsage(data.units, data.households, data.departments);
   }, [data]);
 
-  const householdsByUnit = useMemo(() => {
-    const map = new Map<string, Household>();
-    for (const h of data?.households ?? []) map.set(h.unitId, h);
+  const occupantsByUnit = useMemo(() => {
+    const map = new Map<string, Household[]>();
+    for (const h of data?.households ?? []) {
+      const list = map.get(h.unitId) || [];
+      list.push(h);
+      map.set(h.unitId, list);
+    }
     return map;
   }, [data]);
 
@@ -104,6 +134,18 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
     const map = new Map<string, NonNullable<typeof data>['clusters'][number]>();
     for (const c of data?.clusters ?? []) map.set(c.id, c);
     return map;
+  }, [data]);
+
+  const distinctBuildings = useMemo(() => {
+    const set = new Set<string>(['โซน A', 'โซน B', 'หอพัก 1', 'หอพัก 2']);
+    for (const u of data?.units ?? []) set.add(u.building);
+    return Array.from(set);
+  }, [data]);
+
+  const distinctFloors = useMemo(() => {
+    const set = new Set<number>([1, 2]);
+    for (const u of data?.units ?? []) set.add(u.floor);
+    return Array.from(set).sort((a, b) => a - b);
   }, [data]);
 
   const filteredUnits = useMemo(() => {
@@ -128,15 +170,18 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
       if (petFilter === 'NO' && u.petsAllowed) return false;
       if (minCapFilter !== 'ALL' && u.capacity < Number(minCapFilter)) return false;
 
-      const hh = householdsByUnit.get(u.id);
-      if (deptFilter !== 'ALL' && (!hh || (hh.originDepartment !== deptFilter && hh.currentDepartment !== deptFilter))) {
+      const occs = occupantsByUnit.get(u.id) || [];
+      if (
+        deptFilter !== 'ALL' &&
+        !occs.some((hh) => hh.originDepartment === deptFilter || hh.currentDepartment === deptFilter)
+      ) {
         return false;
       }
-      if (transferFilter === 'TRANSFERRED' && (!hh || hh.originDepartment === hh.currentDepartment)) {
+      if (transferFilter === 'TRANSFERRED' && !occs.some((hh) => hh.originDepartment !== hh.currentDepartment)) {
         return false;
       }
-      if (shiftFilter !== 'ALL' && (!hh || hh.shift !== shiftFilter)) return false;
-      if (clusterFilter !== 'ALL' && (!hh || hh.lifestyleClusterId !== clusterFilter)) return false;
+      if (shiftFilter !== 'ALL' && !occs.some((hh) => hh.shift === shiftFilter)) return false;
+      if (clusterFilter !== 'ALL' && !occs.some((hh) => hh.lifestyleClusterId === clusterFilter)) return false;
 
       if (!q) return true;
       const matchUnit =
@@ -145,10 +190,12 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
         u.typeLabel.toLowerCase().includes(q);
       const matchHh =
         !readOnly &&
-        hh &&
-        (hh.residentName.toLowerCase().includes(q) ||
-          hh.employeeId.toLowerCase().includes(q) ||
-          (DEPT_LABELS[hh.originDepartment] || '').toLowerCase().includes(q));
+        occs.some(
+          (hh) =>
+            hh.residentName.toLowerCase().includes(q) ||
+            hh.employeeId.toLowerCase().includes(q) ||
+            (DEPT_LABELS[hh.originDepartment] || '').toLowerCase().includes(q)
+        );
       return Boolean(matchUnit || matchHh);
     });
   }, [
@@ -166,7 +213,7 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
     transferFilter,
     shiftFilter,
     clusterFilter,
-    householdsByUnit,
+    occupantsByUnit,
     readOnly
   ]);
 
@@ -310,15 +357,102 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
     showToast(`บันทึกเข้าพักที่ ${checkInUnit.id} แล้ว`, 'success');
   };
 
-  const handleCheckOutConfirm = () => {
+  const openCheckOut = (hh: Household) => {
+    setCheckOutTarget(hh);
+    setExitType('MOVE_OUT');
+    setExitReason('');
+    setPostExitCondition('VACANT_READY');
+    setExitMaintNote('');
+    setExitError(null);
+  };
+
+  const handleCheckOutConfirm = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!checkOutTarget) return;
-    const res = checkOutHousehold(checkOutTarget.id);
+    const res = exitHousehold({
+      householdId: checkOutTarget.id,
+      exitType,
+      reason: exitReason,
+      postExitUnitCondition: postExitCondition,
+      maintenanceNote: exitMaintNote
+    });
     if (!res.ok) {
-      showToast(res.error, 'error');
+      setExitError(res.error);
       return;
     }
     setCheckOutTarget(null);
-    showToast(`บันทึกย้ายออกจาก ${res.unitId} แล้ว`, 'success');
+    showToast(
+      `บันทึก${exitType === 'TERMINATION' ? 'ยกเลิกสิทธิ์ / ให้ออก' : 'ย้ายออก'}จาก ${res.unitId} เรียบร้อย`,
+      'success'
+    );
+  };
+
+  const openRegisterModal = () => {
+    setNuId('');
+    setNuType('HOUSE');
+    setNuBuilding('โซน A');
+    setNuZone('โซนบ้านพัก A');
+    setNuFloor(1);
+    setNuCap(4);
+    setNuDistance(320);
+    setNuGenderPolicy('ALL');
+    setNuPetsAllowed(true);
+    setNuDedicatedDept('SHARED');
+    setNuLeftRightIds([]);
+    setNuUpDownId('');
+    setNuError(null);
+    setRegisterOpen(true);
+  };
+
+  const handleNuTypeChange = (nextType: UnitType) => {
+    setNuType(nextType);
+    if (nextType === 'HOUSE') {
+      setNuBuilding('โซน A');
+      setNuZone('โซนบ้านพัก A');
+      setNuFloor(1);
+      setNuCap(4);
+      setNuGenderPolicy('ALL');
+      setNuPetsAllowed(true);
+    } else {
+      setNuBuilding('หอพัก 1');
+      setNuZone('หอพักชาย อาคาร 1');
+      setNuFloor(1);
+      setNuCap(2);
+      setNuGenderPolicy('MALE');
+      setNuPetsAllowed(false);
+    }
+  };
+
+  const toggleLeftRightNeighbor = (unitId: string) => {
+    setNuLeftRightIds((prev) =>
+      prev.includes(unitId) ? prev.filter((id) => id !== unitId) : [...prev, unitId]
+    );
+  };
+
+  const handleRegisterUnitSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setNuError(null);
+    const res = registerNewUnit({
+      id: nuId,
+      type: nuType,
+      building: nuBuilding,
+      zone: nuZone,
+      floor: nuFloor,
+      capacity: nuCap,
+      distanceMeters: nuDistance,
+      petsAllowed: nuPetsAllowed,
+      genderPolicy: nuGenderPolicy,
+      dedicatedDepartment: nuDedicatedDept === 'SHARED' ? null : nuDedicatedDept,
+      leftRightNeighborIds: nuLeftRightIds,
+      upDownNeighborId: nuUpDownId || undefined
+    });
+    if (!res.ok) {
+      setNuError(res.error);
+      return;
+    }
+    setRegisterOpen(false);
+    switchTab('units');
+    showToast(`ลงทะเบียนหน่วยพัก ${res.unit.id} เข้าสู่ทะเบียนและแผนผังแล้ว`, 'success');
   };
 
   const openTransfer = (hh: Household) => {
@@ -348,9 +482,27 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-slate-900">
-        {readOnly ? 'รายงานโควตาและทะเบียนที่พัก' : 'ทะเบียนที่พักและโควตาแผนก'}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-900">
+          {readOnly ? 'รายงานทะเบียนบ้านพักและสิทธิ์แผนก' : 'ทะเบียนบ้านพักและสิทธิ์รายแผนก'}
+        </h1>
+        {!readOnly && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/admin/allocation?tab=intake')}
+              className="btn-secondary text-sm"
+            >
+              <FileText className="w-4 h-4" aria-hidden="true" />
+              <span>คำร้องเข้าพัก/ย้าย/พักต่อ ({data.housingRequests.length})</span>
+            </button>
+            <button type="button" onClick={openRegisterModal} className="btn-primary text-sm">
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>ลงทะเบียนบ้านพัก / ห้องพักใหม่</span>
+            </button>
+          </div>
+        )}
+      </div>
 
       <div role="tablist" aria-label="หมวดทะเบียนและโควตา" className="flex flex-wrap gap-2">
         <button
@@ -381,7 +533,7 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
           className={`tab-pill ${activeTab === 'clusters' ? 'is-active' : ''}`}
         >
           <Users className="w-4 h-4" aria-hidden="true" />
-          <span>กลุ่มไลฟ์สไตล์ ({data.clusters.length})</span>
+          <span>กลุ่มวิถีชีวิตเพื่อนบ้าน ({data.clusters.length})</span>
         </button>
       </div>
 
@@ -637,10 +789,11 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
                     className="input-control"
                   >
                     <option value="ALL">ทุกอาคาร</option>
-                    <option value="โซน A">โซน A</option>
-                    <option value="โซน B">โซน B</option>
-                    <option value="หอพัก 1">หอพัก 1</option>
-                    <option value="หอพัก 2">หอพัก 2</option>
+                    {distinctBuildings.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -655,8 +808,11 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
                     className="input-control"
                   >
                     <option value="ALL">ทุกชั้น</option>
-                    <option value="1">ชั้น 1</option>
-                    <option value="2">ชั้น 2</option>
+                    {distinctFloors.map((fl) => (
+                      <option key={fl} value={String(fl)}>
+                        ชั้น {fl}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -698,7 +854,7 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
 
                 <div>
                   <label htmlFor="reg-cluster" className="block text-xs font-semibold text-slate-700 mb-1">
-                    กลุ่มไลฟ์สไตล์
+                    กลุ่มวิถีชีวิตเพื่อนบ้าน
                   </label>
                   <select
                     id="reg-cluster"
@@ -804,9 +960,14 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
               <tbody className="divide-y divide-slate-200">
                 {filteredUnits.length > 0 ? (
                   filteredUnits.map((u) => {
-                    const hh = householdsByUnit.get(u.id);
+                    const occs = occupantsByUnit.get(u.id) || [];
+                    const usedBeds = occs.reduce((sum, h) => sum + (Number(h.householdSize) || 1), 0);
+                    const canShareMore = u.type === 'DORM' && u.capacity > 1 && usedBeds > 0 && usedBeds < u.capacity;
                     const canCheckIn =
-                      !readOnly && u.occupancyStatus === 'VACANT' && u.maintenanceStatus !== 'MAJOR_REPAIR';
+                      !readOnly &&
+                      u.maintenanceStatus !== 'MAJOR_REPAIR' &&
+                      u.occupancyStatus !== 'RESERVED' &&
+                      usedBeds < u.capacity;
                     return (
                       <tr key={u.id} className="hover:bg-slate-50/70">
                         <td className="py-3 px-3 font-bold text-slate-900 whitespace-nowrap">
@@ -824,23 +985,33 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
                               : u.genderPolicy === 'FEMALE'
                                 ? ' • หญิงล้วน'
                                 : ''}
+                            {u.dedicatedDepartment ? ` • โควตา ${DEPT_LABELS[u.dedicatedDepartment] || u.dedicatedDepartment}` : ''}
                           </div>
                         </td>
                         <td className="py-3 px-3">
                           <div className="flex flex-wrap gap-1.5">
                             <OccupancyBadge status={u.occupancyStatus} />
                             <MaintenanceBadge status={u.maintenanceStatus} />
+                            {canShareMore && (
+                              <span className="status-pill bg-sky-50 text-sky-900 border border-sky-200 text-[11px]">
+                                แชร์ {usedBeds}/{u.capacity} เตียง (รับรูมเมตได้)
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="py-3 px-3">
-                          {hh ? (
-                            <div>
-                              <div className="font-semibold text-slate-900">
-                                {readOnly ? `ผู้พัก (${hh.id})` : hh.residentName}
-                              </div>
-                              <div className="text-xs text-slate-600">
-                                {DEPT_LABELS[hh.originDepartment]} • {SHIFT_LABELS[hh.shift]} • {hh.householdSize} คน
-                              </div>
+                          {occs.length > 0 ? (
+                            <div className="space-y-1.5">
+                              {occs.map((hh) => (
+                                <div key={hh.id}>
+                                  <div className="font-semibold text-slate-900">
+                                    {readOnly ? `ผู้พัก (${hh.id})` : hh.residentName}
+                                  </div>
+                                  <div className="text-xs text-slate-600">
+                                    {DEPT_LABELS[hh.originDepartment]} • {SHIFT_LABELS[hh.shift]} • {hh.householdSize} คน
+                                  </div>
+                                </div>
+                              ))}
                             </div>
                           ) : (
                             <span className="text-xs text-slate-600">
@@ -873,29 +1044,30 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
                                 className="btn-primary text-xs px-3"
                               >
                                 <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>เข้าพัก</span>
+                                <span>{canShareMore ? 'เพิ่มรูมเมต' : 'เข้าพัก'}</span>
                               </button>
                             )}
-                            {!readOnly && hh && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => openTransfer(hh)}
-                                  className="btn-secondary text-xs px-2.5"
-                                >
-                                  <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>ย้ายแผนก</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setCheckOutTarget(hh)}
-                                  className="btn-dark text-xs px-3"
-                                >
-                                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>ย้ายออก</span>
-                                </button>
-                              </>
-                            )}
+                            {!readOnly &&
+                              occs.map((hh) => (
+                                <React.Fragment key={hh.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => openTransfer(hh)}
+                                    className="btn-secondary text-xs px-2.5"
+                                  >
+                                    <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>{occs.length > 1 ? `ย้ายแผนก (${hh.residentName.split(' ')[0]})` : 'ย้ายแผนก'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openCheckOut(hh)}
+                                    className="btn-dark text-xs px-3"
+                                  >
+                                    <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>{occs.length > 1 ? `ย้ายออก (${hh.residentName.split(' ')[0]})` : 'ย้ายออก / ให้ออก'}</span>
+                                  </button>
+                                </React.Fragment>
+                              ))}
                           </div>
                         </td>
                       </tr>
@@ -943,7 +1115,7 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
           </div>
 
           <section className="app-card p-5 space-y-3">
-            <h2 className="text-lg font-bold text-slate-900">เมทริกซ์ความเข้ากันได้ (−10 ถึง +10)</h2>
+            <h2 className="text-lg font-bold text-slate-900">ตารางความเข้ากันได้ระหว่างกลุ่ม (−10 ถึง +10)</h2>
             <div className="table-scroll-wrap custom-scroll">
               <table className="w-full min-w-[560px] text-sm border-collapse text-center">
                 <thead>
@@ -1166,28 +1338,299 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
         )}
       </AccessibleModal>
 
-      {/* Check-out Confirmation Modal */}
+      {/* Move-out / Termination Confirmation Modal */}
       <AccessibleModal
         open={Boolean(checkOutTarget)}
         onClose={() => setCheckOutTarget(null)}
-        title={`ยืนยันย้ายออก — ${checkOutTarget?.unitId || ''}`}
+        title={`บันทึกย้ายออก / ยกเลิกสิทธิ์ — ${checkOutTarget?.unitId || ''}`}
         footer={
           <>
             <button type="button" onClick={() => setCheckOutTarget(null)} className="btn-secondary text-sm">
               ยกเลิก
             </button>
-            <button type="button" onClick={handleCheckOutConfirm} className="btn-primary text-sm">
-              ยืนยันย้ายออก
+            <button type="submit" form="exit-household-form" className="btn-primary text-sm">
+              ยืนยันบันทึกการออกจากที่พัก
             </button>
           </>
         }
       >
         {checkOutTarget && (
-          <p className="text-sm text-slate-700">
-            บันทึกย้ายออก <strong>{checkOutTarget.residentName}</strong> จาก <strong>{checkOutTarget.unitId}</strong>{' '}
-            และคืนโควตาให้ <strong>{DEPT_LABELS[checkOutTarget.originDepartment]}</strong> ใช่หรือไม่?
-          </p>
+          <form id="exit-household-form" onSubmit={handleCheckOutConfirm} className="space-y-4 text-sm">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+              <div className="font-bold text-slate-900">
+                {checkOutTarget.residentName} ({checkOutTarget.employeeId})
+              </div>
+              <div className="text-xs text-slate-600">
+                หน่วยพัก {checkOutTarget.unitId} • คืนโควตาให้ {DEPT_LABELS[checkOutTarget.originDepartment]}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="exit-type" className="block text-xs font-bold text-slate-800 mb-1">
+                ประเภทการออกจากที่พัก <span className="text-[#c8102e]">*</span>
+              </label>
+              <select
+                id="exit-type"
+                value={exitType}
+                onChange={(e) => {
+                  setExitType(e.target.value as ExitType);
+                  setExitError(null);
+                }}
+                className="input-control"
+              >
+                <option value="MOVE_OUT">{EXIT_TYPE_LABELS.MOVE_OUT}</option>
+                <option value="TERMINATION">{EXIT_TYPE_LABELS.TERMINATION}</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="exit-reason" className="block text-xs font-bold text-slate-800 mb-1">
+                เหตุผลการย้ายออก / ให้ออก <span className="text-[#c8102e]">*</span>
+              </label>
+              <textarea
+                id="exit-reason"
+                rows={2}
+                value={exitReason}
+                onChange={(e) => {
+                  setExitReason(e.target.value);
+                  setExitError(null);
+                }}
+                placeholder={
+                  exitType === 'TERMINATION'
+                    ? 'เช่น สิ้นสุดสัญญาจ้าง / โอนย้ายต่างสาขา / ยกเลิกสิทธิ์ที่พัก'
+                    : 'เช่น ย้ายไปซื้อบ้านส่วนตัว / สิ้นสุดรอบการเข้าพัก'
+                }
+                className={`input-control py-2 ${exitError ? 'input-invalid' : ''}`}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="exit-post-cond" className="block text-xs font-bold text-slate-800 mb-1">
+                สภาพห้องหลังส่งคืนกุญแจ
+              </label>
+              <select
+                id="exit-post-cond"
+                value={postExitCondition}
+                onChange={(e) => setPostExitCondition(e.target.value as 'VACANT_READY' | 'MAJOR_REPAIR')}
+                className="input-control"
+              >
+                <option value="VACANT_READY">ว่างพร้อมจัดสรรทันที</option>
+                <option value="MAJOR_REPAIR">ชำรุดหนัก (ต้องซ่อมบำรุง งดจัดสรร)</option>
+              </select>
+            </div>
+
+            {postExitCondition === 'MAJOR_REPAIR' && (
+              <div>
+                <label htmlFor="exit-maint-note" className="block text-xs font-bold text-slate-800 mb-1">
+                  รายละเอียดความเสียหาย
+                </label>
+                <input
+                  id="exit-maint-note"
+                  type="text"
+                  value={exitMaintNote}
+                  onChange={(e) => setExitMaintNote(e.target.value)}
+                  placeholder="เช่น ผนังร้าวและระบบไฟฟ้าต้องปรับปรุงก่อนรับผู้พักใหม่"
+                  className="input-control"
+                />
+              </div>
+            )}
+
+            {exitError && (
+              <div role="alert" className="p-3 rounded-xl bg-orange-50 border border-orange-300 text-orange-950 font-medium">
+                {exitError}
+              </div>
+            )}
+          </form>
         )}
+      </AccessibleModal>
+
+      {/* Register New Housing Unit Modal */}
+      <AccessibleModal
+        open={registerOpen}
+        onClose={() => setRegisterOpen(false)}
+        title="ลงทะเบียนบ้านพัก / ห้องพักใหม่"
+        maxWidthClass="max-w-2xl"
+        footer={
+          <>
+            <button type="button" onClick={() => setRegisterOpen(false)} className="btn-secondary text-sm">
+              ยกเลิก
+            </button>
+            <button type="submit" form="register-unit-form" className="btn-primary text-sm">
+              บันทึกหน่วยพักใหม่
+            </button>
+          </>
+        }
+      >
+        <form id="register-unit-form" onSubmit={handleRegisterUnitSubmit} className="space-y-4 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-slate-800">รหัสบ้าน / ห้องพัก *</span>
+              <input
+                type="text"
+                className="input-control"
+                value={nuId}
+                onChange={(e) => {
+                  setNuId(e.target.value);
+                  setNuError(null);
+                }}
+                placeholder={nuType === 'HOUSE' ? 'เช่น A-106 หรือ B-106' : 'เช่น D1-205 หรือ D2-204'}
+                required
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-slate-800">ประเภทหน่วยพัก</span>
+              <select
+                className="input-control"
+                value={nuType}
+                onChange={(e) => handleNuTypeChange(e.target.value as UnitType)}
+              >
+                <option value="HOUSE">บ้านพักเดี่ยว</option>
+                <option value="DORM">ห้องพักหอพัก</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-slate-800">อาคาร / กลุ่มโซน</span>
+              <input
+                type="text"
+                className="input-control"
+                value={nuBuilding}
+                onChange={(e) => setNuBuilding(e.target.value)}
+                placeholder="เช่น โซน A, หอพัก 1"
+                required
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-slate-800">ชื่อโซนเต็ม</span>
+              <input
+                type="text"
+                className="input-control"
+                value={nuZone}
+                onChange={(e) => setNuZone(e.target.value)}
+                placeholder="เช่น โซนบ้านพัก A, หอพักชาย อาคาร 1"
+                required
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-slate-800">ชั้น</span>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                className="input-control"
+                value={nuFloor}
+                onChange={(e) => setNuFloor(Number(e.target.value) || 1)}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-slate-800">ความจุสูงสุด (คน)</span>
+              <input
+                type="number"
+                min={1}
+                max={8}
+                className="input-control"
+                value={nuCap}
+                onChange={(e) => setNuCap(Number(e.target.value) || 1)}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-slate-800">ระยะทางไปจุดทำงาน (เมตร)</span>
+              <input
+                type="number"
+                min={50}
+                step={10}
+                className="input-control"
+                value={nuDistance}
+                onChange={(e) => setNuDistance(Number(e.target.value) || 300)}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-slate-800">นโยบายแยกเพศ</span>
+              <select
+                className="input-control"
+                value={nuGenderPolicy}
+                onChange={(e) => setNuGenderPolicy(e.target.value as GenderPolicy)}
+              >
+                <option value="ALL">ครอบครัว / ทั่วไป</option>
+                <option value="MALE">หอพักชายล้วน</option>
+                <option value="FEMALE">หอพักหญิงล้วน</option>
+              </select>
+            </label>
+            <label className="block space-y-1 sm:col-span-2">
+              <span className="text-xs font-bold text-slate-800">สิทธิ์โควตาแผนก</span>
+              <select
+                className="input-control"
+                value={nuDedicatedDept}
+                onChange={(e) => setNuDedicatedDept(e.target.value)}
+              >
+                <option value="SHARED">โควตารวมทุกแผนก (จัดสรรตามโควตาแผนกต้นทาง)</option>
+                {data.departments.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    สำรองโควตาเฉพาะ {d.name} ({d.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <label className="inline-flex items-center gap-2 min-h-[44px] cursor-pointer font-medium text-slate-800">
+            <input
+              type="checkbox"
+              className="w-4 h-4 accent-[#c8102e]"
+              checked={nuPetsAllowed}
+              onChange={(e) => setNuPetsAllowed(e.target.checked)}
+            />
+            อนุญาตให้เลี้ยงสัตว์ในหน่วยพักนี้
+          </label>
+
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-slate-800">
+              หน่วยข้างเคียง ซ้าย–ขวา (เลือกได้หลายหน่วย ระบบจะเชื่อมความสัมพันธ์ให้ทั้ง 2 ฝั่งอัตโนมัติ)
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50">
+              {data.units.map((u) => {
+                const picked = nuLeftRightIds.includes(u.id);
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => toggleLeftRightNeighbor(u.id)}
+                    className={`px-2 py-1.5 rounded-lg text-xs font-semibold border min-h-[44px] cursor-pointer transition-colors ${
+                      picked
+                        ? 'bg-[#c8102e] text-white border-[#c8102e]'
+                        : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {u.id}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-bold text-slate-800">
+              {nuType === 'DORM' ? 'ห้องข้างเคียง บน–ล่าง (หอพัก)' : 'บ้านฝั่งตรงข้ามซอย (บ้านเดี่ยว)'}
+            </span>
+            <select
+              className="input-control"
+              value={nuUpDownId}
+              onChange={(e) => setNuUpDownId(e.target.value)}
+            >
+              <option value="">-- ไม่ระบุ --</option>
+              {data.units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.id} ({u.zone} ชั้น {u.floor})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {nuError && (
+            <div role="alert" className="p-3 rounded-xl bg-orange-50 border border-orange-300 text-orange-950 font-medium">
+              {nuError}
+            </div>
+          )}
+        </form>
       </AccessibleModal>
 
       {/* Transfer Department Modal */}

@@ -1,4 +1,15 @@
-import type { MaintenanceStatus, OccupancyStatus, RepairStatus, RepairUrgency, ShiftType } from './types';
+import type {
+  ExitType,
+  HousingRequestStatus,
+  HousingRequestType,
+  MaintenanceStatus,
+  NotificationChannel,
+  OccupancyStatus,
+  PositionLevel,
+  RepairStatus,
+  RepairUrgency,
+  ShiftType
+} from './types';
 
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const THAI_FULL_MONTHS = [
@@ -45,6 +56,12 @@ export const SHIFT_LABELS: Record<ShiftType, string> = {
   ROTATING: 'กะหมุนเวียน'
 };
 
+export const POSITION_LABELS: Record<PositionLevel, string> = {
+  OPERATOR: 'พนักงานปฏิบัติการ',
+  SUPERVISOR: 'หัวหน้างาน',
+  ENGINEER: 'วิศวกร / เจ้าหน้าที่อาวุโส'
+};
+
 export const DEPT_LABELS: Record<string, string> = {
   PROD: 'ฝ่ายผลิต',
   MAINT: 'ฝ่ายซ่อมบำรุง',
@@ -77,4 +94,37 @@ export const REPAIR_STATUS_META: Record<RepairStatus, { label: string; badgeClas
   IN_PROGRESS: { label: 'กำลังดำเนินการ', badgeClass: 'bg-slate-800 text-white border-slate-800' },
   ON_HOLD: { label: 'รอดำเนินการ', badgeClass: 'bg-amber-100 text-amber-950 border-amber-300' },
   COMPLETED: { label: 'เสร็จสิ้น', badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300' }
+};
+
+export const HOUSING_REQ_TYPE_META: Record<HousingRequestType, { label: string; badgeClass: string }> = {
+  NEW: { label: 'ขอเข้าพักใหม่', badgeClass: 'bg-red-50 text-[#991b1b] border-red-200' },
+  TRANSFER: { label: 'ขอย้ายห้อง / เปลี่ยนบ้านพัก', badgeClass: 'bg-violet-50 text-violet-900 border-violet-200' },
+  RENEWAL: { label: 'ยืนยันการพักต่อประจำปี', badgeClass: 'bg-sky-50 text-sky-900 border-sky-200' }
+};
+
+export const HOUSING_REQ_STATUS_META: Record<HousingRequestStatus, { label: string; badgeClass: string }> = {
+  PENDING_REVIEW: { label: 'รอตรวจสิทธิ์', badgeClass: 'bg-amber-100 text-amber-950 border-amber-300' },
+  IN_ALLOCATION_QUEUE: { label: 'เข้าคิวจัดสรร', badgeClass: 'bg-slate-800 text-white border-slate-800' },
+  APPROVED: { label: 'อนุมัติแล้ว', badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+  REJECTED: { label: 'ไม่อนุมัติ', badgeClass: 'bg-orange-100 text-orange-950 border-orange-300' }
+};
+
+export const EXIT_TYPE_LABELS: Record<ExitType, string> = {
+  MOVE_OUT: 'แจ้งย้ายออกเอง',
+  TERMINATION: 'ยกเลิกสิทธิ์พัก / พ้นสภาพพนักงาน'
+};
+
+export const NOTIFICATION_CHANNEL_META: Record<NotificationChannel, { label: string; badgeClass: string }> = {
+  IN_APP: {
+    label: 'แจ้งเตือนในระบบ',
+    badgeClass: 'bg-slate-100 text-slate-800 border-slate-300'
+  },
+  IN_APP_AND_EMAIL: {
+    label: 'แจ้งในระบบ + ส่งอีเมลกลาง',
+    badgeClass: 'bg-red-50 text-[#991b1b] border-red-200'
+  },
+  IN_APP_CONFIRM_SCG: {
+    label: 'แจ้งในระบบ (รอยืนยันส่งอีเมลเพิ่ม)',
+    badgeClass: 'bg-amber-50 text-amber-950 border-amber-300'
+  }
 };
