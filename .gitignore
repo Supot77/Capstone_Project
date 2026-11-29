@@ -29,9 +29,13 @@ env/
 
 # Node.js dependencies and build caches
 node_modules/
+dist/
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
+
+# Local pre-migration prototype backup (preserved in git history)
+apps/housing-mockup-vanilla-baseline/
 
 # Secrets and local environment variables
 .env

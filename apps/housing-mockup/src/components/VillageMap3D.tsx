@@ -1,0 +1,890 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Box, Compass, Maximize2, RotateCcw } from 'lucide-react';
+import type { Household, HousingUnit } from '../domain/types';
+import { DEPT_LABELS, MAINTENANCE_META, OCCUPANCY_META } from '../domain/formatters';
+
+export type FloorCameraPreset = 'ALL' | 'HOUSE' | 'D1_F2' | 'D1_F1' | 'D2_F2' | 'D2_F1';
+
+interface VillageMap3DProps {
+  units: HousingUnit[];
+  householdsByUnit: Map<string, Household>;
+  matchedUnitIds: Set<string>;
+  selectedUnitId: string;
+  highlightUnitId?: string | null;
+  cameraPreset: FloorCameraPreset;
+  readOnly?: boolean;
+  onSelectUnit: (unitId: string) => void;
+  onFallback2D?: () => void;
+}
+
+interface Unit3DPos {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
+  isHouse: boolean;
+}
+
+const CAMERA_PRESETS: Record<
+  FloorCameraPreset,
+  { pos: [number, number, number]; target: [number, number, number] }
+> = {
+  ALL: { pos: [0.5, 25.5, 30.5], target: [0.5, 0.5, 0.2] },
+  HOUSE: { pos: [-5.5, 16, 17.5], target: [-5.5, 0.5, -1.8] },
+  D1_F2: { pos: [10.8, 12.5, 10.5], target: [10.5, 2.8, -4.4] },
+  D1_F1: { pos: [10.8, 10.5, 11.5], target: [10.5, 1.0, -4.4] },
+  D2_F2: { pos: [10.8, 12.5, 18.5], target: [10.5, 2.8, 4.4] },
+  D2_F1: { pos: [10.8, 10.5, 19.5], target: [10.5, 1.0, 4.4] }
+};
+
+function getUnit3DCoords(u: HousingUnit): Unit3DPos {
+  if (u.id.startsWith('A-')) {
+    const idx = Number(u.id.slice(2)) - 101;
+    return { x: -12.5 + idx * 3.5, y: 0, z: -5.4, w: 2.5, h: 1.7, d: 2.4, isHouse: true };
+  }
+  if (u.id.startsWith('B-')) {
+    const idx = Number(u.id.slice(2)) - 101;
+    return { x: -12.5 + idx * 3.5, y: 0, z: 0.8, w: 2.5, h: 1.7, d: 2.4, isHouse: true };
+  }
+  if (u.id.startsWith('D1-')) {
+    const num = Number(u.id.slice(3));
+    const col = (num % 100) - 1; // 0..3
+    const floor = Math.floor(num / 100); // 1 or 2
+    return {
+      x: 6.4 + col * 2.75,
+      y: floor === 2 ? 2.25 : 0.05,
+      z: -4.4,
+      w: 2.45,
+      h: 1.95,
+      d: 3.1,
+      isHouse: false
+    };
+  }
+  // D2 (3 rooms per floor)
+  const num = Number(u.id.slice(3));
+  const col = (num % 100) - 1; // 0..2
+  const floor = Math.floor(num / 100); // 1 or 2
+  return {
+    x: 7.2 + col * 3.3,
+    y: floor === 2 ? 2.25 : 0.05,
+    z: 4.4,
+    w: 2.95,
+    h: 1.95,
+    d: 3.1,
+    isHouse: false
+  };
+}
+
+function getStatusPalette(u: HousingUnit): { body: number; roof: number; border: string } {
+  if (u.maintenanceStatus === 'MAJOR_REPAIR') {
+    return { body: 0xfee2e2, roof: 0xc8102e, border: '#c8102e' };
+  }
+  if (u.occupancyStatus === 'VACANT') {
+    return { body: 0xdcfce7, roof: 0x15803d, border: '#15803d' };
+  }
+  if (u.occupancyStatus === 'RESERVED') {
+    return { body: 0xede9fe, roof: 0x6d28d9, border: '#6d28d9' };
+  }
+  return { body: 0xe2e8f0, roof: 0x475569, border: '#475569' };
+}
+
+function makeLabelTexture(
+  text: string,
+  sub: string,
+  borderHex: string,
+  isSelected: boolean,
+  hasHazard: boolean
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 104;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Rounded badge pill
+  const r = 20;
+  const pad = 8;
+  const w = canvas.width - pad * 2;
+  const h = canvas.height - pad * 2;
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, w, h, r);
+  ctx.fillStyle = isSelected ? '#0f172a' : '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = isSelected ? 6 : 4;
+  ctx.strokeStyle = hasHazard ? '#c2410c' : isSelected ? '#c8102e' : borderHex;
+  ctx.stroke();
+
+  // Unit ID
+  ctx.fillStyle = isSelected ? '#ffffff' : '#0f172a';
+  ctx.font = '700 34px "Noto Sans Thai", "Sarabun", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, canvas.width / 2, 40);
+
+  // Short sub status
+  ctx.fillStyle = isSelected ? '#e2e8f0' : '#475569';
+  ctx.font = '600 22px "Noto Sans Thai", "Sarabun", sans-serif';
+  ctx.fillText(sub, canvas.width / 2, 74);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeZoneSignTexture(title: string, accent = '#0f172a'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 84;
+  const ctx = canvas.getContext('2d')!;
+  ctx.beginPath();
+  ctx.roundRect(6, 8, 500, 68, 16);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+
+  ctx.fillStyle = accent;
+  ctx.font = '700 28px "Noto Sans Thai", "Sarabun", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 256, 42);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+interface BuiltUnitNode {
+  unitId: string;
+  group: THREE.Group;
+  baseY: number;
+  bodyMat: THREE.MeshStandardMaterial;
+  roofMat: THREE.MeshStandardMaterial;
+  labelSprite: THREE.Sprite;
+  selectionRing: THREE.Mesh;
+  beacon?: THREE.Mesh;
+}
+
+export const VillageMap3D: React.FC<VillageMap3DProps> = ({
+  units,
+  householdsByUnit,
+  matchedUnitIds,
+  selectedUnitId,
+  highlightUnitId,
+  cameraPreset,
+  readOnly = false,
+  onSelectUnit,
+  onFallback2D
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [webglError, setWebglError] = useState(false);
+  const [hoveredInfo, setHoveredInfo] = useState<{
+    unit: HousingUnit;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  // Refs shared between React updates and Three.js render loop
+  const onSelectRef = useRef(onSelectUnit);
+  onSelectRef.current = onSelectUnit;
+  const unitsRef = useRef(units);
+  unitsRef.current = units;
+  const matchedRef = useRef(matchedUnitIds);
+  matchedRef.current = matchedUnitIds;
+  const selectedRef = useRef(selectedUnitId);
+  selectedRef.current = selectedUnitId;
+
+  const sceneNodesRef = useRef<Map<string, BuiltUnitNode>>(new Map());
+  const flyTargetRef = useRef<{
+    pos: THREE.Vector3;
+    lookAt: THREE.Vector3;
+  } | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const hoveredIdRef = useRef<string | null>(null);
+  const reducedMotionRef = useRef(false);
+
+  // Trigger camera transition helper
+  const triggerCamera = (pos: [number, number, number], target: [number, number, number]) => {
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    if (!cam || !ctrl) return;
+    if (reducedMotionRef.current) {
+      cam.position.set(...pos);
+      ctrl.target.set(...target);
+      ctrl.update();
+      flyTargetRef.current = null;
+    } else {
+      flyTargetRef.current = {
+        pos: new THREE.Vector3(...pos),
+        lookAt: new THREE.Vector3(...target)
+      };
+    }
+  };
+
+  // Mount Three.js Scene once
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    reducedMotionRef.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+        alpha: false
+      });
+    } catch {
+      setWebglError(true);
+      return;
+    }
+
+    THREE.ColorManagement.enabled = true;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const initW = Math.max(container.clientWidth, 320);
+    const initH = Math.max(container.clientHeight, 440);
+    renderer.setSize(initW, initH);
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.outline = 'none';
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf1f5f9);
+    scene.fog = new THREE.Fog(0xf1f5f9, 44, 88);
+
+    const camera = new THREE.PerspectiveCamera(40, initW / initH, 0.5, 140);
+    camera.position.set(...CAMERA_PRESETS.ALL.pos);
+    cameraRef.current = camera;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2.15;
+    controls.minPolarAngle = 0.2;
+    controls.minDistance = 8.5;
+    controls.maxDistance = 42;
+    controls.target.set(...CAMERA_PRESETS.ALL.target);
+    controls.update();
+    controlsRef.current = controls;
+
+    // Cancel scripted fly-to if user drags/zooms manually
+    const onControlStart = () => {
+      flyTargetRef.current = null;
+    };
+    controls.addEventListener('start', onControlStart);
+
+    // Track disposable GPU resources cleanly
+    const disposables: { dispose: () => void }[] = [];
+    const track = <T extends { dispose: () => void }>(res: T): T => {
+      disposables.push(res);
+      return res;
+    };
+
+    // Architectural studio lighting
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 1.05);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffffff, 1.15);
+    sun.position.set(16, 28, 18);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
+    sun.shadow.camera.near = 4;
+    sun.shadow.camera.far = 65;
+    const d = 22;
+    sun.shadow.camera.left = -d;
+    sun.shadow.camera.right = d;
+    sun.shadow.camera.top = d;
+    sun.shadow.camera.bottom = -d;
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+
+    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.45);
+    fillLight.position.set(-18, 12, -14);
+    scene.add(fillLight);
+
+    // Campus Ground Plinth
+    const groundGeo = track(new THREE.BoxGeometry(36, 0.5, 22));
+    const groundMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.92 }));
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.position.set(0.5, -0.26, 0.2);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Subtle Campus Lawn Pads
+    const lawnMat = track(new THREE.MeshStandardMaterial({ color: 0xdcece2, roughness: 0.95 }));
+    const houseLawnA = new THREE.Mesh(track(new THREE.BoxGeometry(18.2, 0.08, 4.2)), lawnMat);
+    houseLawnA.position.set(-5.5, 0.02, -5.4);
+    houseLawnA.receiveShadow = true;
+    scene.add(houseLawnA);
+
+    const houseLawnB = new THREE.Mesh(track(new THREE.BoxGeometry(18.2, 0.08, 4.2)), lawnMat);
+    houseLawnB.position.set(-5.5, 0.02, 0.8);
+    houseLawnB.receiveShadow = true;
+    scene.add(houseLawnB);
+
+    const dormPadMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 }));
+    const dormPad1 = new THREE.Mesh(track(new THREE.BoxGeometry(11.8, 0.1, 4.4)), dormPadMat);
+    dormPad1.position.set(10.5, 0.03, -4.4);
+    dormPad1.receiveShadow = true;
+    scene.add(dormPad1);
+
+    const dormPad2 = new THREE.Mesh(track(new THREE.BoxGeometry(11.8, 0.1, 4.4)), dormPadMat);
+    dormPad2.position.set(10.5, 0.03, 4.4);
+    dormPad2.receiveShadow = true;
+    scene.add(dormPad2);
+
+    // Internal Village Road + Dashed Lane Marking
+    const roadMat = track(new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 }));
+    const mainRoad = new THREE.Mesh(track(new THREE.BoxGeometry(20, 0.06, 2.0)), roadMat);
+    mainRoad.position.set(-5.2, 0.02, -2.3);
+    mainRoad.receiveShadow = true;
+    scene.add(mainRoad);
+
+    const crossRoad = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 0.06, 17.5)), roadMat);
+    crossRoad.position.set(3.8, 0.02, 0.2);
+    crossRoad.receiveShadow = true;
+    scene.add(crossRoad);
+
+    const dashMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const dashGeo = track(new THREE.BoxGeometry(1.1, 0.02, 0.12));
+    for (let i = 0; i < 9; i++) {
+      const dash = new THREE.Mesh(dashGeo, dashMat);
+      dash.position.set(-13.5 + i * 2.1, 0.06, -2.3);
+      scene.add(dash);
+    }
+
+    // SCG Security Gate & Factory Exit Landmark
+    const gateGroup = new THREE.Group();
+    const gateHouse = new THREE.Mesh(
+      track(new THREE.BoxGeometry(2.6, 1.35, 1.8)),
+      track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }))
+    );
+    gateHouse.position.set(-7.5, 0.7, 6.6);
+    gateHouse.castShadow = true;
+    gateGroup.add(gateHouse);
+
+    const gateRoof = new THREE.Mesh(
+      track(new THREE.BoxGeometry(3.3, 0.28, 2.4)),
+      track(new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.45 }))
+    );
+    gateRoof.position.set(-7.5, 1.5, 6.6);
+    gateRoof.castShadow = true;
+    gateGroup.add(gateRoof);
+
+    const barrier = new THREE.Mesh(
+      track(new THREE.BoxGeometry(2.8, 0.12, 0.12)),
+      track(new THREE.MeshStandardMaterial({ color: 0xef4444 }))
+    );
+    barrier.position.set(-4.6, 0.8, 6.6);
+    gateGroup.add(barrier);
+
+    const gateSignTex = track(makeZoneSignTexture('ป้อม รปภ. • ทางออกโรงงาน SCG', '#c8102e'));
+    const gateSign = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: gateSignTex, depthTest: false })));
+    gateSign.scale.set(6.2, 1.05, 1);
+    gateSign.position.set(-6.0, 2.6, 6.6);
+    gateGroup.add(gateSign);
+    scene.add(gateGroup);
+
+    // Zone Header Signs
+    const addZoneSign = (text: string, x: number, y: number, z: number, color = '#1e293b') => {
+      const tex = track(makeZoneSignTexture(text, color));
+      const sp = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: tex, depthTest: false })));
+      sp.scale.set(5.4, 0.9, 1);
+      sp.position.set(x, y, z);
+      scene.add(sp);
+    };
+    addZoneSign('โซนบ้านพักเดี่ยว (ซอย A–B)', -5.5, 3.6, -8.3);
+    addZoneSign('หอพักชาย อาคาร 1 (2 ชั้น)', 10.5, 5.8, -7.2);
+    addZoneSign('หอพักหญิง อาคาร 2 (2 ชั้น)', 10.5, 5.8, 7.2);
+
+    // Stylized Architectural Trees around perimeter
+    const trunkGeo = track(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 6));
+    const trunkMat = track(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 }));
+    const crownGeo = track(new THREE.ConeGeometry(0.65, 1.55, 7));
+    const crownMat = track(new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.85 }));
+    const treeSpots: [number, number][] = [
+      [-15.5, -7.2],
+      [-15.5, -2.3],
+      [-15.5, 3.2],
+      [-15.5, 6.8],
+      [0.8, 6.8],
+      [16.2, -7.2],
+      [16.2, 0.0],
+      [16.2, 7.2]
+    ];
+    for (const [tx, tz] of treeSpots) {
+      const tGroup = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.position.y = 0.35;
+      trunk.castShadow = true;
+      const crown = new THREE.Mesh(crownGeo, crownMat);
+      crown.position.y = 1.35;
+      crown.castShadow = true;
+      tGroup.add(trunk, crown);
+      tGroup.position.set(tx, 0, tz);
+      scene.add(tGroup);
+    }
+
+    // Dorm floor separator slabs (subtle structural clarity)
+    const slabMat = track(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7 }));
+    const d1Slab = new THREE.Mesh(track(new THREE.BoxGeometry(11.1, 0.18, 3.3)), slabMat);
+    d1Slab.position.set(10.52, 2.12, -4.4);
+    scene.add(d1Slab);
+    const d2Slab = new THREE.Mesh(track(new THREE.BoxGeometry(10.2, 0.18, 3.3)), slabMat);
+    d2Slab.position.set(10.5, 2.12, 4.4);
+    scene.add(d2Slab);
+
+    // Shared geometries for units
+    const windowMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3 }));
+    const beaconGeo = track(new THREE.OctahedronGeometry(0.36, 0));
+
+    // Build all 24 Interactive Unit Groups
+    const nodes = new Map<string, BuiltUnitNode>();
+    for (const u of unitsRef.current) {
+      const c = getUnit3DCoords(u);
+      const pal = getStatusPalette(u);
+      const group = new THREE.Group();
+      group.position.set(c.x, c.y, c.z);
+      group.userData = { unitId: u.id };
+
+      const bodyMat = track(
+        new THREE.MeshStandardMaterial({
+          color: pal.body,
+          roughness: 0.58,
+          metalness: 0.05,
+          transparent: true,
+          opacity: 1
+        })
+      );
+      const roofMat = track(
+        new THREE.MeshStandardMaterial({
+          color: pal.roof,
+          roughness: 0.5,
+          metalness: 0.08,
+          transparent: true,
+          opacity: 1
+        })
+      );
+
+      // Main unit volume
+      const bodyMesh = new THREE.Mesh(track(new THREE.BoxGeometry(c.w, c.h, c.d)), bodyMat);
+      bodyMesh.position.y = c.h / 2;
+      bodyMesh.castShadow = true;
+      bodyMesh.receiveShadow = true;
+      bodyMesh.userData = { unitId: u.id };
+      group.add(bodyMesh);
+
+      // Roof geometry (pitched pyramid for single houses, crisp cornice roof for dorm rooms)
+      if (c.isHouse) {
+        const roofMesh = new THREE.Mesh(track(new THREE.ConeGeometry(c.w * 0.78, 1.05, 4)), roofMat);
+        roofMesh.rotation.y = Math.PI / 4;
+        roofMesh.position.y = c.h + 0.52;
+        roofMesh.castShadow = true;
+        roofMesh.userData = { unitId: u.id };
+        group.add(roofMesh);
+      } else {
+        const capMesh = new THREE.Mesh(track(new THREE.BoxGeometry(c.w + 0.1, 0.22, c.d + 0.1)), roofMat);
+        capMesh.position.y = c.h + 0.06;
+        capMesh.castShadow = true;
+        capMesh.userData = { unitId: u.id };
+        group.add(capMesh);
+      }
+
+      // Front architectural window band
+      const winMesh = new THREE.Mesh(track(new THREE.BoxGeometry(c.w * 0.56, 0.42, 0.08)), windowMat);
+      winMesh.position.set(0, c.h * 0.55, c.d / 2 + 0.02);
+      winMesh.userData = { unitId: u.id };
+      group.add(winMesh);
+
+      // Selection highlight ground ring
+      const ringGeo = track(new THREE.RingGeometry(Math.max(c.w, c.d) * 0.58, Math.max(c.w, c.d) * 0.72, 4));
+      ringGeo.rotateX(-Math.PI / 2);
+      ringGeo.rotateY(Math.PI / 4);
+      const ringMat = track(
+        new THREE.MeshBasicMaterial({
+          color: 0xc8102e,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.9
+        })
+      );
+      const selectionRing = new THREE.Mesh(ringGeo, ringMat);
+      selectionRing.position.y = 0.07;
+      selectionRing.visible = false;
+      group.add(selectionRing);
+
+      // Hazard / Urgent Beacon
+      let beacon: THREE.Mesh | undefined;
+      if (u.maintenanceStatus === 'HAZARDOUS' || u.maintenanceStatus === 'URGENT') {
+        const bMat = track(
+          new THREE.MeshStandardMaterial({
+            color: u.maintenanceStatus === 'HAZARDOUS' ? 0xc2410c : 0xd97706,
+            emissive: u.maintenanceStatus === 'HAZARDOUS' ? 0x9a3412 : 0xb45309,
+            emissiveIntensity: 0.45,
+            roughness: 0.3
+          })
+        );
+        beacon = new THREE.Mesh(beaconGeo, bMat);
+        beacon.position.y = c.isHouse ? c.h + 1.55 : c.h + 0.75;
+        beacon.userData = { unitId: u.id };
+        group.add(beacon);
+      }
+
+      // Floating Unit Label Sprite
+      const tex = makeLabelTexture(u.id, OCCUPANCY_META[u.occupancyStatus].label, pal.border, false, u.maintenanceStatus === 'HAZARDOUS');
+      const spMat = track(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      const labelSprite = new THREE.Sprite(spMat);
+      labelSprite.scale.set(2.35, 0.95, 1);
+      labelSprite.position.y = c.isHouse ? c.h + 2.0 : c.h + 1.15;
+      labelSprite.userData = { unitId: u.id };
+      group.add(labelSprite);
+
+      scene.add(group);
+      nodes.set(u.id, {
+        unitId: u.id,
+        group,
+        baseY: c.y,
+        bodyMat,
+        roofMat,
+        labelSprite,
+        selectionRing,
+        beacon
+      });
+    }
+    sceneNodesRef.current = nodes;
+
+    // Pointer Raycasting (Recursive = true for Groups per ui-ux-pro-max)
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0;
+    let downY = 0;
+
+    const findUnitAtPointer = (ev: PointerEvent): string | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const activeGroups: THREE.Object3D[] = [];
+      for (const [id, node] of sceneNodesRef.current.entries()) {
+        if (matchedRef.current.has(id)) {
+          activeGroups.push(node.group);
+        }
+      }
+      const hits = raycaster.intersectObjects(activeGroups, true);
+      for (const hit of hits) {
+        let obj: THREE.Object3D | null = hit.object;
+        while (obj) {
+          if (typeof obj.userData?.unitId === 'string') {
+            return obj.userData.unitId;
+          }
+          obj = obj.parent;
+        }
+      }
+      return null;
+    };
+
+    const onPointerDown = (ev: PointerEvent) => {
+      downX = ev.clientX;
+      downY = ev.clientY;
+    };
+
+    const onPointerUp = (ev: PointerEvent) => {
+      const dist = Math.hypot(ev.clientX - downX, ev.clientY - downY);
+      if (dist > 6) return; // User was orbiting/panning, not clicking
+      const hitId = findUnitAtPointer(ev);
+      if (hitId) {
+        onSelectRef.current(hitId);
+      }
+    };
+
+    const onPointerMove = (ev: PointerEvent) => {
+      const hitId = findUnitAtPointer(ev);
+      hoveredIdRef.current = hitId;
+      renderer.domElement.style.cursor = hitId ? 'pointer' : 'grab';
+      if (hitId) {
+        const unit = unitsRef.current.find((u) => u.id === hitId);
+        const rect = container.getBoundingClientRect();
+        if (unit) {
+          setHoveredInfo({
+            unit,
+            x: ev.clientX - rect.left,
+            y: ev.clientY - rect.top
+          });
+        }
+      } else {
+        setHoveredInfo(null);
+      }
+    };
+
+    const onPointerLeave = () => {
+      hoveredIdRef.current = null;
+      setHoveredInfo(null);
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
+
+    // Container-aware ResizeObserver (per ui-ux-pro-max)
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const w = Math.max(entry.contentRect.width, 280);
+      const h = Math.max(entry.contentRect.height, 360);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+    ro.observe(container);
+
+    // Animation Loop
+    let rafId = 0;
+    const clock = new THREE.Clock();
+    const animate = () => {
+      rafId = window.requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // Smooth camera fly-to
+      if (flyTargetRef.current) {
+        camera.position.lerp(flyTargetRef.current.pos, 0.1);
+        controls.target.lerp(flyTargetRef.current.lookAt, 0.1);
+        if (
+          camera.position.distanceTo(flyTargetRef.current.pos) < 0.08 &&
+          controls.target.distanceTo(flyTargetRef.current.lookAt) < 0.08
+        ) {
+          flyTargetRef.current = null;
+        }
+      }
+
+      // Hover elevation & hazard beacon pulse
+      for (const [id, node] of sceneNodesRef.current.entries()) {
+        const isHovered = hoveredIdRef.current === id && matchedRef.current.has(id);
+        const isSel = selectedRef.current === id;
+        const targetY = node.baseY + (isSel ? 0.16 : isHovered ? 0.12 : 0);
+        if (reducedMotionRef.current) {
+          node.group.position.y = targetY;
+        } else {
+          node.group.position.y += (targetY - node.group.position.y) * 0.16;
+        }
+
+        if (node.beacon && !reducedMotionRef.current) {
+          node.beacon.rotation.y = t * 1.8;
+          const s = 1 + Math.sin(t * 4.5) * 0.16;
+          node.beacon.scale.set(s, s, s);
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+      controls.removeEventListener('start', onControlStart);
+      controls.dispose();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
+
+      for (const node of sceneNodesRef.current.values()) {
+        const spMat = node.labelSprite.material as THREE.SpriteMaterial;
+        spMat.map?.dispose();
+      }
+      for (const res of disposables) {
+        res.dispose();
+      }
+      renderer.dispose();
+      sceneNodesRef.current.clear();
+    };
+  }, []);
+
+  // Sync live status colors, dimming, selection rings, and floating labels whenever data/filters/selection change
+  useEffect(() => {
+    for (const u of units) {
+      const node = sceneNodesRef.current.get(u.id);
+      if (!node) continue;
+
+      const matched = matchedUnitIds.has(u.id);
+      const isSelected = u.id === selectedUnitId;
+      const isHighlighted = u.id === highlightUnitId;
+      const pal = getStatusPalette(u);
+      const hh = householdsByUnit.get(u.id);
+
+      node.bodyMat.color.setHex(pal.body);
+      node.roofMat.color.setHex(pal.roof);
+      node.bodyMat.opacity = matched ? 1 : 0.14;
+      node.roofMat.opacity = matched ? 1 : 0.16;
+      node.bodyMat.depthWrite = matched;
+      node.roofMat.depthWrite = matched;
+
+      node.selectionRing.visible = matched && (isSelected || isHighlighted);
+      (node.selectionRing.material as THREE.MeshBasicMaterial).color.setHex(
+        isHighlighted ? 0xc8102e : 0x0f172a
+      );
+
+      if (node.beacon) {
+        node.beacon.visible =
+          matched && (u.maintenanceStatus === 'HAZARDOUS' || u.maintenanceStatus === 'URGENT');
+      }
+
+      const subText =
+        u.maintenanceStatus === 'MAJOR_REPAIR'
+          ? 'ชำรุดหนัก'
+          : u.occupancyStatus === 'VACANT'
+            ? 'ว่าง'
+            : u.occupancyStatus === 'RESERVED'
+              ? 'จองแล้ว'
+              : hh
+                ? (DEPT_LABELS[hh.originDepartment] || hh.originDepartment).replace('ฝ่าย', '')
+                : 'มีผู้พัก';
+
+      const spMat = node.labelSprite.material as THREE.SpriteMaterial;
+      spMat.map?.dispose();
+      spMat.map = makeLabelTexture(
+        u.id,
+        subText,
+        pal.border,
+        isSelected || isHighlighted,
+        u.maintenanceStatus === 'HAZARDOUS'
+      );
+      spMat.opacity = matched ? 1 : 0.12;
+      spMat.needsUpdate = true;
+    }
+  }, [units, householdsByUnit, matchedUnitIds, selectedUnitId, highlightUnitId]);
+
+  // Smooth camera focus when floor/zone tab changes
+  useEffect(() => {
+    const preset = CAMERA_PRESETS[cameraPreset] || CAMERA_PRESETS.ALL;
+    triggerCamera(preset.pos, preset.target);
+  }, [cameraPreset]);
+
+  if (webglError) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center space-y-3">
+        <div className="font-bold text-slate-900">เบราว์เซอร์ไม่รองรับโหมดแผนผัง 3 มิติ (WebGL)</div>
+        {onFallback2D && (
+          <button type="button" onClick={onFallback2D} className="btn-primary text-sm">
+            สลับไปแผนผัง 2 มิติ
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const hoveredHh = hoveredInfo ? householdsByUnit.get(hoveredInfo.unit.id) : null;
+
+  return (
+    <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-[#f1f5f9]">
+      {/* Top-right compact 3D Camera Controls */}
+      <div className="absolute top-3 right-3 z-10 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => triggerCamera(CAMERA_PRESETS.ALL.pos, CAMERA_PRESETS.ALL.target)}
+          aria-label="มุมมอง 3 มิติมาตรฐาน"
+          className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-white/95 border border-slate-300 text-slate-800 text-xs font-semibold shadow-xs hover:bg-white cursor-pointer"
+        >
+          <Box className="w-3.5 h-3.5 text-[#c8102e]" aria-hidden="true" />
+          <span>3D</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => triggerCamera([0.5, 34, 0.6], [0.5, 0, 0.2])}
+          aria-label="มุมมองด้านบน"
+          className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-white/95 border border-slate-300 text-slate-800 text-xs font-semibold shadow-xs hover:bg-white cursor-pointer"
+        >
+          <Compass className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
+          <span>มุมบน</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const targetUnit = units.find((u) => u.id === selectedUnitId);
+            if (!targetUnit) return;
+            const c = getUnit3DCoords(targetUnit);
+            triggerCamera([c.x + 5.5, c.y + 7.5, c.z + 8.5], [c.x, c.y + 1, c.z]);
+          }}
+          aria-label="ซูมไปห้องที่เลือก"
+          className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-white/95 border border-slate-300 text-slate-800 text-xs font-semibold shadow-xs hover:bg-white cursor-pointer"
+        >
+          <Maximize2 className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
+          <span>ซูมห้องที่เลือก</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const preset = CAMERA_PRESETS[cameraPreset] || CAMERA_PRESETS.ALL;
+            triggerCamera(preset.pos, preset.target);
+          }}
+          aria-label="รีเซ็ตมุมกล้อง"
+          className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-white/95 border border-slate-300 text-slate-800 shadow-xs hover:bg-white cursor-pointer"
+        >
+          <RotateCcw className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Interactive WebGL Canvas Mount */}
+      <div
+        ref={containerRef}
+        className="w-full h-[420px] sm:h-[480px]"
+        role="img"
+        aria-label="แผนผัง 3 มิติ หมู่บ้านพักอาศัย SCG ทุ่งสง 24 หน่วย"
+      />
+
+      {/* Minimal bottom-left control hint */}
+      <div className="absolute bottom-3 left-3 z-10 pointer-events-none px-3 py-1.5 rounded-lg bg-white/90 border border-slate-200 text-xs font-medium text-slate-700 shadow-xs">
+        ลากเพื่อหมุน • เลื่อนล้อเมาส์เพื่อซูม • คลิกบ้าน/ห้องเพื่อดูรายละเอียด
+      </div>
+
+      {/* Live Hover Tooltip */}
+      {hoveredInfo && (
+        <div
+          className="absolute z-20 pointer-events-none px-3 py-2 rounded-xl bg-slate-900/95 text-white text-xs shadow-lg max-w-[230px]"
+          style={{
+            left: Math.min(hoveredInfo.x + 14, 480),
+            top: Math.max(hoveredInfo.y - 64, 12)
+          }}
+        >
+          <div className="font-bold text-sm">
+            {hoveredInfo.unit.id} • {hoveredInfo.unit.typeLabel}
+          </div>
+          <div className="text-slate-200 mt-0.5">
+            {OCCUPANCY_META[hoveredInfo.unit.occupancyStatus].label} •{' '}
+            {MAINTENANCE_META[hoveredInfo.unit.maintenanceStatus].label}
+          </div>
+          {hoveredHh && (
+            <div className="text-slate-300 mt-0.5">
+              {readOnly
+                ? DEPT_LABELS[hoveredHh.originDepartment]
+                : `${hoveredHh.residentName} (${DEPT_LABELS[hoveredHh.originDepartment]})`}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

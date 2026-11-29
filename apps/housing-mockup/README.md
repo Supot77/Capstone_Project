@@ -1,32 +1,40 @@
-# ต้นแบบหน้าเว็บสำหรับพูดคุยกับลูกค้า (SCG ทุ่งสง)
+# SCG Thung Song Workforce Housing Management Portal (Mockup)
 
-โฟลเดอร์ `housing-mockup` เป็นเว็บต้นแบบจำลองของระบบบริหารจัดการที่พักอาศัยสวัสดิการพนักงาน ทั้งส่วนจัดสรรที่พักและส่วนแจ้งซ่อมบำรุง สร้างด้วย HTML, Tailwind CSS (CDN), CSS พื้นฐาน และ Vanilla JavaScript แยกไฟล์ข้อมูลจำลองในรูปแบบ JSON
+Interactive React + Vite + TypeScript + Tailwind CSS v4 frontend prototype for the **SCG Thung Song Workforce Housing Allocation & Maintenance Management** capstone project (aligned with the 16-function / 41-point scope in `docs/proposal/Proposal-MK-extracted.txt`).
 
-> ข้อมูลตัวเลข ชื่อพนักงาน คะแนนความเข้ากันได้ และบันทึกอีเมลทั้งหมดในโฟลเดอร์นี้เป็นข้อมูลตัวอย่างเพื่อการสาธิตเท่านั้น
+## Visual Identity & Portal Architecture
+- **SCG White & Red Corporate Theme:** Crisp off-white canvas (`#F6F7F9`), pure white cards/navigation (`#FFFFFF`), official SCG SVG logo (`public/assets/scg-logo.svg`, `#ED1C24` on white surfaces), accessible SCG interactive red (`#C8102E`, WCAG AA > 5.6:1), Charcoal (`#1E293B`), and visually distinct Orange-Crimson safety alerts for `HAZARDOUS` repairs.
+- **3 Completely Separated Portals + Authentic SCG Login Gate (`#/login`):**
+  1. **Housing Admin Portal (`#/admin/*`):** Persistent white sidebar, global search, notification bell, interactive 24-unit SVG map + list toggle, 3-option explainable allocation solver + race-conflict transaction check, unit/quota registry, Thai NLP repair submission & 4-status workflow, monthly EOM preventive checklist, and live automated email logs.
+  2. **Employee Self-Service Portal (`#/resident/*`):** Clean horizontal top-bar portal scoped strictly to the employee's room (`D1-203`) with Thai NLP repair submission, real-time hazard alerts, and personal ticket tracking (zero neighbor or admin clutter).
+  3. **Executive & Oversight Portal (`#/executive/*`):** Clean read-only reporting workspace with PDPA personal-name masking, quota compliance reports, map status view, and maintenance/preventive audit views.
+- **Fast Demo Switching:** Click the top-right user profile menu (`AccountMenu`) in any portal to switch roles in 1 click, reset sample data, or sign out back to `#/login`.
 
----
+## Demo Login Accounts
+| Role | Portal Path | Employee ID | Password | User |
+| :--- | :--- | :--- | :--- | :--- |
+| เจ้าหน้าที่ผู้ดูแลบ้านพัก (Admin) | `#/admin` | `SCG-TS-0101` | `scg2026` | คุณสุภาพร นาคพันธ์ |
+| พนักงานผู้พักอาศัย (Resident) | `#/resident` | `SCG-TS-1255` | `scg2026` | นายสมชาย ใจดี (ห้อง D1-203) |
+| ผู้บริหาร / กำกับดูแล (Executive) | `#/executive` | `SCG-TS-0012` | `scg2026` | คุณวิชัย สุขสม |
 
-## วิธีเปิดใช้งานด้วย VS Code Live Server
-
-1. เปิดโฟลเดอร์ `housing-mockup` ในโปรแกรม VS Code
-2. คลิกขวาที่ไฟล์ `index.html` แล้วเลือก **Open with Live Server** (หรือกดปุ่ม **Go Live** มุมขวาล่าง)
-3. หากไม่ได้ใช้ VS Code สามารถเปิดเทอร์มินัลในโฟลเดอร์นี้แล้วรันคำสั่งด้านล่างแทน:
-
+## Scripts
 ```powershell
-python -m http.server 8080
+# Install dependencies
+npm install
+
+# Run local development server (http://localhost:5173)
+npm run dev
+
+# Run Vitest domain unit tests
+npm test
+
+# Type-check & build offline-ready production bundle (dist/)
+npm run build
+
+# Preview production build
+npm run preview
 ```
 
-จากนั้นเปิดเบราว์เซอร์ไปที่ `http://localhost:8080`
-
-> หมายเหตุ: ไม่ควรเปิดไฟล์ `index.html` ด้วยการดับเบิลคลิกตรงๆ (`file://`) เพราะเบราว์เซอร์จะบล็อกการอ่านไฟล์ข้อมูลจาก `data/*.json`
-
----
-
-## โครงสร้างไฟล์หลัก
-
-- `index.html` — โครงหน้าหลัก แถบค้นหาด่วน การแจ้งเตือน และเมนูสลับบทบาท 3 กลุ่ม (รองรับลิงก์ `#view` และปุ่มย้อนกลับของเบราว์เซอร์)
-- `css/styles.css` และ `css/offline-fallback.css` — สไตล์ธีมองค์กรสะอาดตา ปุ่ม/ช่องกรอกขนาด ≥44px และ CSS สำรองกรณีเปิดใช้งานโดยไม่มีอินเทอร์เน็ต
-- `data/*.json` — ไฟล์ข้อมูลจำลองสำหรับปรับแก้ไขได้ง่าย (`units.json`, `households.json`, `quotas.json`, `repairs.json`, `inspections.json`, `emails.json`)
-- `js/domain.js` และ `js/nlp-simulator.js` — กฎการทำงานของระบบและตัวจำลองถอดข้อความแจ้งซ่อมภาษาไทย
-- `js/store.js` — ตัวจัดการสถานะ ประวัติ URL และบันทึกลง `localStorage` พร้อมปุ่ม **คืนค่าข้อมูลตัวอย่างเริ่มต้น**
-- `tests/core-logic.test.mjs` — ชุดทดสอบอัตโนมัติสำหรับตรรกะหลัก (รันด้วย `node --test tests/core-logic.test.mjs`)
+## Notes
+- The original pre-migration Vanilla HTML/JS prototype is preserved untouched at `apps/housing-mockup-vanilla-baseline/`.
+- All data in `public/data/*.json` are synthetic demonstration fixtures persisted in browser `localStorage` (`scg_housing_portal_data_v2`).

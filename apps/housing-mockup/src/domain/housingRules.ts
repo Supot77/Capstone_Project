@@ -1,9 +1,20 @@
-/**
- * Pure domain rules for the SCG Thung Song Workforce Housing mockup.
- * Kept DOM-free so both the browser app and Node.js unit tests share one source of truth.
- */
+import type {
+  AllocationOption,
+  AllocationResult,
+  DepartmentQuota,
+  DepartmentUsage,
+  Household,
+  HousingUnit,
+  InspectionItem,
+  LifestyleCluster,
+  PendingRequest,
+  RepairStatus,
+  RepairTicket,
+  Role,
+  UserAccount
+} from './types';
 
-export const ROLES = Object.freeze({
+export const ROLES: Record<Role, Role> = Object.freeze({
   ADMIN: 'ADMIN',
   RESIDENT: 'RESIDENT',
   VIEWER: 'VIEWER'
@@ -11,53 +22,88 @@ export const ROLES = Object.freeze({
 
 export const RESIDENT_DEMO_UNIT_ID = 'D1-203';
 export const RESIDENT_DEMO_HOUSEHOLD_ID = 'HH-007';
+export const REFERENCE_DATE = '2026-11-24';
 
-const ROLE_VIEWS = Object.freeze({
-  ADMIN: new Set([
-    'hub',
-    'map',
-    'allocation',
-    'master-data',
-    'repair-submit',
-    'repair-manage',
-    'preventive'
-  ]),
-  RESIDENT: new Set([
-    'hub',
-    'my-housing',
-    'repair-submit',
-    'repair-manage'
-  ]),
-  VIEWER: new Set([
-    'hub',
-    'map',
-    'master-data',
-    'repair-manage',
-    'preventive'
-  ])
+export const USER_ACCOUNTS: Record<Role, UserAccount> = Object.freeze({
+  ADMIN: {
+    role: 'ADMIN',
+    employeeId: 'SCG-TS-0101',
+    demoPassword: 'scg2026',
+    fullName: 'คุณสุภาพร นาคพันธ์',
+    shortName: 'สุภาพร นาคพันธ์',
+    initials: 'สพ',
+    positionTitle: 'เจ้าหน้าที่สวัสดิการบ้านพักอาศัย',
+    departmentLabel: 'ส่วนสวัสดิการและบริหารชุมชน',
+    portalLabel: 'ระบบปฏิบัติการผู้ดูแลบ้านพัก',
+    portalHomePath: '/admin'
+  },
+  RESIDENT: {
+    role: 'RESIDENT',
+    employeeId: 'SCG-TS-1255',
+    demoPassword: 'scg2026',
+    fullName: 'นายสมชาย ใจดี',
+    shortName: 'สมชาย ใจดี',
+    initials: 'สช',
+    positionTitle: 'พนักงานปฏิบัติการ (กะดึก)',
+    departmentLabel: 'ฝ่ายผลิต • ห้อง D1-203',
+    portalLabel: 'พอร์ทัลพนักงานผู้พักอาศัย',
+    portalHomePath: '/resident',
+    unitId: RESIDENT_DEMO_UNIT_ID
+  },
+  VIEWER: {
+    role: 'VIEWER',
+    employeeId: 'SCG-TS-0012',
+    demoPassword: 'scg2026',
+    fullName: 'คุณวิชัย สุขสม',
+    shortName: 'วิชัย สุขสม',
+    initials: 'วช',
+    positionTitle: 'หัวหน้าส่วนสวัสดิการ (กำกับดูแล)',
+    departmentLabel: 'ฝ่ายบริหารงานบุคคล ทุ่งสง',
+    portalLabel: 'ศูนย์รายงานผู้บริหาร',
+    portalHomePath: '/executive'
+  }
 });
 
-/**
- * Checks whether a role may navigate to a view.
- */
-export function canAccessView(role, viewId) {
-  const allowed = ROLE_VIEWS[role];
-  return Boolean(allowed && allowed.has(viewId));
+export function authenticateAccount(
+  employeeId: string,
+  password: string
+): { ok: true; account: UserAccount } | { ok: false; error: string } {
+  const normId = employeeId.trim().toUpperCase();
+  const normPass = password.trim();
+  if (!normId) {
+    return { ok: false, error: 'กรุณาระบุรหัสพนักงาน (เช่น SCG-TS-0101)' };
+  }
+  if (!normPass) {
+    return { ok: false, error: 'กรุณาระบุรหัสผ่าน' };
+  }
+  const matched = Object.values(USER_ACCOUNTS).find((a) => a.employeeId.toUpperCase() === normId);
+  if (!matched) {
+    return { ok: false, error: 'ไม่พบรหัสพนักงานนี้ในระบบ โปรดตรวจสอบหรือเลือกเข้าสู่ระบบด่วนด้านล่าง' };
+  }
+  if (matched.demoPassword !== normPass) {
+    return { ok: false, error: 'รหัสผ่านไม่ถูกต้อง (รหัสผ่านตัวอย่างคือ scg2026)' };
+  }
+  return { ok: true, account: matched };
 }
 
-/**
- * Checks whether a role may modify data in administrative workflows.
- */
-export function canMutate(role) {
+const ROLE_PORTAL_PREFIXES: Record<Role, string> = {
+  ADMIN: '/admin',
+  RESIDENT: '/resident',
+  VIEWER: '/executive'
+};
+
+export function canAccessPortalPath(role: Role | null, pathname: string): boolean {
+  if (!role) return pathname === '/login';
+  if (pathname === '/login') return true;
+  const allowedPrefix = ROLE_PORTAL_PREFIXES[role];
+  return pathname === allowedPrefix || pathname.startsWith(`${allowedPrefix}/`);
+}
+
+export function canMutate(role: Role): boolean {
   return role === ROLES.ADMIN;
 }
 
-/**
- * Calculates the next due date from an actual completion date (`YYYY-MM-DD`)
- * by adding `intervalMonths` and clamping to the target month's last day
- * (e.g., 2026-01-31 + 1 month -> 2026-02-28).
- */
-export function calculateNextDueDate(completedIsoDate, intervalMonths) {
+export function calculateNextDueDate(completedIsoDate: string, intervalMonths: number): string {
   const [yearStr, monthStr, dayStr] = String(completedIsoDate).slice(0, 10).split('-');
   const year = Number(yearStr);
   const month = Number(monthStr);
@@ -66,9 +112,9 @@ export function calculateNextDueDate(completedIsoDate, intervalMonths) {
     throw new Error(`Invalid ISO date: ${completedIsoDate}`);
   }
 
-  const totalMonths = (year * 12 + (month - 1)) + Number(intervalMonths);
+  const totalMonths = year * 12 + (month - 1) + Number(intervalMonths);
   const targetYear = Math.floor(totalMonths / 12);
-  const targetMonthIndex = totalMonths % 12; // 0..11
+  const targetMonthIndex = totalMonths % 12;
   const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, targetMonthIndex + 1, 0)).getUTCDate();
   const clampedDay = Math.min(day, lastDayOfTargetMonth);
 
@@ -77,18 +123,18 @@ export function calculateNextDueDate(completedIsoDate, intervalMonths) {
   return `${targetYear}-${mm}-${dd}`;
 }
 
-/**
- * Guards against recording duplicate completion for the same inspection on the same date.
- */
-export function isDuplicateInspectionCompletion(inspection, completedIsoDate) {
+export function isDuplicateInspectionCompletion(
+  inspection: Pick<InspectionItem, 'lastCompletedDate'> | null | undefined,
+  completedIsoDate: string
+): boolean {
   if (!inspection || !completedIsoDate) return false;
   return String(inspection.lastCompletedDate).slice(0, 10) === String(completedIsoDate).slice(0, 10);
 }
 
-/**
- * Computes overdue / due-soon / normal status against a reference ISO date.
- */
-export function getInspectionDueStatus(nextDueDate, referenceIsoDate = '2026-11-24') {
+export function getInspectionDueStatus(
+  nextDueDate: string,
+  referenceIsoDate: string = REFERENCE_DATE
+): 'OVERDUE' | 'DUE_SOON' | 'OK' {
   const dueMs = Date.parse(`${String(nextDueDate).slice(0, 10)}T00:00:00Z`);
   const refMs = Date.parse(`${String(referenceIsoDate).slice(0, 10)}T00:00:00Z`);
   const diffDays = Math.round((dueMs - refMs) / 86400000);
@@ -97,16 +143,13 @@ export function getInspectionDueStatus(nextDueDate, referenceIsoDate = '2026-11-
   return 'OK';
 }
 
-const URGENCY_RANK = Object.freeze({
+const URGENCY_RANK: Record<string, number> = Object.freeze({
   HAZARDOUS: 0,
   URGENT: 1,
   NORMAL: 2
 });
 
-/**
- * Sorts repairs so open hazardous requests always appear at the top.
- */
-export function sortRepairsByPriority(repairs) {
+export function sortRepairsByPriority(repairs: RepairTicket[]): RepairTicket[] {
   return [...repairs].sort((a, b) => {
     const aDone = a.status === 'COMPLETED' ? 1 : 0;
     const bDone = b.status === 'COMPLETED' ? 1 : 0;
@@ -119,11 +162,11 @@ export function sortRepairsByPriority(repairs) {
   });
 }
 
-/**
- * Enforces mandatory hold reason when transitioning a repair request to ON_HOLD.
- */
-export function validateRepairTransition(nextStatus, holdReason = '') {
-  const validStatuses = ['RECEIVED', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED'];
+export function validateRepairTransition(
+  nextStatus: RepairStatus,
+  holdReason = ''
+): { ok: true } | { ok: false; error: string } {
+  const validStatuses: RepairStatus[] = ['RECEIVED', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED'];
   if (!validStatuses.includes(nextStatus)) {
     return { ok: false, error: 'สถานะงานซ่อมไม่ถูกต้อง' };
   }
@@ -133,12 +176,13 @@ export function validateRepairTransition(nextStatus, holdReason = '') {
   return { ok: true };
 }
 
-/**
- * Aggregates current housing usage by originDepartment (rights owner) vs currentDepartment.
- */
-export function computeDepartmentUsage(units, households, departments) {
+export function computeDepartmentUsage(
+  units: HousingUnit[],
+  households: Household[],
+  departments: DepartmentQuota[]
+): Record<string, DepartmentUsage> {
   const unitMap = new Map(units.map((u) => [u.id, u]));
-  const summary = {};
+  const summary: Record<string, DepartmentUsage> = {};
   for (const dept of departments) {
     summary[dept.code] = {
       code: dept.code,
@@ -168,25 +212,27 @@ export function computeDepartmentUsage(units, households, departments) {
   return summary;
 }
 
-/**
- * Validates all hard constraints in a single confirmation transaction,
- * including simulated concurrent booking detection.
- */
 export function validateAllocationTransaction({
   unit,
   household,
   usage,
   departmentQuota,
   simulateConflict = false
-}) {
+}: {
+  unit: HousingUnit | undefined;
+  household: Pick<PendingRequest, 'householdSize' | 'hasPets' | 'gender'> | undefined;
+  usage: DepartmentUsage | undefined;
+  departmentQuota: DepartmentQuota | undefined;
+  simulateConflict?: boolean;
+}): { ok: true } | { ok: false; reason: string } {
   if (simulateConflict) {
     return {
       ok: false,
       reason: 'ข้อมูลห้องพักมีการเปลี่ยนแปลงโดยเจ้าหน้าที่ท่านอื่นก่อนหน้า ระบบยกเลิกการบันทึกเพื่อกันการจองซ้อน กรุณาคำนวณทางเลือกใหม่อีกครั้ง'
     };
   }
-  if (!unit) {
-    return { ok: false, reason: 'ไม่พบข้อมูลบ้านพักหรือห้องพักที่เลือก' };
+  if (!unit || !household) {
+    return { ok: false, reason: 'ไม่พบข้อมูลบ้านพักหรือคำขอที่เลือก' };
   }
   if (unit.occupancyStatus !== 'VACANT') {
     return { ok: false, reason: `หน่วยที่พัก ${unit.id} ไม่ได้อยู่ในสถานะว่าง (สถานะปัจจุบัน: ${unit.occupancyStatus})` };
@@ -230,11 +276,33 @@ export function validateAllocationTransaction({
   return { ok: true };
 }
 
-function scoreUnitForRequest({ unit, request, householdsByUnit, compatibilityMatrix, clustersById }) {
+interface ScoredCandidate {
+  unit: HousingUnit;
+  neighborAvg: number;
+  minNeighborScore: number;
+  compatibilityPct: number;
+  commuteScore: number;
+  overallScore: number;
+  neighborDetails: { unitId: string; relation: string; occupied: boolean; score: number; summary: string }[];
+}
+
+function scoreUnitForRequest({
+  unit,
+  request,
+  householdsByUnit,
+  compatibilityMatrix,
+  clustersById
+}: {
+  unit: HousingUnit;
+  request: PendingRequest;
+  householdsByUnit: Map<string, Household>;
+  compatibilityMatrix: Record<string, Record<string, number>>;
+  clustersById: Map<string, LifestyleCluster>;
+}): ScoredCandidate {
   let weightedSum = 0;
   let totalWeight = 0;
   let minNeighborScore = 10;
-  const neighborDetails = [];
+  const neighborDetails: ScoredCandidate['neighborDetails'] = [];
 
   for (const adj of unit.adjacencies || []) {
     const neighborHh = householdsByUnit.get(adj.unitId);
@@ -257,7 +325,12 @@ function scoreUnitForRequest({ unit, request, householdsByUnit, compatibilityMat
     weightedSum += pairScore * adj.weight;
     totalWeight += adj.weight;
 
-    const compatWord = pairScore >= 5 ? 'เข้ากันได้ดีมาก' : pairScore >= 0 ? 'อยู่ร่วมกันได้ปกติ' : 'ควรหลีกเลี่ยงเพราะช่วงเวลาพักผ่อนต่างกัน';
+    const compatWord =
+      pairScore >= 5
+        ? 'เข้ากันได้ดีมาก'
+        : pairScore >= 0
+          ? 'อยู่ร่วมกันได้ปกติ'
+          : 'ควรหลีกเลี่ยงเพราะช่วงเวลาพักผ่อนต่างกัน';
     neighborDetails.push({
       unitId: adj.unitId,
       relation: adj.relation,
@@ -284,10 +357,6 @@ function scoreUnitForRequest({ unit, request, householdsByUnit, compatibilityMat
   };
 }
 
-/**
- * Generates up to 3 explainable allocation options for a pending request,
- * or returns exact constraint conflict diagnostics when no unit is feasible.
- */
 export function buildAllocationOptions({
   request,
   units,
@@ -295,7 +364,14 @@ export function buildAllocationOptions({
   quotas,
   clusters,
   compatibilityMatrix
-}) {
+}: {
+  request: PendingRequest;
+  units: HousingUnit[];
+  households: Household[];
+  quotas: DepartmentQuota[];
+  clusters: LifestyleCluster[];
+  compatibilityMatrix: Record<string, Record<string, number>>;
+}): AllocationResult {
   const usageMap = computeDepartmentUsage(units, households, quotas);
   const deptQuota = quotas.find((d) => d.code === request.originDepartment);
   const deptUsage = usageMap[request.originDepartment];
@@ -305,8 +381,8 @@ export function buildAllocationOptions({
   const desiredUnits = units.filter((u) => !request.requestedType || u.type === request.requestedType);
   const vacantUnits = desiredUnits.filter((u) => u.occupancyStatus === 'VACANT');
 
-  const candidates = [];
-  const blockerReasons = new Set();
+  const candidates: ScoredCandidate[] = [];
+  const blockerReasons = new Set<string>();
 
   if (deptQuota && deptUsage) {
     if (request.requestedType === 'HOUSE' && deptUsage.usedHouses >= deptQuota.houseQuota) {
@@ -351,7 +427,6 @@ export function buildAllocationOptions({
     };
   }
 
-  // Pick up to 3 distinct strategies so the administrator sees meaningful trade-offs
   const byCompatibility = [...candidates].sort(
     (a, b) => b.compatibilityPct - a.compatibilityPct || a.unit.distanceMeters - b.unit.distanceMeters
   );
@@ -362,8 +437,8 @@ export function buildAllocationOptions({
     (a, b) => a.unit.distanceMeters - b.unit.distanceMeters || b.compatibilityPct - a.compatibilityPct
   );
 
-  const pickedIds = new Set();
-  const pickDistinct = (list) => {
+  const pickedIds = new Set<string>();
+  const pickDistinct = (list: ScoredCandidate[]) => {
     const unique = list.find((item) => !pickedIds.has(item.unit.id)) || list[0];
     pickedIds.add(unique.unit.id);
     return unique;
@@ -393,16 +468,16 @@ export function buildAllocationOptions({
     }
   ];
 
-  // Deduplicate if fewer than 3 vacant candidates exist
-  const uniqueOptions = [];
-  const seenUnits = new Set();
+  const uniqueOptions: AllocationOption[] = [];
+  const seenUnits = new Set<string>();
   for (const s of strategies) {
     if (seenUnits.has(s.candidate.unit.id) && candidates.length < 3) continue;
     seenUnits.add(s.candidate.unit.id);
     const { unit, compatibilityPct, commuteScore, overallScore, neighborDetails } = s.candidate;
-    const quotaRemaining = unit.type === 'HOUSE'
-      ? `${deptQuota.houseQuota - deptUsage.usedHouses} หลัง`
-      : `${deptQuota.dormQuota - deptUsage.usedDormRooms} ห้อง`;
+    const quotaRemaining =
+      unit.type === 'HOUSE'
+        ? `${(deptQuota?.houseQuota ?? 0) - (deptUsage?.usedHouses ?? 0)} หลัง`
+        : `${(deptQuota?.dormQuota ?? 0) - (deptUsage?.usedDormRooms ?? 0)} ห้อง`;
 
     const explanations = [
       `สอดคล้องกับกลุ่ม "${clustersById.get(request.lifestyleClusterId)?.name || '-'}" — ความเข้ากันได้เพื่อนบ้าน ${compatibilityPct}%`,
@@ -428,9 +503,9 @@ export function buildAllocationOptions({
     });
   }
 
-  // Compute shift commute fairness gap from actual households & units in current dataset
+  // Dynamic shift commute fairness calculated from current households & units
   const unitById = new Map(units.map((u) => [u.id, u]));
-  const shiftScores = { DAY: [], OTHER: [] };
+  const shiftScores: { DAY: number[]; OTHER: number[] } = { DAY: [], OTHER: [] };
   for (const hh of households) {
     const u = unitById.get(hh.unitId);
     if (!u) continue;
@@ -438,27 +513,23 @@ export function buildAllocationOptions({
     if (hh.shift === 'DAY') shiftScores.DAY.push(score);
     else shiftScores.OTHER.push(score);
   }
-  const avg = (arr) => (arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 80);
+  const avg = (arr: number[]) => (arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 80);
   const gapPct = Number(Math.abs(avg(shiftScores.DAY) - avg(shiftScores.OTHER)).toFixed(1));
   const bestScore = uniqueOptions[0]?.overallScore ?? 80;
-  const fairnessSummary = {
-    maxDepartmentGapPct: gapPct,
-    isWithinTarget: gapPct <= 10,
-    shiftBalanceNote: `ความต่างคะแนนระยะทางเฉลี่ยระหว่างกะเช้ากับกะดึก/หมุนเวียนอยู่ที่ ${gapPct}% จากข้อมูลตัวอย่างปัจจุบัน (${gapPct <= 10 ? 'อยู่ในเกณฑ์จำลองไม่เกิน 10%' : 'ควรพิจารณากระจายห้องใกล้โรงงานเพิ่ม'})`,
-    bestScore
-  };
 
   return {
     feasible: true,
     options: uniqueOptions,
     reasons: [],
-    fairnessSummary
+    fairnessSummary: {
+      maxDepartmentGapPct: gapPct,
+      isWithinTarget: gapPct <= 10,
+      shiftBalanceNote: `ความต่างคะแนนระยะทางเฉลี่ยระหว่างกะเช้ากับกะดึก/หมุนเวียนอยู่ที่ ${gapPct}% จากข้อมูลตัวอย่างปัจจุบัน (${gapPct <= 10 ? 'อยู่ในเกณฑ์จำลองไม่เกิน 10%' : 'ควรพิจารณากระจายห้องใกล้โรงงานเพิ่ม'})`,
+      bestScore
+    }
   };
 }
 
-/**
- * Generates deterministic idempotency key for email alerts and daily digests.
- */
-export function buildIdempotencyKey(eventType, refId, isoDate) {
+export function buildIdempotencyKey(eventType: string, refId: string, isoDate: string): string {
   return `${eventType}:${refId}:${String(isoDate).slice(0, 10)}`;
 }

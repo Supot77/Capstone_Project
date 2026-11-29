@@ -1,36 +1,62 @@
-/**
- * Client-side simulator for Thai natural-language repair request extraction
- * and PII masking prior to sending text to an LLM service (SW05 / AI06).
- */
+import type { RepairUrgency } from './types';
 
-export const REPAIR_PRESETS = [
+export interface RepairPreset {
+  id: string;
+  label: string;
+  text: string;
+}
+
+export interface ExtractedRepairFields {
+  category: string;
+  locationInUnit: string;
+  urgency: RepairUrgency;
+  summary: string;
+  maskedText: string;
+  maskedCount: number;
+}
+
+export const REPAIR_CATEGORIES = [
+  'ไฟฟ้า',
+  'แก๊สและเชื้อเพลิง',
+  'ประปา',
+  'เครื่องปรับอากาศ',
+  'โครงสร้าง/ประตูหน้าต่าง',
+  'อื่นๆ'
+] as const;
+
+export const REPAIR_LOCATIONS = [
+  'ห้องน้ำ',
+  'ห้องครัว',
+  'ห้องนอน',
+  'ระเบียง/บริเวณรอบบ้าน',
+  'ประตู/หน้าต่าง',
+  'ห้องพักทั่วไป'
+] as const;
+
+export const REPAIR_PRESETS: RepairPreset[] = [
   {
     id: 'preset-electric',
-    label: 'ตัวอย่างที่ 1: ปลั๊กไฟแลบ/กลิ่นไหม้ (อันตราย)',
+    label: 'ตัวอย่าง 1: ปลั๊กไฟแลบ/กลิ่นไหม้ (อันตราย)',
     text: 'ปลั๊กไฟในห้องน้ำห้อง D1-203 มีกลิ่นไหม้กับไฟแลบเมื่อกี้เลยครับ กลัวไฟช็อตมาก ติดต่อ นายสมชาย ใจดี 089-111-2222'
   },
   {
     id: 'preset-gas',
-    label: 'ตัวอย่างที่ 2: ได้กลิ่นแก๊สรั่ว (อันตราย)',
+    label: 'ตัวอย่าง 2: ได้กลิ่นแก๊สรั่ว (อันตราย)',
     text: 'ได้กลิ่นแก๊สรั่วซึมตรงหัวเตาห้องครัวหลังบ้าน A-102 ตอนเปิดวาล์วค่ะ รหัสพนักงาน SCG-TS-1108'
   },
   {
     id: 'preset-ac',
-    label: 'ตัวอย่างที่ 3: แอร์ไม่เย็น น้ำหยด (ด่วน)',
+    label: 'ตัวอย่าง 3: แอร์ไม่เย็น น้ำหยด (ด่วน)',
     text: 'แอร์ห้องนอนไม่เย็นเลยครับ มีน้ำหยดลงเตียงตั้งแต่เมื่อคืน รบกวนเข้ามาเช็กให้หน่อย'
   },
   {
     id: 'preset-plumbing',
-    label: 'ตัวอย่างที่ 4: ก๊อกน้ำหยดซึม (ปกติ)',
+    label: 'ตัวอย่าง 4: ก๊อกน้ำหยดซึม (ปกติ)',
     text: 'ก๊อกอ่างล้างหน้าในห้องน้ำมีน้ำหยดซึมเบาๆ ตลอดเวลา ยังใช้งานได้อยู่ครับ'
   }
 ];
 
-/**
- * Masks Thai personal identifiers (phone numbers, employee IDs, titled names)
- * before text leaves to an external LLM API.
- */
-export function maskThaiPii(rawText) {
+export function maskThaiPii(rawText: string): { maskedText: string; maskedCount: number } {
   let maskedText = String(rawText || '');
   let maskedCount = 0;
 
@@ -55,10 +81,7 @@ export function maskThaiPii(rawText) {
   return { maskedText: maskedText.trim(), maskedCount };
 }
 
-/**
- * Extracts 4 structured repair fields from informal Thai text.
- */
-export function extractRepairFields(rawText) {
+export function extractRepairFields(rawText: string): ExtractedRepairFields {
   const { maskedText, maskedCount } = maskThaiPii(rawText);
   const lower = maskedText.toLowerCase();
 
@@ -88,7 +111,7 @@ export function extractRepairFields(rawText) {
     locationInUnit = 'ประตู/หน้าต่าง';
   }
 
-  let urgency = 'NORMAL';
+  let urgency: RepairUrgency = 'NORMAL';
   if (/ไฟแลบ|ประกายไฟ|ไฟช็อต|ไฟดูด|ไฟรั่ว|กลิ่นไหม้|ควัน|แก๊สรั่ว|ก๊าซรั่ว|ได้กลิ่นแก๊ส|ฝ้าถล่ม|งู|สัตว์มีพิษ/.test(lower)) {
     urgency = 'HAZARDOUS';
   } else if (/รั่ว|นอง|ท่วม|ไม่เย็น|ดับทั้งห้อง|ตัดบ่อย|ล็อกไม่ได้|ตัน/.test(lower)) {
