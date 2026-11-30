@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, BarChart3, Box, LayoutGrid, Printer } from 'lucide-react';
-import { computeDepartmentUsage, getInspectionDueStatus, sortRepairsByPriority } from '../domain/housingRules';
+import { ArrowRight, BarChart3, Box, Flame, LayoutGrid, Printer } from 'lucide-react';
+import {
+  computeBuildingRepairSummary,
+  computeDepartmentUsage,
+  getInspectionDueStatus,
+  sortRepairsByPriority
+} from '../domain/housingRules';
 import { useHousing } from '../context/HousingContext';
 import { UrgencyBadge } from '../components/StatusBadges';
 import { ProgressBar, ProgressRing } from '../components/ProgressIndicators';
@@ -38,6 +43,13 @@ export const ExecutiveSummaryPage: React.FC = () => {
   const inspPct = Math.round((okInspections / Math.max(1, data.inspections.length)) * 100);
   const repairResolvePct = Math.round((completedRepairs / Math.max(1, data.repairs.length)) * 100);
   const usageMap = computeDepartmentUsage(data.units, data.households, data.departments);
+  const buildingHeatSummary = computeBuildingRepairSummary(data.units, data.repairs, {
+    timeRange: 'ALL',
+    category: 'ALL',
+    referenceDate
+  });
+  const totalRepairsAll = Math.max(1, data.repairs.length);
+  const maxBuildingRepairs = Math.max(1, ...buildingHeatSummary.map((b) => b.totalRepairs));
 
   return (
     <div className="space-y-5">
@@ -53,7 +65,7 @@ export const ExecutiveSummaryPage: React.FC = () => {
               type="button"
               aria-pressed={summaryLayout === 'bento'}
               onClick={() => setSummaryLayout('bento')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[40px] cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
                 summaryLayout === 'bento' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -64,7 +76,7 @@ export const ExecutiveSummaryPage: React.FC = () => {
               type="button"
               aria-pressed={summaryLayout === 'chart'}
               onClick={() => setSummaryLayout('chart')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[40px] cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
                 summaryLayout === 'chart' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -167,6 +179,34 @@ export const ExecutiveSummaryPage: React.FC = () => {
               </div>
               <ProgressRing value={inspPct} size={56} strokeWidth={6} tone="neutral" label="การตรวจอาคารตามรอบ" />
             </div>
+          </section>
+
+          <section className="app-card p-5 lg:col-span-2 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Flame className="w-4 h-4 text-[#991b1b]" aria-hidden="true" />
+                <span className="text-xs font-bold text-[#991b1b]">ภาพรวมความถี่รายอาคาร/โซน</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/executive/map?layer=heatmap')}
+                className="btn-primary text-xs sm:text-sm"
+              >
+                <Flame className="w-4 h-4" aria-hidden="true" />
+                <span>เปิด Heatmap แผนผัง</span>
+              </button>
+            </div>
+            <HorizontalBarChart
+              title="ความถี่งานซ่อมสะสมแยกตามอาคารและโซน (ไม่แสดงข้อมูลส่วนบุคคล)"
+              subtitle={`เทียบจากประวัติแจ้งซ่อมทั้งหมด ${data.repairs.length} รายการ (รวมรายการที่ซ่อมเสร็จแล้ว)`}
+              data={buildingHeatSummary.map((b) => ({
+                label: `${b.building}${b.topCategory ? ` • เด่น: ${b.topCategory}` : ''}`,
+                value: b.totalRepairs,
+                max: totalRepairsAll,
+                color: b.tier.strokeHex,
+                suffix: 'ครั้ง'
+              }))}
+            />
           </section>
         </div>
       ) : (
@@ -312,6 +352,69 @@ export const ExecutiveSummaryPage: React.FC = () => {
               </div>
             </section>
           </div>
+
+          {/* สรุปความถี่งานซ่อมรายอาคาร/โซน พร้อมทางลัดเปิด Heatmap (ซ่อนชื่อผู้พัก) */}
+          <section className="app-card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 inline-flex items-center gap-2">
+                  <Flame className="w-5 h-5 text-[#991b1b]" aria-hidden="true" />
+                  <span>สรุปอาคารและโซนที่มีความถี่งานซ่อมสูงสุด (ซ่อนชื่อผู้พัก)</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                  นับสถิติสะสมทั้งหมด {data.repairs.length} รายการ เพื่อดูจุดซ่อมบ่อยและเปิดแผนผัง Heatmap
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/executive/map?layer=heatmap')}
+                className="btn-primary text-sm no-print shrink-0"
+              >
+                <Flame className="w-4 h-4" aria-hidden="true" />
+                <span>เปิดแผนที่ความถี่งานซ่อม</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {buildingHeatSummary.map((b, idx) => {
+                const widthPct = Math.round((b.totalRepairs / maxBuildingRepairs) * 100);
+                return (
+                  <div
+                    key={b.building}
+                    className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900">
+                          อันดับ {idx + 1}: {b.building}
+                        </div>
+                        <div className="text-xs text-slate-600 truncate">{b.zoneLabel}</div>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums shrink-0 ${b.tier.badgeClass}`}>
+                        {b.totalRepairs} ครั้ง
+                      </span>
+                    </div>
+                    <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${b.tier.barClass}`}
+                        style={{ width: `${Math.max(8, widthPct)}%` }}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
+                      <span>
+                        เฉลี่ย {b.avgRepairsPerUnit} ครั้ง/หน่วย • ค้าง {b.openRepairs} งาน
+                        {b.highTierUnits > 0 ? ` • ซ่อมถี่มาก ${b.highTierUnits} หน่วย` : ''}
+                      </span>
+                      {b.topCategory && (
+                        <span className="font-semibold text-slate-900">พบมาก: {b.topCategory}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
           {/* สรุปคำร้องที่พักแบบดูอย่างเดียว (ซ่อนชื่อผู้พัก) */}
           <section className="app-card p-5 space-y-3.5">

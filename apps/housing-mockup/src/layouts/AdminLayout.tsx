@@ -118,17 +118,28 @@ export const AdminLayout: React.FC = () => {
             {
               to: '/admin/map?view=3D',
               label: 'แผนผังแบบ 3 มิติ',
-              isMatch: (p, s) => p === '/admin/map' && (!s.includes('view=2D') && !s.includes('view=LIST'))
+              isMatch: (p, s) =>
+                p === '/admin/map' &&
+                !s.includes('layer=heatmap') &&
+                !s.includes('view=2D') &&
+                !s.includes('view=LIST')
             },
             {
               to: '/admin/map?view=2D',
               label: 'แผนผัง 2 มิติ (แยกชั้น)',
-              isMatch: (p, s) => p === '/admin/map' && s.includes('view=2D')
+              isMatch: (p, s) =>
+                p === '/admin/map' && !s.includes('layer=heatmap') && s.includes('view=2D')
             },
             {
               to: '/admin/map?view=LIST',
               label: 'ดูแบบตารางรายห้อง',
-              isMatch: (p, s) => p === '/admin/map' && s.includes('view=LIST')
+              isMatch: (p, s) =>
+                p === '/admin/map' && !s.includes('layer=heatmap') && s.includes('view=LIST')
+            },
+            {
+              to: '/admin/map?layer=heatmap',
+              label: 'Heatmap ความถี่งานซ่อม',
+              isMatch: (p, s) => p === '/admin/map' && s.includes('layer=heatmap')
             }
           ]
         },
@@ -295,7 +306,7 @@ export const AdminLayout: React.FC = () => {
                               <li key={sub.to}>
                                 <NavLink
                                   to={sub.to}
-                                  className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold min-h-[40px] transition-colors ${
+                                  className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold min-h-[44px] transition-colors ${
                                     activeSub
                                       ? 'bg-red-50 text-[#c8102e]'
                                       : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -357,8 +368,10 @@ export const AdminLayout: React.FC = () => {
     </div>
   );
 
+  const isMapRoute = location.pathname === '/admin/map';
+
   return (
-    <div className="min-h-dvh flex flex-col bg-[#f6f7f9]">
+    <div className={`flex flex-col bg-[#f6f7f9] ${isMapRoute ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-dvh'}`}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg focus:text-[#c8102e] font-semibold"
@@ -415,47 +428,55 @@ export const AdminLayout: React.FC = () => {
           </>
         )}
 
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="bg-white/90 border-b border-slate-200 no-print">
-            <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-0.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-700">
-              <nav aria-label="ตำแหน่งหน้าปัจจุบัน" className="flex items-center gap-1.5 flex-wrap">
-                <NavLink
-                  to="/admin"
-                  className="inline-flex items-center min-h-[44px] font-semibold text-[#c8102e] hover:underline pl-0 pr-2.5 rounded-lg hover:bg-red-50/70"
-                >
-                  หน้าหลัก
-                </NavLink>
-                {location.pathname !== '/admin' &&
-                  crumbs.map((part, i) => (
-                    <React.Fragment key={part}>
-                      <span className="text-slate-500" aria-hidden="true">
-                        /
-                      </span>
-                      <span className={i === crumbs.length - 1 ? 'font-semibold text-slate-900' : 'text-slate-700'}>
-                        {part}
-                      </span>
-                    </React.Fragment>
-                  ))}
-              </nav>
-              <div className="text-slate-600 font-medium hidden sm:block">
-                {formatThaiFullDate(referenceDate)}
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+          {!isMapRoute && (
+            <div className="bg-white/90 border-b border-slate-200 no-print">
+              <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-0.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-700">
+                <nav aria-label="ตำแหน่งหน้าปัจจุบัน" className="flex items-center gap-1.5 flex-wrap">
+                  <NavLink
+                    to="/admin"
+                    className="inline-flex items-center min-h-[44px] font-semibold text-[#c8102e] hover:underline pl-0 pr-2.5 rounded-lg hover:bg-red-50/70"
+                  >
+                    หน้าหลัก
+                  </NavLink>
+                  {location.pathname !== '/admin' &&
+                    crumbs.map((part, i) => (
+                      <React.Fragment key={part}>
+                        <span className="text-slate-500" aria-hidden="true">
+                          /
+                        </span>
+                        <span className={i === crumbs.length - 1 ? 'font-semibold text-slate-900' : 'text-slate-700'}>
+                          {part}
+                        </span>
+                      </React.Fragment>
+                    ))}
+                </nav>
+                <div className="text-slate-600 font-medium hidden sm:block">
+                  {formatThaiFullDate(referenceDate)}
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           <main
             id="main-content"
             tabIndex={-1}
-            className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8 focus:outline-none"
+            className={
+              isMapRoute
+                ? 'flex-1 min-h-0 w-full flex flex-col p-0 focus:outline-none overflow-hidden'
+                : 'flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8 focus:outline-none'
+            }
           >
             <Outlet />
           </main>
 
-          <footer className="border-t border-slate-200 bg-white text-xs text-slate-600 no-print">
-            <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3">
-              ส่วนสวัสดิการบ้านพักพนักงาน • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด
-            </div>
-          </footer>
+          {!isMapRoute && (
+            <footer className="border-t border-slate-200 bg-white text-xs text-slate-600 no-print">
+              <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3">
+                ส่วนสวัสดิการบ้านพักพนักงาน • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด
+              </div>
+            </footer>
+          )}
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import type {
   AllocationOption,
   AllocationResult,
+  BuildingRepairFrequencyStat,
   DepartmentQuota,
   DepartmentUsage,
   EligibilityCheckItem,
@@ -8,6 +9,10 @@ import type {
   ExitType,
   HardConstraintReport,
   HardFilterRuleStat,
+  HeatmapCategoryCount,
+  HeatmapTierLevel,
+  HeatmapTierMeta,
+  HeatmapTimeRange,
   Household,
   HousingUnit,
   InspectionItem,
@@ -20,6 +25,7 @@ import type {
   Role,
   SoftScoreBreakdown,
   UnitAdjacency,
+  UnitRepairFrequencyStat,
   UserAccount
 } from './types';
 
@@ -1064,3 +1070,256 @@ export const NOTIFICATION_EVENT_MATRIX: NotificationChannelEventSpec[] = [
     questionForScg: 'รายการตรวจและเกณฑ์เตือนล่วงหน้า 7 วัน รวมถึงงานค้างเกินกำหนดตรงกับหน้างานหรือไม่?'
   }
 ];
+
+export const HEATMAP_TIME_RANGE_OPTIONS: ReadonlyArray<{
+  value: HeatmapTimeRange;
+  label: string;
+  shortLabel: string;
+  days: number | null;
+}> = [
+  { value: '30D', label: '30 วันล่าสุด', shortLabel: '30 วัน', days: 30 },
+  { value: '90D', label: '90 วันล่าสุด', shortLabel: '90 วัน', days: 90 },
+  { value: '1Y', label: '1 ปีล่าสุด', shortLabel: '1 ปี', days: 365 },
+  { value: 'ALL', label: 'ทั้งหมด', shortLabel: 'ทั้งหมด', days: null }
+];
+
+export const HEATMAP_TIERS: Record<HeatmapTierLevel, HeatmapTierMeta> = {
+  NONE: {
+    level: 'NONE',
+    label: 'ไม่มีงานซ่อม',
+    rangeLabel: '0 ครั้ง',
+    minCount: 0,
+    fillHex: '#f8fafc',
+    strokeHex: '#94a3b8',
+    textHex: '#334155',
+    pillBgHex: '#e2e8f0',
+    pillTextHex: '#334155',
+    badgeClass: 'bg-slate-100 text-slate-800 border border-slate-300',
+    barClass: 'bg-slate-400',
+    threeBodyHex: 0xf8fafc,
+    threeRoofHex: 0x94a3b8,
+    threePillarHex: 0xcbd5e1
+  },
+  LOW: {
+    level: 'LOW',
+    label: 'น้อย',
+    rangeLabel: '1–2 ครั้ง',
+    minCount: 1,
+    fillHex: '#fef9c3',
+    strokeHex: '#ca8a04',
+    textHex: '#713f12',
+    pillBgHex: '#fef08a',
+    pillTextHex: '#713f12',
+    badgeClass: 'bg-yellow-100 text-yellow-950 border border-yellow-400',
+    barClass: 'bg-yellow-500',
+    threeBodyHex: 0xfef08a,
+    threeRoofHex: 0xca8a04,
+    threePillarHex: 0xeab308
+  },
+  MEDIUM: {
+    level: 'MEDIUM',
+    label: 'ปานกลาง',
+    rangeLabel: '3–4 ครั้ง',
+    minCount: 3,
+    fillHex: '#ffedd5',
+    strokeHex: '#ea580c',
+    textHex: '#9a3412',
+    pillBgHex: '#fed7aa',
+    pillTextHex: '#7c2d12',
+    badgeClass: 'bg-orange-100 text-orange-950 border border-orange-400',
+    barClass: 'bg-orange-500',
+    threeBodyHex: 0xfdba74,
+    threeRoofHex: 0xea580c,
+    threePillarHex: 0xf97316
+  },
+  HIGH: {
+    level: 'HIGH',
+    label: 'ถี่มาก',
+    rangeLabel: '5+ ครั้ง',
+    minCount: 5,
+    fillHex: '#fee2e2',
+    strokeHex: '#991b1b',
+    textHex: '#7f1d1d',
+    pillBgHex: '#991b1b',
+    pillTextHex: '#ffffff',
+    badgeClass: 'bg-red-100 text-red-950 border border-red-700',
+    barClass: 'bg-[#991b1b]',
+    threeBodyHex: 0xfca5a5,
+    threeRoofHex: 0x991b1b,
+    threePillarHex: 0xb91c1c
+  }
+};
+
+export function classifyHeatmapTier(count: number): HeatmapTierMeta {
+  if (count >= 5) return HEATMAP_TIERS.HIGH;
+  if (count >= 3) return HEATMAP_TIERS.MEDIUM;
+  if (count >= 1) return HEATMAP_TIERS.LOW;
+  return HEATMAP_TIERS.NONE;
+}
+
+function parseCalendarDayUtcMs(isoDateOrTimestamp: string): number {
+  const day = String(isoDateOrTimestamp || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return Number.NaN;
+  return Date.parse(`${day}T00:00:00Z`);
+}
+
+export function filterRepairsForHeatmap(
+  repairs: RepairTicket[],
+  options: {
+    timeRange?: HeatmapTimeRange;
+    category?: string;
+    referenceDate?: string;
+  } = {}
+): RepairTicket[] {
+  const timeRange = options.timeRange ?? 'ALL';
+  const category = options.category ?? 'ALL';
+  const refDate = options.referenceDate ?? REFERENCE_DATE;
+  const maxDays = HEATMAP_TIME_RANGE_OPTIONS.find((opt) => opt.value === timeRange)?.days ?? null;
+  const refMs = parseCalendarDayUtcMs(refDate);
+
+  return repairs.filter((ticket) => {
+    if (category !== 'ALL' && ticket.category !== category) {
+      return false;
+    }
+    if (maxDays === null || Number.isNaN(refMs)) {
+      return true;
+    }
+    const createdMs = parseCalendarDayUtcMs(ticket.createdAt);
+    if (Number.isNaN(createdMs)) return false;
+    const diffDays = Math.round((refMs - createdMs) / 86_400_000);
+    return diffDays >= 0 && diffDays <= maxDays;
+  });
+}
+
+function buildCategoryBreakdown(tickets: RepairTicket[]): HeatmapCategoryCount[] {
+  const total = tickets.length;
+  if (total === 0) return [];
+  const counts = new Map<string, { count: number; openCount: number }>();
+  for (const ticket of tickets) {
+    const cur = counts.get(ticket.category) ?? { count: 0, openCount: 0 };
+    cur.count += 1;
+    if (ticket.status !== 'COMPLETED') cur.openCount += 1;
+    counts.set(ticket.category, cur);
+  }
+  return Array.from(counts.entries())
+    .map(([category, info]) => ({
+      category,
+      count: info.count,
+      openCount: info.openCount,
+      sharePct: Math.round((info.count / total) * 100)
+    }))
+    .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category, 'th'));
+}
+
+export function computeUnitRepairFrequencies(
+  units: HousingUnit[],
+  repairs: RepairTicket[],
+  options: {
+    timeRange?: HeatmapTimeRange;
+    category?: string;
+    referenceDate?: string;
+  } = {}
+): Record<string, UnitRepairFrequencyStat> {
+  const filtered = filterRepairsForHeatmap(repairs, options);
+  const byUnit = new Map<string, RepairTicket[]>();
+  for (const ticket of filtered) {
+    const list = byUnit.get(ticket.unitId) ?? [];
+    list.push(ticket);
+    byUnit.set(ticket.unitId, list);
+  }
+
+  const result: Record<string, UnitRepairFrequencyStat> = {};
+  for (const u of units) {
+    const unitTickets = (byUnit.get(u.id) ?? [])
+      .slice()
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const count = unitTickets.length;
+    const openCount = unitTickets.filter((t) => t.status !== 'COMPLETED').length;
+    const completedCount = count - openCount;
+    const hazardCount = unitTickets.filter((t) => t.urgency === 'HAZARDOUS').length;
+    const urgentCount = unitTickets.filter((t) => t.urgency === 'URGENT').length;
+    const categoryBreakdown = buildCategoryBreakdown(unitTickets);
+
+    result[u.id] = {
+      unitId: u.id,
+      count,
+      openCount,
+      completedCount,
+      hazardCount,
+      urgentCount,
+      tier: classifyHeatmapTier(count),
+      topCategory: categoryBreakdown[0]?.category ?? null,
+      categoryBreakdown,
+      latestRepairDate: unitTickets[0]?.createdAt ?? null,
+      tickets: unitTickets
+    };
+  }
+  return result;
+}
+
+export function computeBuildingRepairSummary(
+  units: HousingUnit[],
+  repairs: RepairTicket[],
+  options: {
+    timeRange?: HeatmapTimeRange;
+    category?: string;
+    referenceDate?: string;
+  } = {}
+): BuildingRepairFrequencyStat[] {
+  const unitStats = computeUnitRepairFrequencies(units, repairs, options);
+  const grouped = new Map<
+    string,
+    {
+      zoneLabel: string;
+      units: HousingUnit[];
+      tickets: RepairTicket[];
+      highTierUnits: number;
+      mediumTierUnits: number;
+      maxUnitRepairs: number;
+    }
+  >();
+
+  for (const u of units) {
+    const stat = unitStats[u.id];
+    const bucket = grouped.get(u.building) ?? {
+      zoneLabel: u.zone,
+      units: [],
+      tickets: [],
+      highTierUnits: 0,
+      mediumTierUnits: 0,
+      maxUnitRepairs: 0
+    };
+    bucket.units.push(u);
+    if (stat) {
+      bucket.tickets.push(...stat.tickets);
+      if (stat.tier.level === 'HIGH') bucket.highTierUnits += 1;
+      if (stat.tier.level === 'MEDIUM') bucket.mediumTierUnits += 1;
+      if (stat.count > bucket.maxUnitRepairs) bucket.maxUnitRepairs = stat.count;
+    }
+    grouped.set(u.building, bucket);
+  }
+
+  return Array.from(grouped.entries())
+    .map(([building, info]) => {
+      const totalRepairs = info.tickets.length;
+      const openRepairs = info.tickets.filter((t) => t.status !== 'COMPLETED').length;
+      const avgRepairsPerUnit =
+        info.units.length > 0 ? Math.round((totalRepairs / info.units.length) * 10) / 10 : 0;
+      const breakdown = buildCategoryBreakdown(info.tickets);
+
+      return {
+        building,
+        zoneLabel: info.zoneLabel,
+        unitCount: info.units.length,
+        totalRepairs,
+        openRepairs,
+        highTierUnits: info.highTierUnits,
+        mediumTierUnits: info.mediumTierUnits,
+        maxUnitRepairs: info.maxUnitRepairs,
+        avgRepairsPerUnit,
+        topCategory: breakdown[0]?.category ?? null,
+        tier: classifyHeatmapTier(info.maxUnitRepairs)
+      };
+    })
+    .sort((a, b) => b.totalRepairs - a.totalRepairs || a.building.localeCompare(b.building, 'th'));
+}

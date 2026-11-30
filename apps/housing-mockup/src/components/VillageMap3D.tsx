@@ -1,21 +1,36 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Box, Compass, Maximize2, RotateCcw } from 'lucide-react';
-import type { Household, HousingUnit } from '../domain/types';
+import type { Household, HousingUnit, UnitRepairFrequencyStat } from '../domain/types';
+import { HEATMAP_TIERS } from '../domain/housingRules';
 import { DEPT_LABELS, MAINTENANCE_META, OCCUPANCY_META } from '../domain/formatters';
 
 export type FloorCameraPreset = 'ALL' | 'HOUSE' | 'D1_F2' | 'D1_F1' | 'D2_F2' | 'D2_F1';
+export type MapLayerMode = 'STATUS' | 'HEATMAP';
+
+export interface VillageMap3DHandle {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  topDown: () => void;
+  focusSelected: (unitIdOverride?: string) => void;
+  resetView: () => void;
+}
 
 interface VillageMap3DProps {
   units: HousingUnit[];
   householdsByUnit: Map<string, Household>;
   occupantsByUnit?: Map<string, Household[]>;
   matchedUnitIds: Set<string>;
-  selectedUnitId: string;
+  selectedUnitId: string | null;
   highlightUnitId?: string | null;
   cameraPreset: FloorCameraPreset;
   readOnly?: boolean;
+  layerMode?: MapLayerMode;
+  heatmapStatsByUnit?: Record<string, UnitRepairFrequencyStat>;
+  fullViewport?: boolean;
+  showEmbeddedControls?: boolean;
+  sidePanelOffset?: boolean;
   onSelectUnit: (unitId: string) => void;
   onFallback2D?: () => void;
 }
@@ -34,12 +49,12 @@ const CAMERA_PRESETS: Record<
   FloorCameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  ALL: { pos: [0.5, 25.5, 30.5], target: [0.5, 0.5, 0.2] },
+  ALL: { pos: [0.5, 31.0, 29.0], target: [0.5, 0.5, 0.2] },
   HOUSE: { pos: [-5.5, 16, 17.5], target: [-5.5, 0.5, -1.8] },
-  D1_F2: { pos: [10.8, 12.5, 10.5], target: [10.5, 2.8, -4.4] },
-  D1_F1: { pos: [10.8, 10.5, 11.5], target: [10.5, 1.0, -4.4] },
-  D2_F2: { pos: [10.8, 12.5, 18.5], target: [10.5, 2.8, 4.4] },
-  D2_F1: { pos: [10.8, 10.5, 19.5], target: [10.5, 1.0, 4.4] }
+  D1_F2: { pos: [10.5, 11.2, 6.5], target: [10.5, 2.8, -4.4] },
+  D1_F1: { pos: [10.5, 7.6, 5.2], target: [10.5, 1.0, -3.4] },
+  D2_F2: { pos: [10.5, 11.5, 15.8], target: [10.5, 2.8, 4.4] },
+  D2_F1: { pos: [10.5, 8.2, 14.8], target: [10.5, 1.0, 5.4] }
 };
 
 function getUnit3DCoords(u: HousingUnit, allUnits: HousingUnit[]): Unit3DPos {
@@ -130,44 +145,78 @@ function getStatusPalette(u: HousingUnit): { body: number; roof: number; border:
   return { body: 0xe2e8f0, roof: 0x475569, border: '#475569' };
 }
 
+interface LabelCircleBadge {
+  text: string;
+  bgHex: string;
+  textHex: string;
+  ringHex?: string;
+}
+
 function makeLabelTexture(
   text: string,
   sub: string,
   borderHex: string,
   isSelected: boolean,
-  hasHazard: boolean
+  hasHazard: boolean,
+  badge?: LabelCircleBadge
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 104;
+  canvas.width = 320;
+  canvas.height = 124;
   const ctx = canvas.getContext('2d')!;
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   // Rounded badge pill
-  const r = 20;
-  const pad = 8;
+  const r = 24;
+  const pad = 10;
   const w = canvas.width - pad * 2;
   const h = canvas.height - pad * 2;
   ctx.beginPath();
   ctx.roundRect(pad, pad, w, h, r);
-  ctx.fillStyle = isSelected ? '#0f172a' : '#ffffff';
+  ctx.fillStyle = isSelected ? '#0f172a' : 'rgba(255, 255, 255, 0.97)';
   ctx.fill();
-  ctx.lineWidth = isSelected ? 6 : 4;
+  ctx.lineWidth = isSelected ? 7 : 4.5;
   ctx.strokeStyle = hasHazard ? '#c2410c' : isSelected ? '#c8102e' : borderHex;
   ctx.stroke();
 
+  const textCenterX = badge ? 124 : canvas.width / 2;
+
   // Unit ID
   ctx.fillStyle = isSelected ? '#ffffff' : '#0f172a';
-  ctx.font = '700 34px "Noto Sans Thai", "Sarabun", sans-serif';
+  ctx.font = badge
+    ? '700 37px "Noto Sans Thai", "Sarabun", sans-serif'
+    : '700 40px "Noto Sans Thai", "Sarabun", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, canvas.width / 2, 40);
+  ctx.fillText(text, textCenterX, 46);
 
   // Short sub status
-  ctx.fillStyle = isSelected ? '#e2e8f0' : '#475569';
-  ctx.font = '600 22px "Noto Sans Thai", "Sarabun", sans-serif';
-  ctx.fillText(sub, canvas.width / 2, 74);
+  ctx.fillStyle = isSelected ? '#e2e8f0' : '#334155';
+  ctx.font = badge
+    ? '600 22px "Noto Sans Thai", "Sarabun", sans-serif'
+    : '600 25px "Noto Sans Thai", "Sarabun", sans-serif';
+  ctx.fillText(sub, textCenterX, 86, badge ? 196 : 272);
+
+  // Right-side circular count or '!' alert badge
+  if (badge) {
+    const cx = 262;
+    const cy = canvas.height / 2;
+    const rad = 28;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fillStyle = badge.bgHex;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = badge.ringHex || '#ffffff';
+    ctx.stroke();
+
+    ctx.fillStyle = badge.textHex;
+    ctx.font = '800 32px "Noto Sans Thai", "Sarabun", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badge.text, cx, cy + 1);
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -202,27 +251,42 @@ function makeZoneSignTexture(title: string, accent = '#0f172a'): THREE.CanvasTex
 
 interface BuiltUnitNode {
   unitId: string;
+  isHouse: boolean;
+  isFloor1Dorm: boolean;
+  unitHeight: number;
+  baseLabelY: number;
+  baseLabelZ: number;
   group: THREE.Group;
   baseY: number;
   bodyMat: THREE.MeshStandardMaterial;
   roofMat: THREE.MeshStandardMaterial;
   labelSprite: THREE.Sprite;
   selectionRing: THREE.Mesh;
-  beacon?: THREE.Mesh;
+  heatHalo: THREE.Mesh;
+  heatHaloMat: THREE.MeshStandardMaterial;
 }
 
-export const VillageMap3D: React.FC<VillageMap3DProps> = ({
-  units,
-  householdsByUnit,
-  occupantsByUnit,
-  matchedUnitIds,
-  selectedUnitId,
-  highlightUnitId,
-  cameraPreset,
-  readOnly = false,
-  onSelectUnit,
-  onFallback2D
-}) => {
+export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
+  (
+    {
+      units,
+      householdsByUnit,
+      occupantsByUnit,
+      matchedUnitIds,
+      selectedUnitId,
+      highlightUnitId,
+      cameraPreset,
+      readOnly = false,
+      layerMode = 'STATUS',
+      heatmapStatsByUnit,
+      fullViewport = false,
+      showEmbeddedControls = false,
+      sidePanelOffset = false,
+      onSelectUnit,
+      onFallback2D
+    },
+    ref
+  ) => {
   const unitIdsKey = units.map((u) => u.id).join(',');
   const containerRef = useRef<HTMLDivElement>(null);
   const [webglError, setWebglError] = useState(false);
@@ -269,6 +333,45 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
       };
     }
   };
+
+  // Expose Google Maps camera controls to parent toolbar
+  useImperativeHandle(ref, () => ({
+    zoomIn: () => {
+      const cam = cameraRef.current;
+      const ctrl = controlsRef.current;
+      if (!cam || !ctrl) return;
+      const offset = cam.position.clone().sub(ctrl.target);
+      const nextDist = Math.max(8.5, offset.length() * 0.78);
+      offset.setLength(nextDist);
+      const nextPos = ctrl.target.clone().add(offset);
+      triggerCamera([nextPos.x, nextPos.y, nextPos.z], [ctrl.target.x, ctrl.target.y, ctrl.target.z]);
+    },
+    zoomOut: () => {
+      const cam = cameraRef.current;
+      const ctrl = controlsRef.current;
+      if (!cam || !ctrl) return;
+      const offset = cam.position.clone().sub(ctrl.target);
+      const nextDist = Math.min(42, offset.length() * 1.28);
+      offset.setLength(nextDist);
+      const nextPos = ctrl.target.clone().add(offset);
+      triggerCamera([nextPos.x, nextPos.y, nextPos.z], [ctrl.target.x, ctrl.target.y, ctrl.target.z]);
+    },
+    topDown: () => {
+      triggerCamera([0.5, 34, 0.6], [0.5, 0, 0.2]);
+    },
+    focusSelected: (unitIdOverride?: string) => {
+      const id = unitIdOverride ?? selectedRef.current;
+      if (!id) return;
+      const targetUnit = unitsRef.current.find((u) => u.id === id);
+      if (!targetUnit) return;
+      const c = getUnit3DCoords(targetUnit, unitsRef.current);
+      triggerCamera([c.x + 5.5, c.y + 7.5, c.z + 8.5], [c.x, c.y + 1, c.z]);
+    },
+    resetView: () => {
+      const preset = CAMERA_PRESETS[cameraPreset] || CAMERA_PRESETS.ALL;
+      triggerCamera(preset.pos, preset.target);
+    }
+  }));
 
   // Mount Three.js Scene once
   useEffect(() => {
@@ -318,7 +421,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.maxPolarAngle = Math.PI / 2.15;
+    controls.maxPolarAngle = Math.PI / 2.25;
     controls.minPolarAngle = 0.2;
     controls.minDistance = 8.5;
     controls.maxDistance = 42;
@@ -448,14 +551,15 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
     // Zone Header Signs
     const addZoneSign = (text: string, x: number, y: number, z: number, color = '#1e293b') => {
       const tex = track(makeZoneSignTexture(text, color));
-      const sp = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: tex, depthTest: false })));
+      const sp = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: tex, depthTest: true })));
       sp.scale.set(5.4, 0.9, 1);
       sp.position.set(x, y, z);
+      sp.renderOrder = 8;
       scene.add(sp);
     };
-    addZoneSign('โซนบ้านพักเดี่ยว (ซอย A–B)', -5.5, 3.6, -8.3);
-    addZoneSign('หอพักชาย อาคาร 1 (2 ชั้น)', 10.5, 5.8, -7.2);
-    addZoneSign('หอพักหญิง อาคาร 2 (2 ชั้น)', 10.5, 5.8, 7.2);
+    addZoneSign('โซนบ้านพักเดี่ยว (ซอย A–B)', -5.5, 3.8, -8.4);
+    addZoneSign('หอพักชาย อาคาร 1 (2 ชั้น)', 10.5, 6.4, -4.4);
+    addZoneSign('หอพักหญิง อาคาร 2 (2 ชั้น)', 10.5, 0.9, 9.2);
 
     // Stylized Architectural Trees around perimeter
     const trunkGeo = track(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 6));
@@ -494,9 +598,8 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
     d2Slab.position.set(10.5, 2.12, 4.4);
     scene.add(d2Slab);
 
-    // Shared geometries for units
+    // Shared materials for units
     const windowMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3 }));
-    const beaconGeo = track(new THREE.OctahedronGeometry(0.36, 0));
 
     // Build all Interactive Unit Groups (including newly registered expansion units)
     const nodes = new Map<string, BuiltUnitNode>();
@@ -512,7 +615,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
           color: pal.body,
           roughness: 0.58,
           metalness: 0.05,
-          transparent: true,
+          transparent: false,
           opacity: 1
         })
       );
@@ -521,7 +624,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
           color: pal.roof,
           roughness: 0.5,
           metalness: 0.08,
-          transparent: true,
+          transparent: false,
           opacity: 1
         })
       );
@@ -573,42 +676,75 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
       selectionRing.visible = false;
       group.add(selectionRing);
 
-      // Hazard / Urgent Beacon
-      let beacon: THREE.Mesh | undefined;
-      if (u.maintenanceStatus === 'HAZARDOUS' || u.maintenanceStatus === 'URGENT') {
-        const bMat = track(
-          new THREE.MeshStandardMaterial({
-            color: u.maintenanceStatus === 'HAZARDOUS' ? 0xc2410c : 0xd97706,
-            emissive: u.maintenanceStatus === 'HAZARDOUS' ? 0x9a3412 : 0xb45309,
-            emissiveIntensity: 0.45,
-            roughness: 0.3
-          })
-        );
-        beacon = new THREE.Mesh(beaconGeo, bMat);
-        beacon.position.y = c.isHouse ? c.h + 1.55 : c.h + 0.75;
-        beacon.userData = { unitId: u.id };
-        group.add(beacon);
-      }
+      // Glowing Ground Halo Frame for Heatmap mode (clean perimeter plinth at base, zero awkward roof/wall bars)
+      const haloW = c.isHouse ? c.w + 0.52 : c.w + 0.22;
+      const haloD = c.d + 0.42;
+      const heatHaloGeo = track(new THREE.BoxGeometry(haloW, 0.09, haloD));
+      const heatHaloMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0xeab308,
+          emissive: 0x991b1b,
+          emissiveIntensity: 0.35,
+          roughness: 0.35,
+          transparent: true,
+          opacity: 0.92
+        })
+      );
+      const heatHalo = new THREE.Mesh(heatHaloGeo, heatHaloMat);
+      heatHalo.position.set(0, 0.04, 0);
+      heatHalo.visible = false;
+      heatHalo.userData = { unitId: u.id };
+      group.add(heatHalo);
 
-      // Floating Unit Label Sprite
-      const tex = makeLabelTexture(u.id, OCCUPANCY_META[u.occupancyStatus].label, pal.border, false, u.maintenanceStatus === 'HAZARDOUS');
-      const spMat = track(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      // Floating Unit Label Sprite (Floor 1 dorm labels mount outside in front of balcony so they never sit inside Floor 2!)
+      const isFloor1Dorm = !c.isHouse && u.floor === 1;
+      const initAlertBadge: LabelCircleBadge | undefined =
+        u.maintenanceStatus === 'HAZARDOUS'
+          ? { text: '!', bgHex: '#c2410c', textHex: '#ffffff' }
+          : u.maintenanceStatus === 'URGENT'
+            ? { text: '!', bgHex: '#d97706', textHex: '#ffffff' }
+            : undefined;
+      const tex = makeLabelTexture(
+        u.id,
+        OCCUPANCY_META[u.occupancyStatus].label,
+        pal.border,
+        false,
+        u.maintenanceStatus === 'HAZARDOUS',
+        initAlertBadge
+      );
+      const spMat = track(
+        new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          alphaTest: 0.08,
+          depthTest: true
+        })
+      );
       const labelSprite = new THREE.Sprite(spMat);
-      labelSprite.scale.set(2.35, 0.95, 1);
-      labelSprite.position.y = c.isHouse ? c.h + 2.0 : c.h + 1.15;
+      const baseLabelY = c.isHouse ? c.h + 1.55 : isFloor1Dorm ? 0.85 : c.h + 0.95;
+      const baseLabelZ = isFloor1Dorm ? c.d / 2 + 1.15 : 0;
+      labelSprite.scale.set(c.isHouse ? 2.15 : 1.95, c.isHouse ? 0.86 : 0.78, 1);
+      labelSprite.position.set(0, baseLabelY, baseLabelZ);
+      labelSprite.renderOrder = 15;
       labelSprite.userData = { unitId: u.id };
       group.add(labelSprite);
 
       scene.add(group);
       nodes.set(u.id, {
         unitId: u.id,
+        isHouse: c.isHouse,
+        isFloor1Dorm,
+        unitHeight: c.h,
+        baseLabelY,
+        baseLabelZ,
         group,
         baseY: c.y,
         bodyMat,
         roofMat,
         labelSprite,
         selectionRing,
-        beacon
+        heatHalo,
+        heatHaloMat
       });
     }
     sceneNodesRef.current = nodes;
@@ -701,10 +837,8 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
 
     // Animation Loop
     let rafId = 0;
-    const clock = new THREE.Clock();
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
 
       // Smooth camera fly-to
       if (flyTargetRef.current) {
@@ -718,7 +852,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
         }
       }
 
-      // Hover elevation & hazard beacon pulse
+      // Smooth hover elevation
       for (const [id, node] of sceneNodesRef.current.entries()) {
         const isHovered = hoveredIdRef.current === id && matchedRef.current.has(id);
         const isSel = selectedRef.current === id;
@@ -727,12 +861,6 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
           node.group.position.y = targetY;
         } else {
           node.group.position.y += (targetY - node.group.position.y) * 0.16;
-        }
-
-        if (node.beacon && !reducedMotionRef.current) {
-          node.beacon.rotation.y = t * 1.8;
-          const s = 1 + Math.sin(t * 4.5) * 0.16;
-          node.beacon.scale.set(s, s, s);
         }
       }
 
@@ -763,7 +891,7 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
     };
   }, [unitIdsKey]);
 
-  // Sync live status colors, dimming, selection rings, and floating labels whenever data/filters/selection change
+  // Sync live status or heatmap colors, dimming, pillars, selection rings, and floating labels whenever data/filters/selection change
   useEffect(() => {
     for (const u of units) {
       const node = sceneNodesRef.current.get(u.id);
@@ -772,12 +900,37 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
       const matched = matchedUnitIds.has(u.id);
       const isSelected = u.id === selectedUnitId;
       const isHighlighted = u.id === highlightUnitId;
-      const pal = getStatusPalette(u);
+      const stat = heatmapStatsByUnit?.[u.id];
+      const count = stat?.count ?? 0;
+      const heatTier = stat?.tier ?? HEATMAP_TIERS.NONE;
+
+      const isHeatmap = layerMode === 'HEATMAP';
+      const pal = isHeatmap
+        ? {
+            body: heatTier.threeBodyHex,
+            roof: heatTier.threeRoofHex,
+            border: heatTier.strokeHex
+          }
+        : getStatusPalette(u);
+
       const occs = occupantsByUnit?.get(u.id) || [];
       const hh = occs[0] || householdsByUnit.get(u.id);
-      const usedBeds = occs.length > 0
-        ? occs.reduce((s, o) => s + (Number(o.householdSize) || 1), 0)
-        : hh ? hh.householdSize : 0;
+      const usedBeds =
+        occs.length > 0
+          ? occs.reduce((s, o) => s + (Number(o.householdSize) || 1), 0)
+          : hh
+            ? hh.householdSize
+            : 0;
+
+      const nextTransparent = !matched;
+      if (node.bodyMat.transparent !== nextTransparent) {
+        node.bodyMat.transparent = nextTransparent;
+        node.bodyMat.needsUpdate = true;
+      }
+      if (node.roofMat.transparent !== nextTransparent) {
+        node.roofMat.transparent = nextTransparent;
+        node.roofMat.needsUpdate = true;
+      }
 
       node.bodyMat.color.setHex(pal.body);
       node.roofMat.color.setHex(pal.roof);
@@ -791,13 +944,23 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
         isHighlighted ? 0xc8102e : 0x0f172a
       );
 
-      if (node.beacon) {
-        node.beacon.visible =
-          matched && (u.maintenanceStatus === 'HAZARDOUS' || u.maintenanceStatus === 'URGENT');
+      // Update Glowing Base Halo in Heatmap mode
+      if (isHeatmap && matched && count > 0) {
+        node.heatHalo.visible = true;
+        const xzExpand = heatTier.level === 'HIGH' ? 1.04 : heatTier.level === 'MEDIUM' ? 1.02 : 1.0;
+        const yExpand = heatTier.level === 'HIGH' ? 1.45 : heatTier.level === 'MEDIUM' ? 1.15 : 0.85;
+        node.heatHalo.scale.set(xzExpand, yExpand, xzExpand);
+        node.heatHaloMat.color.setHex(heatTier.threePillarHex);
+        node.heatHaloMat.emissive.setHex(heatTier.level === 'HIGH' ? 0x7f1d1d : heatTier.threeRoofHex);
+        node.heatHaloMat.emissiveIntensity =
+          heatTier.level === 'HIGH' ? 0.55 : heatTier.level === 'MEDIUM' ? 0.32 : 0.18;
+      } else {
+        node.heatHalo.visible = false;
       }
 
-      const subText =
-        u.maintenanceStatus === 'MAJOR_REPAIR'
+      const subText = isHeatmap
+        ? heatTier.label
+        : u.maintenanceStatus === 'MAJOR_REPAIR'
           ? 'ชำรุดหนัก'
           : u.occupancyStatus === 'VACANT'
             ? 'ว่าง'
@@ -809,6 +972,28 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
                   ? (DEPT_LABELS[hh.originDepartment] || hh.originDepartment).replace('ฝ่าย', '')
                   : 'มีผู้พัก';
 
+      const badgeSpec: LabelCircleBadge | undefined = isHeatmap
+        ? {
+            text: String(count),
+            bgHex: heatTier.pillBgHex,
+            textHex: heatTier.pillTextHex,
+            ringHex: heatTier.level === 'NONE' ? '#94a3b8' : '#ffffff'
+          }
+        : u.maintenanceStatus === 'HAZARDOUS'
+          ? { text: '!', bgHex: '#c2410c', textHex: '#ffffff', ringHex: '#ffffff' }
+          : u.maintenanceStatus === 'URGENT'
+            ? { text: '!', bgHex: '#d97706', textHex: '#ffffff', ringHex: '#ffffff' }
+            : undefined;
+
+      node.labelSprite.position.set(0, node.baseLabelY, node.baseLabelZ);
+      const scaleMult = isSelected || isHighlighted ? 1.07 : 1;
+      node.labelSprite.scale.set(
+        (node.isHouse ? 2.15 : 1.95) * scaleMult,
+        (node.isHouse ? 0.86 : 0.78) * scaleMult,
+        1
+      );
+      node.labelSprite.renderOrder = isSelected || isHighlighted ? 30 : 15;
+
       const spMat = node.labelSprite.material as THREE.SpriteMaterial;
       spMat.map?.dispose();
       spMat.map = makeLabelTexture(
@@ -816,18 +1001,33 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
         subText,
         pal.border,
         isSelected || isHighlighted,
-        u.maintenanceStatus === 'HAZARDOUS'
+        isHeatmap ? heatTier.level === 'HIGH' : u.maintenanceStatus === 'HAZARDOUS',
+        badgeSpec
       );
       spMat.opacity = matched ? 1 : 0.12;
       spMat.needsUpdate = true;
     }
-  }, [units, householdsByUnit, occupantsByUnit, matchedUnitIds, selectedUnitId, highlightUnitId]);
+  }, [
+    units,
+    householdsByUnit,
+    occupantsByUnit,
+    matchedUnitIds,
+    selectedUnitId,
+    highlightUnitId,
+    layerMode,
+    heatmapStatsByUnit
+  ]);
 
-  // Smooth camera focus when floor/zone tab changes
+  // Smooth camera focus when floor/zone tab or Google Maps left side-panel offset changes
   useEffect(() => {
     const preset = CAMERA_PRESETS[cameraPreset] || CAMERA_PRESETS.ALL;
-    triggerCamera(preset.pos, preset.target);
-  }, [cameraPreset]);
+    const isDesktopViewport = (containerRef.current?.clientWidth || window.innerWidth) >= 768;
+    const xShift = sidePanelOffset && isDesktopViewport ? -4.2 : 0;
+    triggerCamera(
+      [preset.pos[0] + xShift * 0.65, preset.pos[1], preset.pos[2]],
+      [preset.target[0] + xShift, preset.target[1], preset.target[2]]
+    );
+  }, [cameraPreset, sidePanelOffset]);
 
   if (webglError) {
     return (
@@ -845,94 +1045,120 @@ export const VillageMap3D: React.FC<VillageMap3DProps> = ({
   const hoveredOccupants = hoveredInfo
     ? occupantsByUnit?.get(hoveredInfo.unit.id) || (householdsByUnit.get(hoveredInfo.unit.id) ? [householdsByUnit.get(hoveredInfo.unit.id)!] : [])
     : [];
+  const hoveredHeatStat = hoveredInfo ? heatmapStatsByUnit?.[hoveredInfo.unit.id] : undefined;
+
+  const containerWidth = containerRef.current?.clientWidth || 1000;
 
   return (
-    <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-[#f1f5f9]">
-      {/* Top-right compact 3D Camera Controls */}
-      <div className="absolute top-3 right-3 z-10 flex flex-wrap gap-1.5">
-        <button
-          type="button"
-          onClick={() => triggerCamera(CAMERA_PRESETS.ALL.pos, CAMERA_PRESETS.ALL.target)}
-          aria-label="มุมมอง 3 มิติมาตรฐาน"
-          className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-white/95 border border-slate-300 text-slate-800 text-xs font-semibold shadow-xs hover:bg-white cursor-pointer"
-        >
-          <Box className="w-3.5 h-3.5 text-[#c8102e]" aria-hidden="true" />
-          <span>3D</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => triggerCamera([0.5, 34, 0.6], [0.5, 0, 0.2])}
-          aria-label="มุมมองด้านบน"
-          className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-white/95 border border-slate-300 text-slate-800 text-xs font-semibold shadow-xs hover:bg-white cursor-pointer"
-        >
-          <Compass className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
-          <span>มุมบน</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const targetUnit = units.find((u) => u.id === selectedUnitId);
-            if (!targetUnit) return;
-            const c = getUnit3DCoords(targetUnit, units);
-            triggerCamera([c.x + 5.5, c.y + 7.5, c.z + 8.5], [c.x, c.y + 1, c.z]);
-          }}
-          aria-label="ซูมไปห้องที่เลือก"
-          className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-white/95 border border-slate-300 text-slate-800 text-xs font-semibold shadow-xs hover:bg-white cursor-pointer"
-        >
-          <Maximize2 className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
-          <span>ซูมห้องที่เลือก</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const preset = CAMERA_PRESETS[cameraPreset] || CAMERA_PRESETS.ALL;
-            triggerCamera(preset.pos, preset.target);
-          }}
-          aria-label="รีเซ็ตมุมกล้อง"
-          className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-white/95 border border-slate-300 text-slate-800 shadow-xs hover:bg-white cursor-pointer"
-        >
-          <RotateCcw className="w-4 h-4" aria-hidden="true" />
-        </button>
-      </div>
+    <div
+      className={
+        fullViewport
+          ? 'relative w-full h-full overflow-hidden bg-[#e8eef5]'
+          : 'relative rounded-xl border border-slate-200 overflow-hidden bg-[#f1f5f9]'
+      }
+    >
+      {/* Optional Top-right compact 3D Camera Controls (when used standalone) */}
+      {showEmbeddedControls && (
+        <div className="absolute top-3 right-3 z-10 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => triggerCamera(CAMERA_PRESETS.ALL.pos, CAMERA_PRESETS.ALL.target)}
+            aria-label="มุมมอง 3 มิติมาตรฐาน"
+            className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-white/95 border border-slate-300 text-slate-800 text-xs font-semibold shadow-xs hover:bg-white cursor-pointer"
+          >
+            <Box className="w-3.5 h-3.5 text-[#c8102e]" aria-hidden="true" />
+            <span>3D</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => triggerCamera([0.5, 34, 0.6], [0.5, 0, 0.2])}
+            aria-label="มุมมองด้านบน"
+            className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-white/95 border border-slate-300 text-slate-800 text-xs font-semibold shadow-xs hover:bg-white cursor-pointer"
+          >
+            <Compass className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
+            <span>มุมบน</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const targetUnit = units.find((u) => u.id === selectedUnitId);
+              if (!targetUnit) return;
+              const c = getUnit3DCoords(targetUnit, units);
+              triggerCamera([c.x + 5.5, c.y + 7.5, c.z + 8.5], [c.x, c.y + 1, c.z]);
+            }}
+            aria-label="ซูมไปห้องที่เลือก"
+            className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-white/95 border border-slate-300 text-slate-800 text-xs font-semibold shadow-xs hover:bg-white cursor-pointer"
+          >
+            <Maximize2 className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
+            <span>ซูมห้องที่เลือก</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const preset = CAMERA_PRESETS[cameraPreset] || CAMERA_PRESETS.ALL;
+              triggerCamera(preset.pos, preset.target);
+            }}
+            aria-label="รีเซ็ตมุมกล้อง"
+            className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-white/95 border border-slate-300 text-slate-800 shadow-xs hover:bg-white cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Interactive WebGL Canvas Mount */}
       <div
         ref={containerRef}
-        className="w-full h-[420px] sm:h-[480px]"
+        className={fullViewport ? 'w-full h-full min-h-[420px]' : 'w-full h-[420px] sm:h-[480px]'}
         role="img"
         aria-label={`แผนผัง 3 มิติ หมู่บ้านพักอาศัย SCG ทุ่งสง ${units.length} หน่วย`}
       />
 
-      {/* Minimal bottom-left control hint */}
-      <div className="absolute bottom-3 left-3 z-10 pointer-events-none px-3 py-1.5 rounded-lg bg-white/90 border border-slate-200 text-xs font-medium text-slate-700 shadow-xs">
-        ลากเพื่อหมุน • เลื่อนล้อเมาส์เพื่อซูม • คลิกบ้าน/ห้องเพื่อดูรายละเอียด
-      </div>
+      {showEmbeddedControls && (
+        <div className="absolute bottom-3 left-3 z-10 pointer-events-none px-3 py-1.5 rounded-lg bg-white/90 border border-slate-200 text-xs font-medium text-slate-700 shadow-xs">
+          ลากเพื่อหมุน • เลื่อนล้อเมาส์เพื่อซูม • คลิกบ้าน/ห้องเพื่อดูรายละเอียด
+        </div>
+      )}
 
       {/* Live Hover Tooltip */}
       {hoveredInfo && (
         <div
-          className="absolute z-20 pointer-events-none px-3 py-2 rounded-xl bg-slate-900/95 text-white text-xs shadow-lg max-w-[230px]"
+          className="absolute z-20 pointer-events-none px-3 py-2 rounded-xl bg-slate-900/95 text-white text-xs shadow-lg max-w-[240px]"
           style={{
-            left: Math.min(hoveredInfo.x + 14, 480),
-            top: Math.max(hoveredInfo.y - 64, 12)
+            left: Math.min(hoveredInfo.x + 14, Math.max(24, containerWidth - 255)),
+            top: Math.max(hoveredInfo.y - 64, 80)
           }}
         >
           <div className="font-bold text-sm">
             {hoveredInfo.unit.id} • {hoveredInfo.unit.typeLabel}
           </div>
-          <div className="text-slate-200 mt-0.5">
-            {OCCUPANCY_META[hoveredInfo.unit.occupancyStatus].label} •{' '}
-            {MAINTENANCE_META[hoveredInfo.unit.maintenanceStatus].label}
-          </div>
-          {hoveredOccupants.map((occ) => (
-            <div key={occ.id} className="text-slate-300 mt-0.5">
-              {readOnly
-                ? DEPT_LABELS[occ.originDepartment]
-                : `${occ.residentName} (${DEPT_LABELS[occ.originDepartment]})`}
-            </div>
-          ))}
+          {layerMode === 'HEATMAP' && hoveredHeatStat ? (
+            <>
+              <div className="text-amber-200 font-semibold mt-0.5">
+                ความถี่รวม {hoveredHeatStat.count} ครั้ง ({hoveredHeatStat.tier.label})
+                {hoveredHeatStat.openCount > 0 ? ` • ค้าง ${hoveredHeatStat.openCount}` : ''}
+              </div>
+              <div className="text-slate-300 mt-0.5">คลิกเพื่อดูรายละเอียดซ่อมแยกตามหมวดหมู่</div>
+            </>
+          ) : (
+            <>
+              <div className="text-slate-200 mt-0.5">
+                {OCCUPANCY_META[hoveredInfo.unit.occupancyStatus].label} •{' '}
+                {MAINTENANCE_META[hoveredInfo.unit.maintenanceStatus].label}
+              </div>
+              {hoveredOccupants.map((occ) => (
+                <div key={occ.id} className="text-slate-300 mt-0.5">
+                  {readOnly
+                    ? DEPT_LABELS[occ.originDepartment]
+                    : `${occ.residentName} (${DEPT_LABELS[occ.originDepartment]})`}
+                </div>
+              ))}
+            </>
+          )}
         </div>
       )}
     </div>
   );
-};
+});
+
+VillageMap3D.displayName = 'VillageMap3D';

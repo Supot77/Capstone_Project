@@ -10,8 +10,12 @@ import {
   calculateNextDueDate,
   canAccessPortalPath,
   canMutate,
+  classifyHeatmapTier,
+  computeBuildingRepairSummary,
   computeDepartmentUsage,
+  computeUnitRepairFrequencies,
   evaluateEligibility,
+  filterRepairsForHeatmap,
   getRenewalDueStatus,
   isDuplicateInspectionCompletion,
   sortRepairsByPriority,
@@ -265,5 +269,80 @@ describe('SCG Workforce Housing Core Domain Rules', () => {
     expect(buildIdempotencyKey('HAZARDOUS_ALERT', 'REP-009', '2026-11-24T10:30:00')).toBe(
       'HAZARDOUS_ALERT:REP-009:2026-11-24'
     );
+  });
+
+  it('computes statistical repair-frequency heatmap by time range, category, tier thresholds, and dynamic tickets', () => {
+    const units = loadFixture<HousingUnit[]>('units.json');
+    const repairs = loadFixture<RepairTicket[]>('repairs.json');
+
+    expect(classifyHeatmapTier(0).level).toBe('NONE');
+    expect(classifyHeatmapTier(1).level).toBe('LOW');
+    expect(classifyHeatmapTier(2).level).toBe('LOW');
+    expect(classifyHeatmapTier(3).level).toBe('MEDIUM');
+    expect(classifyHeatmapTier(4).level).toBe('MEDIUM');
+    expect(classifyHeatmapTier(5).level).toBe('HIGH');
+
+    const allStats = computeUnitRepairFrequencies(units, repairs, { timeRange: 'ALL', category: 'ALL' });
+    expect(allStats['D1-103'].count).toBe(6);
+    expect(allStats['D1-103'].tier.level).toBe('HIGH');
+    expect(allStats['D1-103'].topCategory).toBe('ไฟฟ้า');
+    expect(allStats['D1-103'].categoryBreakdown[0]).toMatchObject({ category: 'ไฟฟ้า', count: 4 });
+    expect(allStats['A-102'].count).toBe(5);
+    expect(allStats['A-102'].tier.level).toBe('HIGH');
+    expect(allStats['A-105'].count).toBe(0);
+    expect(allStats['A-105'].tier.level).toBe('NONE');
+
+    // Time range filtering relative to REFERENCE_DATE (2026-11-24): 30D excludes older historical items
+    const stats30D = computeUnitRepairFrequencies(units, repairs, { timeRange: '30D', category: 'ALL' });
+    const stats90D = computeUnitRepairFrequencies(units, repairs, { timeRange: '90D', category: 'ALL' });
+    const stats1Y = computeUnitRepairFrequencies(units, repairs, { timeRange: '1Y', category: 'ALL' });
+    expect(stats30D['D1-103'].count).toBe(3);
+    expect(stats30D['D1-103'].tier.level).toBe('MEDIUM');
+    expect(stats90D['D1-103'].count).toBe(4);
+    expect(stats1Y['D1-103'].count).toBe(5);
+    expect(stats1Y['D1-103'].tier.level).toBe('HIGH');
+    expect(stats1Y['D2-103'].count).toBe(0); // REP-043 is in 2025-08-12 (>1Y)
+    expect(allStats['D2-103'].count).toBe(1);
+
+    // Category filter narrows statistical counts accurately
+    const elecOnly = filterRepairsForHeatmap(repairs, { timeRange: 'ALL', category: 'ไฟฟ้า' });
+    expect(elecOnly.every((r) => r.category === 'ไฟฟ้า')).toBe(true);
+    const a102Plumbing = computeUnitRepairFrequencies(units, repairs, {
+      timeRange: 'ALL',
+      category: 'ประปา'
+    });
+    expect(a102Plumbing['A-102'].count).toBe(3);
+    expect(a102Plumbing['A-102'].tier.level).toBe('MEDIUM');
+
+    // Building summary ranks highest frequency building first with aggregated totals
+    const buildings = computeBuildingRepairSummary(units, repairs, { timeRange: 'ALL', category: 'ALL' });
+    expect(buildings[0].building).toBe('หอพัก 1');
+    expect(buildings[0].totalRepairs).toBe(17);
+    expect(buildings.reduce((sum, b) => sum + b.totalRepairs, 0)).toBe(repairs.length);
+
+    // Dynamic update when a new repair ticket is submitted into React state
+    const extraTicket: RepairTicket = {
+      id: 'REP-999',
+      unitId: 'A-104',
+      reporterName: 'นายมานะ รักงาน',
+      category: 'ไฟฟ้า',
+      locationInUnit: 'ห้องโถง',
+      urgency: 'NORMAL',
+      status: 'RECEIVED',
+      rawText: 'สวิตช์ไฟห้องโถงขัดข้อง',
+      maskedText: 'สวิตช์ไฟห้องโถงขัดข้อง',
+      summary: 'สวิตช์ไฟห้องโถงขัดข้อง',
+      aiOriginal: null,
+      userEdited: true,
+      holdReason: '',
+      createdAt: '2026-11-24T12:00:00',
+      history: []
+    };
+    const updatedStats = computeUnitRepairFrequencies(units, [...repairs, extraTicket], {
+      timeRange: '30D',
+      category: 'ไฟฟ้า'
+    });
+    expect(updatedStats['A-104'].count).toBe(1);
+    expect(updatedStats['A-104'].tier.level).toBe('LOW');
   });
 });

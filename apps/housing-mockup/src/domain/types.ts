@@ -339,3 +339,58 @@ export interface AllocationResult {
   reasons: string[];
   fairnessSummary: FairnessSummary | null;
 }
+
+export type HeatmapTimeRange = '30D' | '90D' | '1Y' | 'ALL';
+export type HeatmapTierLevel = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
+
+export interface HeatmapTierMeta {
+  level: HeatmapTierLevel;
+  label: string;
+  rangeLabel: string;
+  minCount: number;
+  fillHex: string;
+  strokeHex: string;
+  textHex: string;
+  pillBgHex: string;
+  pillTextHex: string;
+  badgeClass: string;
+  barClass: string;
+  threeBodyHex: number;
+  threeRoofHex: number;
+  threePillarHex: number;
+}
+
+export interface HeatmapCategoryCount {
+  category: string;
+  count: number;
+  openCount: number;
+  sharePct: number;
+}
+
+export interface UnitRepairFrequencyStat {
+  unitId: string;
+  count: number;
+  openCount: number;
+  completedCount: number;
+  hazardCount: number;
+  urgentCount: number;
+  tier: HeatmapTierMeta;
+  topCategory: string | null;
+  categoryBreakdown: HeatmapCategoryCount[];
+  latestRepairDate: string | null;
+  tickets: RepairTicket[];
+}
+
+export interface BuildingRepairFrequencyStat {
+  building: string;
+  zoneLabel: string;
+  unitCount: number;
+  totalRepairs: number;
+  openRepairs: number;
+  highTierUnits: number;
+  mediumTierUnits: number;
+  maxUnitRepairs: number;
+  avgRepairsPerUnit: number;
+  topCategory: string | null;
+  tier: HeatmapTierMeta;
+}

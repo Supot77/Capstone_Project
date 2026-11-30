@@ -3,18 +3,43 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowUp,
   Box,
   Building2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Compass,
+  Crosshair,
+  Flame,
+  Info,
+  Layers,
   List,
   Map as MapIcon,
+  Minus,
+  Plus,
+  RotateCcw,
   Search,
   ShieldAlert,
   SlidersHorizontal,
-  Wrench
+  Users,
+  Wrench,
+  X
 } from 'lucide-react';
-import { DEPT_LABELS, MAINTENANCE_META, OCCUPANCY_META, SHIFT_LABELS } from '../domain/formatters';
-import type { Household, HousingUnit } from '../domain/types';
+import {
+  DEPT_LABELS,
+  MAINTENANCE_META,
+  OCCUPANCY_META,
+  SHIFT_LABELS,
+  formatThaiDate
+} from '../domain/formatters';
+import {
+  HEATMAP_TIERS,
+  HEATMAP_TIME_RANGE_OPTIONS,
+  computeBuildingRepairSummary,
+  computeUnitRepairFrequencies
+} from '../domain/housingRules';
+import { REPAIR_CATEGORIES } from '../domain/nlpSimulator';
+import type { HeatmapTierLevel, HeatmapTimeRange, Household, HousingUnit } from '../domain/types';
 import { useHousing } from '../context/HousingContext';
 import {
   MaintenanceBadge,
@@ -23,9 +48,8 @@ import {
   UrgencyBadge
 } from '../components/StatusBadges';
 import { AccessibleModal } from '../components/AccessibleModal';
-import type { FloorCameraPreset } from '../components/VillageMap3D';
+import type { FloorCameraPreset, MapLayerMode, VillageMap3DHandle } from '../components/VillageMap3D';
 import { FilterChipsBar, type ActiveFilterChip } from '../components/FilterChipsBar';
-
 import { Spinner } from '../components/ProgressIndicators';
 
 const VillageMap3D = lazy(() =>
@@ -40,6 +64,10 @@ const FLOOR_TABS: { id: FloorCameraPreset; label: string }[] = [
   { id: 'D2_F2', label: 'หอ 2 ชั้น 2' },
   { id: 'D2_F1', label: 'หอ 2 ชั้น 1' }
 ];
+
+const HEATMAP_TIER_ORDER: HeatmapTierLevel[] = ['NONE', 'LOW', 'MEDIUM', 'HIGH'];
+
+type SideModalTab = 'OVERVIEW' | 'REPAIRS' | 'NEIGHBORS';
 
 function unitMatchesFloor(u: HousingUnit, filter: FloorCameraPreset): boolean {
   if (filter === 'ALL') return true;
@@ -85,28 +113,42 @@ function getSvgStyle(u: HousingUnit): { fill: string; stroke: string; text: stri
 }
 
 export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
-  const { data, setUnitMaintenanceStatus, showToast } = useHousing();
+  const { data, referenceDate, setUnitMaintenanceStatus, showToast } = useHousing();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const paramUnit = searchParams.get('unit');
   const paramView = searchParams.get('view');
+  const paramLayer = searchParams.get('layer');
+  const paramCat = searchParams.get('cat');
   const highlightUnit = searchParams.get('highlight');
   const returnReq = searchParams.get('returnReq');
 
   const [viewMode, setViewMode] = useState<'3D' | '2D' | 'LIST'>(
     paramView === '2D' || paramView === 'LIST' ? paramView : '3D'
   );
-
-  useEffect(() => {
-    if (paramView === '3D' || paramView === '2D' || paramView === 'LIST') {
-      setViewMode(paramView);
-    }
-  }, [paramView]);
+  const [layerMode, setLayerMode] = useState<MapLayerMode>(
+    paramLayer === 'heatmap' ? 'HEATMAP' : 'STATUS'
+  );
   const [floorFilter, setFloorFilter] = useState<FloorCameraPreset>('ALL');
-  const [selectedId, setSelectedId] = useState<string>(paramUnit || 'D1-103');
+  const [selectedId, setSelectedId] = useState<string>(paramUnit || highlightUnit || 'D1-103');
 
-  // Full multi-condition filters
+  // Google Maps PC-inspired interactive overlay states:
+  // Map starts clean & full-screen unless URL targets a specific unit; opens Side Modal on unit click.
+  const [panelOpen, setPanelOpen] = useState<boolean>(Boolean(paramUnit || highlightUnit));
+  const [modalTab, setModalTab] = useState<SideModalTab>(
+    paramLayer === 'heatmap' ? 'REPAIRS' : 'OVERVIEW'
+  );
+  const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
+  const [legendOpenMobile, setLegendOpenMobile] = useState(false);
+  const [svgZoom, setSvgZoom] = useState(1);
+
+  // Heatmap & Multi-Condition Filters
+  const [heatTimeRange, setHeatTimeRange] = useState<HeatmapTimeRange>('ALL');
+  const [heatCategory, setHeatCategory] = useState<string>(
+    paramCat && (REPAIR_CATEGORIES as readonly string[]).includes(paramCat) ? paramCat : 'ALL'
+  );
+  const [heatTierFilter, setHeatTierFilter] = useState<'ALL' | HeatmapTierLevel>('ALL');
   const [searchText, setSearchText] = useState('');
   const [occFilter, setOccFilter] = useState('ALL');
   const [maintFilter, setMaintFilter] = useState('ALL');
@@ -115,11 +157,9 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
   const [petFilter, setPetFilter] = useState('ALL');
   const [shiftFilter, setShiftFilter] = useState('ALL');
   const [clusterFilter, setClusterFilter] = useState('ALL');
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
 
-  // Refs for auto-scroll on mobile/tablet
-  const mapTopRef = useRef<HTMLDivElement>(null);
-  const inspectorRef = useRef<HTMLElement>(null);
+  const map3DRef = useRef<VillageMap3DHandle | null>(null);
+  const filterPopoverRef = useRef<HTMLDivElement>(null);
 
   // Major-repair toggle modal state
   const [majorModalOpen, setMajorModalOpen] = useState(false);
@@ -127,11 +167,64 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
   const [majorError, setMajorError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (paramView === '3D' || paramView === '2D' || paramView === 'LIST') {
+      setViewMode(paramView);
+    }
+  }, [paramView]);
+
+  useEffect(() => {
+    const nextLayer: MapLayerMode = paramLayer === 'heatmap' ? 'HEATMAP' : 'STATUS';
+    setLayerMode(nextLayer);
+    if (nextLayer === 'HEATMAP') {
+      setModalTab('REPAIRS');
+    }
+  }, [paramLayer]);
+
+  useEffect(() => {
+    if (paramCat && (REPAIR_CATEGORIES as readonly string[]).includes(paramCat)) {
+      setHeatCategory(paramCat);
+    }
+  }, [paramCat]);
+
+  useEffect(() => {
     if (paramUnit && data?.units.some((u) => u.id === paramUnit)) {
       setSelectedId(paramUnit);
+      setPanelOpen(true);
       setFloorFilter('ALL');
     }
   }, [paramUnit, data]);
+
+  // Close floating popover / Side Modal cleanly with Esc or outside click
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (majorModalOpen) return;
+      if (filterPopoverOpen) {
+        setFilterPopoverOpen(false);
+        return;
+      }
+      if (legendOpenMobile) {
+        setLegendOpenMobile(false);
+        return;
+      }
+      if (panelOpen) {
+        setPanelOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [majorModalOpen, filterPopoverOpen, legendOpenMobile, panelOpen]);
+
+  useEffect(() => {
+    if (!filterPopoverOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (filterPopoverRef.current && !filterPopoverRef.current.contains(e.target as Node)) {
+        setFilterPopoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [filterPopoverOpen]);
 
   const occupantsByUnit = useMemo(() => {
     const map = new Map<string, Household[]>();
@@ -157,11 +250,51 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     return map;
   }, [data]);
 
+  const heatmapStatsByUnit = useMemo(() => {
+    if (!data) return {};
+    return computeUnitRepairFrequencies(data.units, data.repairs, {
+      timeRange: heatTimeRange,
+      category: heatCategory,
+      referenceDate
+    });
+  }, [data, heatTimeRange, heatCategory, referenceDate]);
+
+  const unitTimeAllCatStats = useMemo(() => {
+    if (!data) return {};
+    return computeUnitRepairFrequencies(data.units, data.repairs, {
+      timeRange: heatTimeRange,
+      category: 'ALL',
+      referenceDate
+    });
+  }, [data, heatTimeRange, referenceDate]);
+
+  const allTimeStatsByUnit = useMemo(() => {
+    if (!data) return {};
+    return computeUnitRepairFrequencies(data.units, data.repairs, {
+      timeRange: 'ALL',
+      category: 'ALL',
+      referenceDate
+    });
+  }, [data, referenceDate]);
+
+  const buildingHeatSummary = useMemo(() => {
+    if (!data) return [];
+    return computeBuildingRepairSummary(data.units, data.repairs, {
+      timeRange: heatTimeRange,
+      category: heatCategory,
+      referenceDate
+    });
+  }, [data, heatTimeRange, heatCategory, referenceDate]);
+
   const matchedUnits = useMemo(() => {
     if (!data) return [];
     const q = searchText.trim().toLowerCase();
     return data.units.filter((u) => {
       if (!unitMatchesFloor(u, floorFilter)) return false;
+      if (layerMode === 'HEATMAP' && heatTierFilter !== 'ALL') {
+        const tierLevel = heatmapStatsByUnit[u.id]?.tier.level ?? 'NONE';
+        if (tierLevel !== heatTierFilter) return false;
+      }
       if (occFilter === 'VACANT_READY') {
         if (!(u.occupancyStatus === 'VACANT' && u.maintenanceStatus !== 'MAJOR_REPAIR')) return false;
       } else if (occFilter !== 'ALL' && u.occupancyStatus !== occFilter) {
@@ -203,6 +336,9 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
   }, [
     data,
     floorFilter,
+    layerMode,
+    heatTierFilter,
+    heatmapStatsByUnit,
     occFilter,
     maintFilter,
     genderFilter,
@@ -217,6 +353,31 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
 
   const matchedIds = useMemo(() => new Set(matchedUnits.map((u) => u.id)), [matchedUnits]);
 
+  const listUnits = useMemo(() => {
+    if (layerMode !== 'HEATMAP') return matchedUnits;
+    return matchedUnits.slice().sort((a, b) => {
+      const diff = (heatmapStatsByUnit[b.id]?.count ?? 0) - (heatmapStatsByUnit[a.id]?.count ?? 0);
+      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+    });
+  }, [matchedUnits, layerMode, heatmapStatsByUnit]);
+
+  const heatTierCounts = useMemo(() => {
+    const counts: Record<HeatmapTierLevel, number> = { NONE: 0, LOW: 0, MEDIUM: 0, HIGH: 0 };
+    for (const u of data?.units ?? []) {
+      const level = heatmapStatsByUnit[u.id]?.tier.level ?? 'NONE';
+      counts[level] += 1;
+    }
+    return counts;
+  }, [data, heatmapStatsByUnit]);
+
+  const buildingTotalsByName = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const b of buildingHeatSummary) {
+      map[b.building] = b.totalRepairs;
+    }
+    return map;
+  }, [buildingHeatSummary]);
+
   if (!data) return null;
 
   const selectedUnit = data.units.find((u) => u.id === selectedId) ?? data.units[0];
@@ -226,6 +387,32 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
   const selectedRepairs = data.repairs.filter(
     (r) => r.unitId === selectedUnit.id && r.status !== 'COMPLETED'
   );
+  const selectedHeatStat = heatmapStatsByUnit[selectedUnit.id];
+  const selectedUnitTimeAllCats = unitTimeAllCatStats[selectedUnit.id];
+  const selectedAllTimeStat = allTimeStatsByUnit[selectedUnit.id];
+  const totalHeatmapRepairs = buildingHeatSummary.reduce((sum, b) => sum + b.totalRepairs, 0);
+
+  const handleLayerChange = (nextLayer: MapLayerMode) => {
+    setLayerMode(nextLayer);
+    if (nextLayer === 'HEATMAP') {
+      setModalTab('REPAIRS');
+    }
+    const next = new URLSearchParams(searchParams);
+    if (nextLayer === 'HEATMAP') {
+      next.set('layer', 'heatmap');
+    } else {
+      next.delete('layer');
+      next.delete('cat');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleViewModeChange = (nextView: '3D' | '2D' | 'LIST') => {
+    setViewMode(nextView);
+    const next = new URLSearchParams(searchParams);
+    next.set('view', nextView);
+    setSearchParams(next, { replace: true });
+  };
 
   const resetAllFilters = () => {
     setFloorFilter('ALL');
@@ -237,13 +424,43 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     setPetFilter('ALL');
     setShiftFilter('ALL');
     setClusterFilter('ALL');
+    setHeatTimeRange('ALL');
+    setHeatCategory('ALL');
+    setHeatTierFilter('ALL');
   };
 
-  const extraFilterCount = [deptFilter, genderFilter, petFilter, shiftFilter, clusterFilter].filter(
-    (v) => v !== 'ALL'
-  ).length;
+  const advancedFilterCount =
+    [occFilter, maintFilter, deptFilter, genderFilter, petFilter, shiftFilter, clusterFilter].filter(
+      (v) => v !== 'ALL'
+    ).length +
+    (layerMode === 'HEATMAP'
+      ? [heatTimeRange !== 'ALL', heatCategory !== 'ALL', heatTierFilter !== 'ALL'].filter(Boolean).length
+      : 0);
 
   const activeChips: ActiveFilterChip[] = [];
+  if (layerMode === 'HEATMAP' && heatTimeRange !== 'ALL') {
+    const rangeLbl = HEATMAP_TIME_RANGE_OPTIONS.find((o) => o.value === heatTimeRange)?.label || heatTimeRange;
+    activeChips.push({
+      key: 'heatTime',
+      label: `ช่วงเวลา: ${rangeLbl}`,
+      onRemove: () => setHeatTimeRange('ALL')
+    });
+  }
+  if (layerMode === 'HEATMAP' && heatCategory !== 'ALL') {
+    activeChips.push({
+      key: 'heatCat',
+      label: `หมวดซ่อม: ${heatCategory}`,
+      onRemove: () => setHeatCategory('ALL')
+    });
+  }
+  if (layerMode === 'HEATMAP' && heatTierFilter !== 'ALL') {
+    const meta = HEATMAP_TIERS[heatTierFilter];
+    activeChips.push({
+      key: 'heatTier',
+      label: `ระดับความถี่: ${meta.label} (${meta.rangeLabel})`,
+      onRemove: () => setHeatTierFilter('ALL')
+    });
+  }
   if (floorFilter !== 'ALL') {
     const lbl = FLOOR_TABS.find((t) => t.id === floorFilter)?.label || floorFilter;
     activeChips.push({ key: 'floor', label: `โซน: ${lbl}`, onRemove: () => setFloorFilter('ALL') });
@@ -292,22 +509,23 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     });
   }
 
-  const handleSelectUnit = (unitId: string, scrollOnSmall = true) => {
+  const handleSelectUnit = (unitId: string) => {
     setSelectedId(unitId);
+    setPanelOpen(true);
+    setFilterPopoverOpen(false);
+    if (layerMode === 'HEATMAP') {
+      setModalTab('REPAIRS');
+    }
     const next = new URLSearchParams(searchParams);
     next.set('unit', unitId);
     setSearchParams(next, { replace: true });
+  };
 
-    // On tablet/mobile stacked layouts (< 1280px), smoothly scroll to inspector panel
-    if (scrollOnSmall && window.innerWidth < 1280) {
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      window.setTimeout(() => {
-        inspectorRef.current?.scrollIntoView({
-          behavior: reduced ? 'auto' : 'smooth',
-          block: 'start'
-        });
-      }, 60);
-    }
+  const handleClosePanel = () => {
+    setPanelOpen(false);
+    const next = new URLSearchParams(searchParams);
+    next.delete('unit');
+    setSearchParams(next, { replace: true });
   };
 
   const openMajorModal = () => {
@@ -344,329 +562,128 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
 
   const repairBase = readOnly ? '/executive/maintenance' : '/admin/repairs';
 
-  return (
-    <div className="space-y-4" ref={mapTopRef}>
-      {/* Compact Header & 3-Way View Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-900">แผนผังที่พักอาศัย SCG ทุ่งสง</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {returnReq && !readOnly && (
-            <button
-              type="button"
-              onClick={() => navigate(`/admin/allocation?req=${encodeURIComponent(returnReq)}`)}
-              className="btn-primary text-sm"
-            >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              <span>กลับไปจัดสรร {returnReq}</span>
-            </button>
-          )}
-          <div
-            className="inline-flex rounded-xl border border-slate-300 bg-white p-1"
-            role="group"
-            aria-label="เลือกมุมมองแผนผัง"
-          >
-            <button
-              type="button"
-              aria-pressed={viewMode === '3D'}
-              onClick={() => setViewMode('3D')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
-                viewMode === '3D' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <Box className="w-4 h-4" aria-hidden="true" />
-              <span>3 มิติ</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === '2D'}
-              onClick={() => setViewMode('2D')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
-                viewMode === '2D' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <MapIcon className="w-4 h-4" aria-hidden="true" />
-              <span>ผัง 2 มิติ</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'LIST'}
-              onClick={() => setViewMode('LIST')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
-                viewMode === 'LIST' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <List className="w-4 h-4" aria-hidden="true" />
-              <span>รายการ</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Floor/Zone Focus Tabs */}
-      <div role="tablist" aria-label="เลือกโซนหรือชั้นที่พัก" className="flex flex-wrap items-center gap-2">
-        {FLOOR_TABS.map((tab) => {
-          const active = floorFilter === tab.id;
+  const legendContent =
+    layerMode === 'HEATMAP' ? (
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {HEATMAP_TIER_ORDER.map((lvl) => {
+          const meta = HEATMAP_TIERS[lvl];
           return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setFloorFilter(tab.id)}
-              className={`tab-pill ${active ? 'is-active' : ''}`}
+            <span
+              key={lvl}
+              className="inline-flex items-center gap-1.5 font-medium text-slate-800 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200"
             >
-              {tab.id === 'ALL' ? `ทั้งหมด (${data.units.length})` : tab.label}
-            </button>
+              <span
+                className="w-3 h-3 rounded shrink-0"
+                style={{
+                  backgroundColor: meta.fillHex,
+                  border: `2px ${lvl === 'NONE' ? 'dashed' : 'solid'} ${meta.strokeHex}`
+                }}
+                aria-hidden="true"
+              />
+              <span>
+                <strong>{meta.rangeLabel}</strong> ({meta.label}) • {heatTierCounts[lvl]}
+              </span>
+            </span>
           );
         })}
       </div>
+    ) : (
+      <div className="flex flex-wrap items-center gap-2.5 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded border border-[#15803d] bg-[#ecfdf5]" aria-hidden="true" />
+          ว่าง
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded border border-[#475569] bg-[#f1f5f9]" aria-hidden="true" />
+          มีผู้พัก
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded border border-[#6d28d9] bg-[#f5f3ff]" aria-hidden="true" />
+          จอง
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded border border-dashed border-[#c8102e] bg-[#fef2f2]" aria-hidden="true" />
+          ชำรุดหนัก
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-orange-900">
+          <span
+            className="w-3.5 h-3.5 rounded-full bg-[#c2410c] text-white text-[10px] inline-flex items-center justify-center font-bold"
+            aria-hidden="true"
+          >
+            !
+          </span>
+          อันตราย/ด่วน
+        </span>
+      </div>
+    );
 
-      {/* Full Multi-Condition Filter Bar (Progressive Disclosure) */}
-      <section className="app-card p-4 space-y-3" aria-label="ตัวกรองแผนผังที่พัก">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
-          <div className="lg:col-span-4">
-            <label htmlFor="map-filter-search" className="block text-xs font-semibold text-slate-700 mb-1">
-              ค้นหาห้อง / โซน{!readOnly ? ' / ชื่อผู้พัก' : ''}
-            </label>
-            <div className="relative">
-              <Search
-                className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                id="map-filter-search"
-                type="search"
-                autoComplete="off"
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder={readOnly ? 'เช่น D1-103, A-105' : 'เช่น D1-103, สมชาย'}
-                className="input-control pl-10"
-              />
-            </div>
-          </div>
+  const isListView = viewMode === 'LIST';
 
-          <div className="lg:col-span-3">
-            <label htmlFor="map-filter-occ" className="block text-xs font-semibold text-slate-700 mb-1">
-              สถานะเข้าพัก
-            </label>
-            <select
-              id="map-filter-occ"
-              value={occFilter}
-              onChange={(e) => setOccFilter(e.target.value)}
-              className="input-control"
-            >
-              <option value="ALL">ทุกสถานะเข้าพัก</option>
-              <option value="VACANT_READY">ว่างพร้อมจัดสรรทันที</option>
-              <option value="VACANT">ว่างทั้งหมด</option>
-              <option value="OCCUPIED">มีผู้พัก</option>
-              <option value="RESERVED">จองรอเข้าพัก</option>
-            </select>
-          </div>
+  return (
+    <div
+      className={`relative flex-1 w-full min-h-[calc(100dvh-5rem)] lg:min-h-0 lg:h-full overflow-hidden bg-[#e8eef5] ${
+        isListView ? 'flex flex-col' : ''
+      }`}
+    >
+      <h1 className="sr-only">
+        {layerMode === 'HEATMAP' ? 'แผนที่ความถี่งานซ่อม (Heatmap)' : 'แผนผังที่พักอาศัย SCG ทุ่งสง'}
+      </h1>
 
-          <div className="lg:col-span-3">
-            <label htmlFor="map-filter-maint" className="block text-xs font-semibold text-slate-700 mb-1">
-              สถานะซ่อมบำรุง
-            </label>
-            <select
-              id="map-filter-maint"
-              value={maintFilter}
-              onChange={(e) => setMaintFilter(e.target.value)}
-              className="input-control"
-            >
-              <option value="ALL">ทุกสภาพอาคาร</option>
-              <option value="HAS_ISSUE">เฉพาะที่มีงานซ่อม/ชำรุด</option>
-              <option value="NORMAL">สภาพปกติ</option>
-              <option value="MINOR_REPAIR">ซ่อมทั่วไป</option>
-              <option value="URGENT">งานซ่อมด่วน</option>
-              <option value="HAZARDOUS">อันตรายเร่งด่วน</option>
-              <option value="MAJOR_REPAIR">ชำรุดหนัก (งดจัดสรร)</option>
-            </select>
-          </div>
-
-          <div className="lg:col-span-2">
-            <button
-              type="button"
-              onClick={() => setMoreFiltersOpen((v) => !v)}
-              aria-expanded={moreFiltersOpen}
-              className={`btn-secondary w-full text-xs px-3 ${
-                moreFiltersOpen || extraFilterCount > 0 ? 'border-[#c8102e] text-[#991b1b] bg-red-50/40' : ''
-              }`}
-            >
-              <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>ตัวกรองเพิ่ม{extraFilterCount > 0 ? ` (${extraFilterCount})` : ''}</span>
-            </button>
-          </div>
-        </div>
-
-        {moreFiltersOpen && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-3 border-t border-slate-200">
-            <div>
-              <label htmlFor="map-filter-dept" className="block text-xs font-semibold text-slate-700 mb-1">
-                แผนกผู้พัก
-              </label>
-              <select
-                id="map-filter-dept"
-                value={deptFilter}
-                onChange={(e) => setDeptFilter(e.target.value)}
-                className="input-control"
-              >
-                <option value="ALL">ทุกแผนก</option>
-                {data.departments.map((d) => (
-                  <option key={d.code} value={d.code}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="map-filter-gender" className="block text-xs font-semibold text-slate-700 mb-1">
-                สิทธิ์หอพัก / เพศ
-              </label>
-              <select
-                id="map-filter-gender"
-                value={genderFilter}
-                onChange={(e) => setGenderFilter(e.target.value)}
-                className="input-control"
-              >
-                <option value="ALL">ทุกนโยบาย</option>
-                <option value="MALE">หอพักชายล้วน</option>
-                <option value="FEMALE">หอพักหญิงล้วน</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="map-filter-pet" className="block text-xs font-semibold text-slate-700 mb-1">
-                นโยบายสัตว์เลี้ยง
-              </label>
-              <select
-                id="map-filter-pet"
-                value={petFilter}
-                onChange={(e) => setPetFilter(e.target.value)}
-                className="input-control"
-              >
-                <option value="ALL">ทั้งหมด</option>
-                <option value="YES">อนุญาตเลี้ยงสัตว์</option>
-                <option value="NO">ไม่อนุญาต</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="map-filter-shift" className="block text-xs font-semibold text-slate-700 mb-1">
-                กะงานผู้พัก
-              </label>
-              <select
-                id="map-filter-shift"
-                value={shiftFilter}
-                onChange={(e) => setShiftFilter(e.target.value)}
-                className="input-control"
-              >
-                <option value="ALL">ทุกกะงาน</option>
-                <option value="DAY">กะเช้า</option>
-                <option value="NIGHT">กะดึก</option>
-                <option value="ROTATING">กะหมุนเวียน</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="map-filter-cluster" className="block text-xs font-semibold text-slate-700 mb-1">
-                กลุ่มวิถีชีวิตเพื่อนบ้าน
-              </label>
-              <select
-                id="map-filter-cluster"
-                value={clusterFilter}
-                onChange={(e) => setClusterFilter(e.target.value)}
-                className="input-control"
-              >
-                <option value="ALL">ทุกกลุ่ม</option>
-                {data.clusters.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.id}: {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+      {/* ============================================================
+          LAYER 0: FULL-VIEWPORT MAP CANVAS (3D / 2D SVG / LIST)
+         ============================================================ */}
+      <div className={isListView ? 'order-2 flex-1 min-h-0 flex flex-col' : 'absolute inset-0'}>
+        {viewMode === '3D' && (
+          <Suspense
+            fallback={
+              <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-sm font-semibold text-slate-700 bg-[#e8eef5]">
+                <Spinner size="lg" label="กำลังโหลดแผนผัง 3 มิติ..." />
+              </div>
+            }
+          >
+            <VillageMap3D
+              ref={map3DRef}
+              units={data.units}
+              householdsByUnit={householdsByUnit}
+              occupantsByUnit={occupantsByUnit}
+              matchedUnitIds={matchedIds}
+              selectedUnitId={panelOpen ? selectedUnit.id : null}
+              highlightUnitId={highlightUnit}
+              cameraPreset={floorFilter}
+              readOnly={readOnly}
+              layerMode={layerMode}
+              heatmapStatsByUnit={heatmapStatsByUnit}
+              fullViewport
+              showEmbeddedControls={false}
+              sidePanelOffset={panelOpen}
+              onSelectUnit={(id) => handleSelectUnit(id)}
+              onFallback2D={() => handleViewModeChange('2D')}
+            />
+          </Suspense>
         )}
 
-        <FilterChipsBar
-          chips={activeChips}
-          onResetAll={resetAllFilters}
-          matchedCount={matchedUnits.length}
-          totalCount={data.units.length}
-          unitLabel="หน่วย"
-        />
-      </section>
-
-      {/* Main Grid: Map Canvas/List (8 cols) + Right Inspector (4 cols) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <section className="xl:col-span-8 app-card p-4 sm:p-5 space-y-3">
-          {/* Compact Legend */}
-          <div className="flex flex-wrap items-center gap-3 pb-2.5 border-b border-slate-200 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-              <span className="w-3.5 h-3.5 rounded border border-[#15803d] bg-[#ecfdf5]" aria-hidden="true" />
-              ว่างพร้อมอยู่
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-              <span className="w-3.5 h-3.5 rounded border border-[#475569] bg-[#f1f5f9]" aria-hidden="true" />
-              มีผู้พัก
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-              <span className="w-3.5 h-3.5 rounded border border-[#6d28d9] bg-[#f5f3ff]" aria-hidden="true" />
-              จองรอเข้าพัก
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-              <span
-                className="w-3.5 h-3.5 rounded border border-dashed border-[#c8102e] bg-[#fef2f2]"
-                aria-hidden="true"
-              />
-              ชำรุดหนัก
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-orange-900">
-              <span
-                className="w-3.5 h-3.5 rounded-full bg-[#c2410c] text-white text-[10px] inline-flex items-center justify-center font-bold"
-                aria-hidden="true"
-              >
-                !
-              </span>
-              อันตราย/ด่วน
-            </span>
-          </div>
-
-          {viewMode === '3D' && (
-            <Suspense
-              fallback={
-                <div className="h-[420px] sm:h-[480px] rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center justify-center gap-3 text-sm font-semibold text-slate-700">
-                  <Spinner size="lg" label="กำลังโหลดแผนผัง 3 มิติ..." />
-                </div>
-              }
+        {viewMode === '2D' && (
+          <div
+            className={`w-full h-full overflow-auto px-4 sm:px-6 pb-24 transition-[padding] duration-200 flex items-center justify-center ${
+              layerMode === 'HEATMAP' ? 'pt-[268px] sm:pt-40 lg:pt-32' : 'pt-44 sm:pt-28'
+            } ${panelOpen ? 'md:pl-[412px]' : ''}`}
+          >
+            <div
+              className="w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-3 sm:p-4 mx-auto transition-[max-width] duration-150"
+              style={{ maxWidth: `${Math.round(980 * svgZoom)}px` }}
             >
-              <VillageMap3D
-                units={data.units}
-                householdsByUnit={householdsByUnit}
-                occupantsByUnit={occupantsByUnit}
-                matchedUnitIds={matchedIds}
-                selectedUnitId={selectedUnit.id}
-                highlightUnitId={highlightUnit}
-                cameraPreset={floorFilter}
-                readOnly={readOnly}
-                onSelectUnit={(id) => handleSelectUnit(id, true)}
-                onFallback2D={() => setViewMode('2D')}
-              />
-            </Suspense>
-          )}
-
-          {viewMode === '2D' && (
-            <div className="w-full overflow-x-auto custom-scroll pb-1">
               <svg
                 viewBox={`0 0 1004 ${maxSvgY}`}
                 role="img"
                 aria-label={`แผนผัง 2 มิติ หมู่บ้านพักอาศัย SCG ทุ่งสง ${data.units.length} หน่วย`}
-                className="w-full min-w-[600px] h-auto select-none bg-[#f8fafc] rounded-xl border border-slate-200"
+                className="w-full min-w-[580px] h-auto select-none bg-[#f8fafc] rounded-xl border border-slate-200"
               >
                 <rect x="14" y="14" width="516" height="252" rx="12" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
                 <text x="28" y="39" fill="#0f172a" fontSize="13.5" fontWeight="700">
                   บ้านพักเดี่ยว — ซอย A &amp; ซอย B
+                  {layerMode === 'HEATMAP'
+                    ? ` (ซ่อมรวม ${(buildingTotalsByName['โซน A'] ?? 0) + (buildingTotalsByName['โซน B'] ?? 0)} ครั้ง)`
+                    : ''}
                 </text>
                 <rect x="28" y="140" width="488" height="32" rx="6" fill="#f1f5f9" stroke="#cbd5e1" strokeDasharray="4 4" />
                 <text x="272" y="160" textAnchor="middle" fill="#475569" fontSize="12" fontWeight="600">
@@ -685,11 +702,13 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                 <rect x="544" y="14" width="448" height="196" rx="12" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
                 <text x="560" y="39" fill="#0f172a" fontSize="13.5" fontWeight="700">
                   หอพักชาย อาคาร 1 (ชั้น 2 / ชั้น 1)
+                  {layerMode === 'HEATMAP' ? ` • รวม ${buildingTotalsByName['หอพัก 1'] ?? 0} ครั้ง` : ''}
                 </text>
 
                 <rect x="544" y="220" width="448" height="160" rx="12" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
                 <text x="560" y="240" fill="#0f172a" fontSize="13.5" fontWeight="700">
                   หอพักหญิง อาคาร 2 (ชั้น 2 / ชั้น 1)
+                  {layerMode === 'HEATMAP' ? ` • รวม ${buildingTotalsByName['หอพัก 2'] ?? 0} ครั้ง` : ''}
                 </text>
 
                 {hasExpandedUnits && (
@@ -712,9 +731,21 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
 
                 {data.units.map((u) => {
                   const matched = matchedIds.has(u.id);
-                  const isSelected = u.id === selectedUnit.id;
+                  const isSelected = panelOpen && u.id === selectedUnit.id;
                   const isHighlighted = highlightUnit === u.id;
-                  const style = getSvgStyle(u);
+                  const stat = heatmapStatsByUnit[u.id];
+                  const heatTier = stat?.tier ?? HEATMAP_TIERS.NONE;
+                  const heatCount = stat?.count ?? 0;
+                  const statusStyle = getSvgStyle(u);
+                  const style =
+                    layerMode === 'HEATMAP'
+                      ? {
+                          fill: heatTier.fillHex,
+                          stroke: heatTier.strokeHex,
+                          text: heatTier.textHex,
+                          dashed: heatTier.level === 'NONE'
+                        }
+                      : statusStyle;
                   const occs = occupantsByUnit.get(u.id) || [];
                   const hh = occs[0];
                   const usedBeds = occs.reduce((s, o) => s + (Number(o.householdSize) || 1), 0);
@@ -723,17 +754,30 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                   const hasMinor = u.maintenanceStatus === 'MINOR_REPAIR';
 
                   const statusShort =
-                    u.maintenanceStatus === 'MAJOR_REPAIR'
-                      ? 'ชำรุดหนัก'
-                      : u.occupancyStatus === 'VACANT'
-                        ? 'ว่าง'
-                        : u.occupancyStatus === 'RESERVED'
-                          ? 'จองแล้ว'
-                          : u.type === 'DORM' && u.capacity > 1 && usedBeds > 0 && usedBeds < u.capacity
-                            ? `แชร์ ${usedBeds}/${u.capacity}`
-                            : hh
-                              ? `${DEPT_LABELS[hh.originDepartment]?.replace('ฝ่าย', '') || hh.originDepartment}`
-                              : 'มีผู้พัก';
+                    layerMode === 'HEATMAP'
+                      ? heatTier.label
+                      : u.maintenanceStatus === 'MAJOR_REPAIR'
+                        ? 'ชำรุดหนัก'
+                        : u.occupancyStatus === 'VACANT'
+                          ? 'ว่าง'
+                          : u.occupancyStatus === 'RESERVED'
+                            ? 'จองแล้ว'
+                            : u.type === 'DORM' && u.capacity > 1 && usedBeds > 0 && usedBeds < u.capacity
+                              ? `แชร์ ${usedBeds}/${u.capacity}`
+                              : hh
+                                ? `${DEPT_LABELS[hh.originDepartment]?.replace('ฝ่าย', '') || hh.originDepartment}`
+                                : 'มีผู้พัก';
+
+                  const svgStrokeWidth =
+                    isSelected || isHighlighted
+                      ? 3.5
+                      : layerMode === 'HEATMAP'
+                        ? heatTier.level === 'HIGH'
+                          ? 3
+                          : heatTier.level === 'MEDIUM'
+                            ? 2.25
+                            : 1.5
+                        : 1.75;
 
                   return (
                     <g
@@ -746,15 +790,17 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                       aria-hidden={matched ? undefined : true}
                       aria-label={
                         matched
-                          ? `${u.id} ${u.zone} ${OCCUPANCY_META[u.occupancyStatus].label} ${MAINTENANCE_META[u.maintenanceStatus].label}`
+                          ? layerMode === 'HEATMAP'
+                            ? `${u.id} ${u.zone} ความถี่ซ่อม ${heatCount} ครั้ง ระดับ${heatTier.label}`
+                            : `${u.id} ${u.zone} ${OCCUPANCY_META[u.occupancyStatus].label} ${MAINTENANCE_META[u.maintenanceStatus].label}`
                           : undefined
                       }
-                      onClick={() => matched && handleSelectUnit(u.id, true)}
+                      onClick={() => matched && handleSelectUnit(u.id)}
                       onKeyDown={(e) => {
                         if (!matched) return;
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          handleSelectUnit(u.id, true);
+                          handleSelectUnit(u.id);
                         }
                       }}
                     >
@@ -767,11 +813,11 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                         rx="9"
                         fill={style.fill}
                         stroke={style.stroke}
-                        strokeWidth={isSelected || isHighlighted ? 3.5 : 1.75}
-                        strokeDasharray={style.dashed ? '5 3' : undefined}
+                        strokeWidth={svgStrokeWidth}
+                        strokeDasharray={style.dashed ? '4 3' : undefined}
                       />
                       <text
-                        x={u.svg.x + u.svg.w / 2}
+                        x={layerMode === 'HEATMAP' ? u.svg.x + u.svg.w / 2 - 10 : u.svg.x + u.svg.w / 2}
                         y={u.svg.y + (u.svg.h >= 60 ? 27 : 22)}
                         textAnchor="middle"
                         fill={style.text}
@@ -784,80 +830,154 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                         x={u.svg.x + u.svg.w / 2}
                         y={u.svg.y + (u.svg.h >= 60 ? 46 : 39)}
                         textAnchor="middle"
-                        fill="#334155"
+                        fill={layerMode === 'HEATMAP' ? style.text : '#334155'}
                         fontSize="11"
                         fontWeight="600"
                       >
                         {statusShort}
                       </text>
-                      {(hasHazard || hasUrgent || hasMinor) && (
-                        <g transform={`translate(${u.svg.x + u.svg.w - 14}, ${u.svg.y + 14})`}>
-                          <circle
-                            r="10"
-                            fill={
-                              hasHazard
-                                ? 'var(--map-marker-hazard)'
-                                : hasUrgent
-                                  ? 'var(--map-marker-urgent)'
-                                  : 'var(--map-marker-minor)'
-                            }
+                      {layerMode === 'HEATMAP' ? (
+                        <g transform={`translate(${u.svg.x + u.svg.w - 28}, ${u.svg.y + 6})`}>
+                          <rect
+                            width="23"
+                            height="18"
+                            rx="7"
+                            fill={heatTier.pillBgHex}
                             stroke="#ffffff"
-                            strokeWidth="2"
+                            strokeWidth="1.5"
                           />
-                          <text textAnchor="middle" y="4" fill="#ffffff" fontSize="11" fontWeight="800">
-                            {hasHazard ? '!' : hasUrgent ? '•' : '·'}
+                          <text
+                            x="11.5"
+                            y="12.5"
+                            textAnchor="middle"
+                            fill={heatTier.pillTextHex}
+                            fontSize="11"
+                            fontWeight="800"
+                          >
+                            {heatCount}
                           </text>
                         </g>
+                      ) : (
+                        (hasHazard || hasUrgent || hasMinor) && (
+                          <g transform={`translate(${u.svg.x + u.svg.w - 14}, ${u.svg.y + 14})`}>
+                            <circle
+                              r="10"
+                              fill={
+                                hasHazard
+                                  ? 'var(--map-marker-hazard)'
+                                  : hasUrgent
+                                    ? 'var(--map-marker-urgent)'
+                                    : 'var(--map-marker-minor)'
+                              }
+                              stroke="#ffffff"
+                              strokeWidth="2"
+                            />
+                            <text textAnchor="middle" y="4" fill="#ffffff" fontSize="11" fontWeight="800">
+                              {hasHazard ? '!' : hasUrgent ? '•' : '·'}
+                            </text>
+                          </g>
+                        )
                       )}
                     </g>
                   );
                 })}
               </svg>
             </div>
-          )}
+          </div>
+        )}
 
-          {viewMode === 'LIST' && (
-            <div className="space-y-2.5" aria-label="มุมมองรายการที่พักแทนแผนผัง">
-              {matchedUnits.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {matchedUnits.map((u) => {
-                    const isSelected = u.id === selectedUnit.id;
+        {viewMode === 'LIST' && (
+          <div
+            className={`w-full flex-1 overflow-y-auto custom-scroll px-4 sm:px-6 pt-3 pb-24 transition-[padding] duration-200 ${
+              panelOpen ? 'md:pl-[412px]' : ''
+            }`}
+            aria-label="มุมมองรายการที่พักแทนแผนผัง"
+          >
+            <div className="max-w-[1160px] mx-auto space-y-3">
+              {layerMode === 'HEATMAP' && listUnits.length > 0 && (
+                <div className="bg-white/95 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-xs">
+                  แสดงความถี่รวมรายหน่วย เรียงจากจำนวนครั้งซ่อมสูงสุดลงมา — กดเลือกห้องเพื่อดูหมวดที่ซ่อมบ่อยและประวัติ
+                </div>
+              )}
+
+              {listUnits.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {listUnits.map((u) => {
+                    const isSelected = panelOpen && u.id === selectedUnit.id;
                     const hh = householdsByUnit.get(u.id);
+                    const stat = heatmapStatsByUnit[u.id];
+                    const tier = stat?.tier ?? HEATMAP_TIERS.NONE;
+                    const count = stat?.count ?? 0;
+                    const filledBars =
+                      tier.level === 'HIGH' ? 4 : tier.level === 'MEDIUM' ? 3 : tier.level === 'LOW' ? 2 : 0;
+
                     return (
                       <button
                         key={u.id}
                         type="button"
-                        onClick={() => handleSelectUnit(u.id, true)}
-                        className={`text-left p-3.5 rounded-xl border transition-all min-h-[44px] cursor-pointer ${
+                        onClick={() => handleSelectUnit(u.id)}
+                        className={`text-left p-3.5 rounded-2xl border shadow-xs transition-all min-h-[44px] cursor-pointer ${
                           isSelected
-                            ? 'border-[#c8102e] bg-red-50/40 ring-2 ring-red-200'
-                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                            ? 'border-[#c8102e] bg-red-50/70 ring-2 ring-red-200'
+                            : 'border-slate-200 bg-white hover:border-red-300 hover:shadow-md'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-slate-900">{u.id}</span>
-                          <span className="text-xs text-slate-600 tabular-nums">{u.distanceMeters} ม.</span>
+                          {layerMode === 'HEATMAP' ? (
+                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${tier.badgeClass}`}>
+                              {count} ครั้ง • {tier.label}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-600 tabular-nums">{u.distanceMeters} ม.</span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-600 mt-0.5">
                           {u.zone} • ชั้น {u.floor}
                         </div>
-                        <div className="flex flex-wrap gap-1.5 mt-2">
-                          <OccupancyBadge status={u.occupancyStatus} />
-                          <MaintenanceBadge status={u.maintenanceStatus} />
-                        </div>
-                        {hh && (
-                          <div className="text-xs text-slate-700 mt-2">
-                            {readOnly
-                              ? `${DEPT_LABELS[hh.originDepartment] || hh.originDepartment} • ${SHIFT_LABELS[hh.shift]}`
-                              : `${hh.residentName} • ${DEPT_LABELS[hh.originDepartment] || hh.originDepartment}`}
+
+                        {layerMode === 'HEATMAP' ? (
+                          <div className="mt-2.5 space-y-1.5">
+                            <div className="flex items-center gap-1" aria-hidden="true">
+                              {[1, 2, 3, 4].map((seg) => (
+                                <span
+                                  key={seg}
+                                  className={`h-2 flex-1 rounded-full ${
+                                    seg <= filledBars ? tier.barClass : 'bg-slate-200'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-xs text-slate-700">
+                              <span>
+                                {count > 0
+                                  ? `ปิดแล้ว ${stat.completedCount} • ค้าง ${stat.openCount}`
+                                  : 'ไม่มีประวัติซ่อมในช่วงที่เลือก'}
+                              </span>
+                              <span className="font-semibold text-[#991b1b]">กดดูรายละเอียด &rarr;</span>
+                            </div>
                           </div>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              <OccupancyBadge status={u.occupancyStatus} />
+                              <MaintenanceBadge status={u.maintenanceStatus} />
+                            </div>
+                            {hh && (
+                              <div className="text-xs text-slate-700 mt-2">
+                                {readOnly
+                                  ? `${DEPT_LABELS[hh.originDepartment] || hh.originDepartment} • ${SHIFT_LABELS[hh.shift]}`
+                                  : `${hh.residentName} • ${DEPT_LABELS[hh.originDepartment] || hh.originDepartment}`}
+                              </div>
+                            )}
+                          </>
                         )}
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                <div className="p-8 text-center space-y-3 bg-slate-50 rounded-xl border border-slate-200">
+                <div className="p-8 text-center space-y-3 bg-white rounded-2xl border border-slate-200 shadow-sm max-w-md mx-auto">
                   <div className="text-sm font-semibold text-slate-800">ไม่พบหน่วยที่พักตามเงื่อนไขที่เลือก</div>
                   <button type="button" onClick={resetAllFilters} className="btn-secondary text-sm">
                     ล้างตัวกรองทั้งหมด
@@ -865,211 +985,1093 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                 </div>
               )}
             </div>
-          )}
-        </section>
-
-        {/* Right Inspector Panel */}
-        <aside ref={inspectorRef} className="xl:col-span-4 app-card p-5 space-y-4">
-          <div className="xl:hidden flex justify-end -mt-1">
-            <button
-              type="button"
-              onClick={() => mapTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="btn-link text-xs"
-            >
-              <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>กลับขึ้นแผนผัง</span>
-            </button>
           </div>
+        )}
+      </div>
 
-          <div className="border-b border-slate-200 pb-3 space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-xs font-semibold text-slate-600">
-                  {selectedUnit.zone} • ชั้น {selectedUnit.floor}
-                </div>
-                <h2 className="text-xl font-bold text-slate-900 mt-0.5">
-                  {selectedUnit.id} ({selectedUnit.typeLabel})
-                </h2>
+      {/* ============================================================
+          LAYER 1: FLOATING GOOGLE MAPS-STYLE TOP SEARCH & FILTER BAR
+         ============================================================ */}
+      <div
+        className={
+          isListView
+            ? `order-1 relative shrink-0 px-3 pt-3 pb-2 bg-[#e8eef5]/95 border-b border-slate-200/80 flex flex-col gap-2 ${
+                filterPopoverOpen ? 'z-40' : 'z-20'
+              }`
+            : `absolute top-3 inset-x-3 pointer-events-none flex flex-col gap-2 ${
+                filterPopoverOpen ? 'z-40' : 'z-20'
+              }`
+        }
+      >
+        <div className="flex flex-wrap lg:flex-nowrap items-start justify-between gap-2">
+          {/* Left: Search Pill + Zone Pills */}
+          <div className="flex flex-wrap sm:flex-nowrap items-start gap-2 min-w-0 w-full lg:w-auto lg:flex-1">
+            {/* Search & Advanced Filter Popover Trigger */}
+            <div ref={filterPopoverRef} className="pointer-events-auto relative w-full sm:w-[330px] md:w-[388px] shrink-0">
+              <div className="flex items-center gap-1 rounded-2xl bg-white shadow-lg border border-slate-200 pl-3 pr-1.5 py-0.5 focus-within:border-[#c8102e] focus-within:ring-2 focus-within:ring-red-100">
+                <Search className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
+                <label htmlFor="map-filter-search" className="sr-only">
+                  ค้นหาห้อง โซน หรือชื่อผู้พัก
+                </label>
+                <input
+                  id="map-filter-search"
+                  type="search"
+                  autoComplete="off"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  placeholder={readOnly ? 'ค้นหารหัสห้องหรือโซน (เช่น D1-103)...' : 'ค้นหาห้อง, โซน หรือชื่อผู้พัก...'}
+                  className="flex-1 min-w-0 min-h-[44px] bg-transparent text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none"
+                />
+                {searchText.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchText('')}
+                    aria-label="ล้างคำค้นหา"
+                    className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setFilterPopoverOpen((v) => !v)}
+                  aria-expanded={filterPopoverOpen}
+                  aria-label="เปิดตัวกรองทั้งหมด"
+                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-colors ${
+                    filterPopoverOpen || advancedFilterCount > 0
+                      ? 'bg-[#c8102e] text-white'
+                      : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+                  <span>ตัวกรอง{advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ''}</span>
+                </button>
               </div>
-              <Building2 className="w-5 h-5 text-[#c8102e] shrink-0 mt-1" aria-hidden="true" />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <OccupancyBadge status={selectedUnit.occupancyStatus} />
-              <MaintenanceBadge status={selectedUnit.maintenanceStatus} />
-            </div>
-          </div>
 
-          <dl className="grid grid-cols-2 gap-2.5 text-xs sm:text-sm">
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <dt className="text-slate-600 text-xs">ความจุ</dt>
-              <dd className="font-bold text-slate-900 tabular-nums">{selectedUnit.capacity} คน</dd>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <dt className="text-slate-600 text-xs">ระยะไปโรงงาน</dt>
-              <dd className="font-bold text-slate-900 tabular-nums">{selectedUnit.distanceMeters} ม.</dd>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <dt className="text-slate-600 text-xs">สิทธิ์หอพัก</dt>
-              <dd className="font-bold text-slate-900">
-                {selectedUnit.genderPolicy === 'MALE'
-                  ? 'ชายล้วน'
-                  : selectedUnit.genderPolicy === 'FEMALE'
-                    ? 'หญิงล้วน'
-                    : 'ครอบครัว/ทั่วไป'}
-              </dd>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <dt className="text-slate-600 text-xs">สัตว์เลี้ยง</dt>
-              <dd className="font-bold text-slate-900">
-                {selectedUnit.petsAllowed ? 'อนุญาต' : 'ไม่อนุญาต'}
-              </dd>
-            </div>
-          </dl>
+              {/* Floating All-Filters Popover (Desktop anchored dropdown; Mobile bottom modal sheet above zoom/layer bars) */}
+              {filterPopoverOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 bg-slate-900/40 z-40 sm:hidden"
+                    onClick={() => setFilterPopoverOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div
+                    role="dialog"
+                    aria-label="ตัวกรองแผนผังทั้งหมด"
+                    className="fixed inset-x-3 bottom-3 top-auto z-50 sm:absolute sm:inset-auto sm:top-full sm:left-0 sm:mt-2 sm:w-[420px] sm:max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[74dvh] sm:max-h-[70dvh] overflow-hidden animate-modal-in"
+                  >
+                    <div className="shrink-0 flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 bg-white">
+                      <div>
+                        <div className="text-sm font-bold text-slate-900">ตัวกรองข้อมูลแผนผัง</div>
+                        <div className="text-xs text-slate-600">
+                          แสดงผล {matchedUnits.length} จาก {data.units.length} หน่วย
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setFilterPopoverOpen(false)}
+                        aria-label="ปิดหน้าต่างตัวกรอง"
+                        className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-600 hover:bg-slate-100 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
 
-          {selectedUnit.maintenanceNote && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950">
-              <strong>สภาพอาคาร:</strong> {selectedUnit.maintenanceNote}
-            </div>
-          )}
+                    <div className="flex-1 overflow-y-auto custom-scroll p-4 space-y-3">
 
-          {selectedUnit.reservedNote && (
-            <div className="p-3 rounded-xl bg-violet-50 border border-violet-300 text-xs sm:text-sm text-violet-950">
-              <strong>การจอง:</strong> {selectedUnit.reservedNote}
-            </div>
-          )}
+                  {layerMode === 'HEATMAP' && (
+                    <div className="p-3 rounded-xl bg-red-50/60 border border-red-200 space-y-2.5">
+                      <div className="text-xs font-bold text-[#991b1b] flex items-center gap-1.5">
+                        <Flame className="w-4 h-4" aria-hidden="true" />
+                        <span>ตัวกรอง Heatmap ความถี่งานซ่อม</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label htmlFor="pop-heat-cat" className="block text-xs font-semibold text-slate-700 mb-1">
+                            หมวดหมู่งานซ่อม
+                          </label>
+                          <select
+                            id="pop-heat-cat"
+                            value={heatCategory}
+                            onChange={(e) => setHeatCategory(e.target.value)}
+                            className="input-control"
+                          >
+                            <option value="ALL">ทุกหมวดหมู่</option>
+                            {REPAIR_CATEGORIES.map((cat) => (
+                              <option key={cat} value={cat}>
+                                {cat}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="pop-heat-tier" className="block text-xs font-semibold text-slate-700 mb-1">
+                            ระดับความถี่
+                          </label>
+                          <select
+                            id="pop-heat-tier"
+                            value={heatTierFilter}
+                            onChange={(e) => setHeatTierFilter(e.target.value as 'ALL' | HeatmapTierLevel)}
+                            className="input-control"
+                          >
+                            <option value="ALL">ทุกระดับ ({data.units.length})</option>
+                            <option value="HIGH">ถี่มาก: 5+ ครั้ง ({heatTierCounts.HIGH})</option>
+                            <option value="MEDIUM">ปานกลาง: 3–4 ครั้ง ({heatTierCounts.MEDIUM})</option>
+                            <option value="LOW">น้อย: 1–2 ครั้ง ({heatTierCounts.LOW})</option>
+                            <option value="NONE">ไม่มีงานซ่อม: 0 ครั้ง ({heatTierCounts.NONE})</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-sm">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase text-slate-600">ผู้พักปัจจุบัน</span>
-              {selectedUnit.type === 'DORM' && selectedUnit.capacity > 1 && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-900 border border-sky-200 tabular-nums">
-                  {selectedOccupants.reduce((s, o) => s + (Number(o.householdSize) || 1), 0)}/{selectedUnit.capacity} เตียง
-                </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label htmlFor="map-filter-occ" className="block text-xs font-semibold text-slate-700 mb-1">
+                        สถานะเข้าพัก
+                      </label>
+                      <select
+                        id="map-filter-occ"
+                        value={occFilter}
+                        onChange={(e) => setOccFilter(e.target.value)}
+                        className="input-control"
+                      >
+                        <option value="ALL">ทุกสถานะเข้าพัก</option>
+                        <option value="VACANT_READY">ว่างพร้อมจัดสรรทันที</option>
+                        <option value="VACANT">ว่างทั้งหมด</option>
+                        <option value="OCCUPIED">มีผู้พัก</option>
+                        <option value="RESERVED">จองรอเข้าพัก</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="map-filter-maint" className="block text-xs font-semibold text-slate-700 mb-1">
+                        สถานะซ่อมบำรุง
+                      </label>
+                      <select
+                        id="map-filter-maint"
+                        value={maintFilter}
+                        onChange={(e) => setMaintFilter(e.target.value)}
+                        className="input-control"
+                      >
+                        <option value="ALL">ทุกสภาพอาคาร</option>
+                        <option value="HAS_ISSUE">เฉพาะที่มีงานซ่อม/ชำรุด</option>
+                        <option value="NORMAL">สภาพปกติ</option>
+                        <option value="MINOR_REPAIR">ซ่อมทั่วไป</option>
+                        <option value="URGENT">งานซ่อมด่วน</option>
+                        <option value="HAZARDOUS">อันตรายเร่งด่วน</option>
+                        <option value="MAJOR_REPAIR">ชำรุดหนัก (งดจัดสรร)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="map-filter-dept" className="block text-xs font-semibold text-slate-700 mb-1">
+                        แผนกผู้พัก
+                      </label>
+                      <select
+                        id="map-filter-dept"
+                        value={deptFilter}
+                        onChange={(e) => setDeptFilter(e.target.value)}
+                        className="input-control"
+                      >
+                        <option value="ALL">ทุกแผนก</option>
+                        {data.departments.map((d) => (
+                          <option key={d.code} value={d.code}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="map-filter-gender" className="block text-xs font-semibold text-slate-700 mb-1">
+                        สิทธิ์หอพัก / เพศ
+                      </label>
+                      <select
+                        id="map-filter-gender"
+                        value={genderFilter}
+                        onChange={(e) => setGenderFilter(e.target.value)}
+                        className="input-control"
+                      >
+                        <option value="ALL">ทุกนโยบาย</option>
+                        <option value="MALE">หอพักชายล้วน</option>
+                        <option value="FEMALE">หอพักหญิงล้วน</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="map-filter-pet" className="block text-xs font-semibold text-slate-700 mb-1">
+                        นโยบายสัตว์เลี้ยง
+                      </label>
+                      <select
+                        id="map-filter-pet"
+                        value={petFilter}
+                        onChange={(e) => setPetFilter(e.target.value)}
+                        className="input-control"
+                      >
+                        <option value="ALL">ทั้งหมด</option>
+                        <option value="YES">อนุญาตเลี้ยงสัตว์</option>
+                        <option value="NO">ไม่อนุญาต</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="map-filter-shift" className="block text-xs font-semibold text-slate-700 mb-1">
+                        กะงานผู้พัก
+                      </label>
+                      <select
+                        id="map-filter-shift"
+                        value={shiftFilter}
+                        onChange={(e) => setShiftFilter(e.target.value)}
+                        className="input-control"
+                      >
+                        <option value="ALL">ทุกกะงาน</option>
+                        <option value="DAY">กะเช้า</option>
+                        <option value="NIGHT">กะดึก</option>
+                        <option value="ROTATING">กะหมุนเวียน</option>
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label htmlFor="map-filter-cluster" className="block text-xs font-semibold text-slate-700 mb-1">
+                        กลุ่มวิถีชีวิตเพื่อนบ้าน
+                      </label>
+                      <select
+                        id="map-filter-cluster"
+                        value={clusterFilter}
+                        onChange={(e) => setClusterFilter(e.target.value)}
+                        className="input-control"
+                      >
+                        <option value="ALL">ทุกกลุ่ม</option>
+                        {data.clusters.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.id}: {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  </div>
+
+                  <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 bg-slate-50">
+                    <button type="button" onClick={resetAllFilters} className="btn-secondary text-xs">
+                      ล้างตัวกรองทั้งหมด
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilterPopoverOpen(false)}
+                      className="btn-primary text-xs"
+                    >
+                      ดูผลบนแผนผัง ({matchedUnits.length})
+                    </button>
+                  </div>
+                  </div>
+                </>
               )}
             </div>
-            {selectedOccupants.length > 0 ? (
-              selectedOccupants.map((occ) => {
-                const occCluster = clustersById.get(occ.lifestyleClusterId);
-                return (
-                  <div key={occ.id} className="space-y-0.5 pb-1.5 last:pb-0 border-b last:border-b-0 border-slate-200">
-                    <div className="font-bold text-slate-900">
-                      {readOnly
-                        ? `รหัสครัวเรือน ${occ.id} (สงวนชื่อ)`
-                        : `${occ.residentName} (${occ.employeeId})`}
-                    </div>
-                    <div className="text-xs text-slate-700">
-                      โควตา: <strong>{DEPT_LABELS[occ.originDepartment]}</strong>
-                      {occ.originDepartment !== occ.currentDepartment && (
-                        <span> • ปัจจุบัน: {DEPT_LABELS[occ.currentDepartment]}</span>
-                      )}
-                    </div>
-                    <div className="text-xs text-slate-700">
-                      {SHIFT_LABELS[occ.shift]} • {occ.householdSize} คน
-                    </div>
-                    {occCluster && (
-                      <div className="text-xs font-semibold text-[#991b1b] pt-0.5">{occCluster.name}</div>
-                    )}
-                  </div>
-                );
-              })
-            ) : (
-              <div className="text-xs text-slate-600">
-                {selectedUnit.occupancyStatus === 'RESERVED' ? 'จองรอเข้าพัก' : 'ว่างพร้อมอยู่'}
-              </div>
-            )}
-          </div>
 
-          {selectedRepairs.length > 0 && (
-            <div className="space-y-2">
-              <div className="text-xs font-bold uppercase text-slate-600">
-                งานซ่อมค้าง ({selectedRepairs.length})
-              </div>
-              {selectedRepairs.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => navigate(`${repairBase}?ticket=${encodeURIComponent(r.id)}`)}
-                  className="w-full text-left p-3 rounded-xl border border-orange-300 bg-orange-50/70 hover:bg-orange-50 space-y-1 min-h-[44px] cursor-pointer"
-                >
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-bold text-xs text-slate-900">{r.id}</span>
-                    <UrgencyBadge urgency={r.urgency} />
-                    <RepairStatusBadge status={r.status} />
-                  </div>
-                  <div className="text-xs text-slate-800">{r.summary}</div>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <div className="text-xs font-bold uppercase text-slate-600">
-              หน่วยติดกัน ({selectedUnit.adjacencies.length})
-            </div>
-            <div className="space-y-2">
-              {selectedUnit.adjacencies.map((adj) => {
-                const nu = data.units.find((u) => u.id === adj.unitId);
-                const nh = householdsByUnit.get(adj.unitId);
-                const nc = nh ? clustersById.get(nh.lifestyleClusterId) : null;
+            {/* Scrollable Zone/Floor Quick Chips (Google Maps category pill style) */}
+            <div
+              role="tablist"
+              aria-label="เลือกโซนหรือชั้นที่พัก"
+              className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5 no-scrollbar"
+            >
+              {FLOOR_TABS.map((tab) => {
+                const active = floorFilter === tab.id;
                 return (
                   <button
-                    key={adj.unitId}
+                    key={tab.id}
                     type="button"
-                    onClick={() => handleSelectUnit(adj.unitId, false)}
-                    className="w-full text-left p-2.5 rounded-xl border border-slate-200 bg-white hover:border-red-300 hover:bg-red-50/20 flex items-center justify-between gap-2 min-h-[44px] cursor-pointer"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFloorFilter(tab.id)}
+                    className={`min-h-[44px] px-3.5 rounded-full text-xs sm:text-sm font-semibold border shadow-md whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#c8102e] text-white border-[#c8102e]'
+                        : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
+                    }`}
                   >
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-slate-900">
-                        {adj.unitId}{' '}
-                        <span className="text-xs font-normal text-slate-600">({adj.relation})</span>
-                      </div>
-                      <div className="text-xs text-slate-700 truncate">
-                        {nh
-                          ? readOnly
-                            ? `${nc?.name || 'ผู้พักอาศัย'} • ${SHIFT_LABELS[nh.shift]}`
-                            : `${nh.residentName} • ${nc?.name || ''}`
-                          : nu?.occupancyStatus === 'RESERVED'
-                            ? 'จองรอเข้าพัก'
-                            : 'ว่างพร้อมอยู่'}
-                      </div>
-                    </div>
-                    {nu && !nh && <OccupancyBadge status={nu.occupancyStatus} />}
+                    {tab.id === 'ALL' ? `ทั้งหมด (${data.units.length})` : tab.label}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {!readOnly && (
-            <div className="pt-3 border-t border-slate-200 flex flex-col gap-2.5">
+          {/* Right: 3-Way View Switcher & Back-to-Allocation */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2 shrink-0">
+            {returnReq && !readOnly && (
               <button
                 type="button"
-                onClick={openMajorModal}
-                className={
-                  selectedUnit.maintenanceStatus === 'MAJOR_REPAIR'
-                    ? 'btn-primary w-full text-sm'
-                    : 'btn-secondary w-full text-sm'
-                }
+                onClick={() => navigate(`/admin/allocation?req=${encodeURIComponent(returnReq)}`)}
+                className="btn-primary text-xs sm:text-sm shadow-lg"
               >
-                <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-                <span>
-                  {selectedUnit.maintenanceStatus === 'MAJOR_REPAIR'
-                    ? 'ปลดสถานะชำรุดหนัก'
-                    : 'ตั้งเป็นชำรุดหนัก (งดจัดสรร)'}
-                </span>
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                <span>กลับไปจัดสรร {returnReq}</span>
+              </button>
+            )}
+            <div
+              className="inline-flex rounded-2xl border border-slate-200 bg-white shadow-lg p-1"
+              role="group"
+              aria-label="เลือกมุมมองแผนผัง"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === '3D'}
+                onClick={() => handleViewModeChange('3D')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
+                  viewMode === '3D' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <Box className="w-4 h-4" aria-hidden="true" />
+                <span>3 มิติ</span>
               </button>
               <button
                 type="button"
-                onClick={() => navigate(`/admin/repairs/new?unit=${encodeURIComponent(selectedUnit.id)}`)}
-                className="btn-dark w-full text-sm"
+                aria-pressed={viewMode === '2D'}
+                onClick={() => handleViewModeChange('2D')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
+                  viewMode === '2D' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
+                }`}
               >
-                <Wrench className="w-4 h-4" aria-hidden="true" />
-                <span>แจ้งซ่อมห้อง {selectedUnit.id}</span>
+                <MapIcon className="w-4 h-4" aria-hidden="true" />
+                <span>ผัง 2 มิติ</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'LIST'}
+                onClick={() => handleViewModeChange('LIST')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
+                  viewMode === 'LIST' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <List className="w-4 h-4" aria-hidden="true" />
+                <span>รายการ</span>
               </button>
             </div>
-          )}
-        </aside>
+          </div>
+        </div>
+
+        {/* Row 2: Floating Heatmap Strip inside map edge (shifts right of Side Modal on Desktop when open) */}
+        {layerMode === 'HEATMAP' && (
+          <div
+            className={`transition-[padding] duration-200 flex flex-wrap items-center gap-2 ${
+              panelOpen ? 'md:pl-[402px]' : ''
+            }`}
+          >
+            <div
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-2xl bg-white/95 backdrop-blur border border-red-200 shadow-md p-1 overflow-x-auto max-w-full"
+              role="group"
+              aria-label="เลือกช่วงเวลา Heatmap"
+            >
+              <span className="hidden sm:inline-flex items-center gap-1 px-2 text-xs font-bold text-[#991b1b] shrink-0">
+                <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{totalHeatmapRepairs} ครั้ง:</span>
+              </span>
+              {HEATMAP_TIME_RANGE_OPTIONS.map((opt) => {
+                const active = heatTimeRange === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setHeatTimeRange(opt.value)}
+                    className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      active ? 'bg-[#991b1b] text-white' : 'text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pointer-events-auto inline-flex items-center rounded-2xl bg-white/95 backdrop-blur border border-slate-200 shadow-md px-2 py-0.5">
+              <label htmlFor="heatmap-filter-category" className="sr-only">
+                เลือกหมวดหมู่งานซ่อม
+              </label>
+              <select
+                id="heatmap-filter-category"
+                value={heatCategory}
+                onChange={(e) => setHeatCategory(e.target.value)}
+                className="min-h-[44px] bg-transparent text-xs sm:text-sm font-semibold text-slate-800 pr-2 focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">ทุกหมวดซ่อม</option>
+                {REPAIR_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    หมวด: {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="pointer-events-auto hidden xl:inline-flex items-center gap-1.5 rounded-2xl bg-white/95 backdrop-blur border border-slate-200 shadow-md px-2.5 py-1">
+              {buildingHeatSummary.map((b) => {
+                const targetFloor: FloorCameraPreset =
+                  b.building === 'หอพัก 1' ? 'D1_F1' : b.building === 'หอพัก 2' ? 'D2_F1' : 'HOUSE';
+                return (
+                  <button
+                    key={b.building}
+                    type="button"
+                    onClick={() => setFloorFilter(targetFloor)}
+                    className="min-h-[44px] px-2.5 rounded-xl hover:bg-slate-100 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>{b.building}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${b.tier.badgeClass}`}>
+                      {b.totalRepairs}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Active filter summary pills when filters are engaged */}
+        {activeChips.length > 0 && (
+          <div className={`pointer-events-auto transition-[padding] duration-200 ${panelOpen ? 'md:pl-[402px]' : ''}`}>
+            <div className="inline-flex max-w-full bg-white/95 backdrop-blur rounded-2xl border border-slate-200 shadow-md px-3 py-2">
+              <FilterChipsBar
+                chips={activeChips}
+                onResetAll={resetAllFilters}
+                matchedCount={matchedUnits.length}
+                totalCount={data.units.length}
+                unitLabel="หน่วย"
+              />
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* ============================================================
+          LAYER 2: GOOGLE MAPS-STYLE DISMISSIBLE LEFT SIDE MODAL
+          Desktop (>=768px): Floating left panel with middle '<' collapse tab
+          Mobile (<768px): Bottom modal sheet with dark backdrop
+         ============================================================ */}
+      {panelOpen && (
+        <>
+          <div
+            className="fixed inset-0 bg-slate-900/40 z-30 md:hidden"
+            onClick={handleClosePanel}
+            aria-hidden="true"
+          />
+          <aside
+            role="dialog"
+            aria-modal="false"
+            aria-label={`รายละเอียดหน่วยที่พัก ${selectedUnit.id}`}
+            className="fixed inset-x-0 bottom-0 max-h-[82dvh] rounded-t-2xl z-40 md:z-30 md:absolute md:top-[74px] md:left-3 md:bottom-3 md:right-auto md:max-h-none md:w-[390px] md:rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col animate-modal-in"
+          >
+            {/* Desktop Google Maps-style right-edge collapse tab */}
+            <button
+              type="button"
+              onClick={handleClosePanel}
+              aria-label="พับเก็บหน้าต่างรายละเอียด"
+              className="hidden md:inline-flex items-center justify-center absolute -right-6 top-1/2 -translate-y-1/2 w-6 h-12 rounded-r-xl bg-white border border-l-0 border-slate-300 shadow-md text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
+
+            {/* Panel Header + Explicit Close Button */}
+            <div className="shrink-0 p-4 border-b border-slate-200 bg-slate-50/80 rounded-t-2xl space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-600 truncate">
+                    {selectedUnit.zone} • ชั้น {selectedUnit.floor}
+                  </div>
+                  <h2 className="text-xl font-bold text-slate-900 mt-0.5">
+                    {selectedUnit.id} <span className="text-sm font-semibold text-slate-700">({selectedUnit.typeLabel})</span>
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleClosePanel}
+                  aria-label="ปิดหน้าต่างรายละเอียด"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <OccupancyBadge status={selectedUnit.occupancyStatus} />
+                <MaintenanceBadge status={selectedUnit.maintenanceStatus} />
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${
+                    (selectedHeatStat?.tier ?? HEATMAP_TIERS.NONE).badgeClass
+                  }`}
+                >
+                  ซ่อม {selectedHeatStat?.count ?? 0} ครั้ง
+                </span>
+              </div>
+
+              {/* Quick Action Row (Google Maps PC round action icons + clear Thai labels) */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => map3DRef.current?.focusSelected(selectedUnit.id)}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full bg-[#c8102e] text-white text-xs font-semibold hover:bg-[#a30d24] cursor-pointer"
+                >
+                  <Crosshair className="w-4 h-4" aria-hidden="true" />
+                  <span>ซูมห้องนี้</span>
+                </button>
+
+                {!readOnly ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/admin/repairs/new?unit=${encodeURIComponent(selectedUnit.id)}`)}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full bg-white border border-slate-300 text-slate-800 text-xs font-semibold hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Wrench className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
+                      <span>แจ้งซ่อม</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openMajorModal}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full bg-white border border-slate-300 text-slate-800 text-xs font-semibold hover:bg-slate-100 cursor-pointer"
+                    >
+                      <ShieldAlert className="w-4 h-4 text-orange-700" aria-hidden="true" />
+                      <span>{selectedUnit.maintenanceStatus === 'MAJOR_REPAIR' ? 'ปลดชำรุด' : 'ชำรุดหนัก'}</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/executive/maintenance')}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full bg-white border border-slate-300 text-slate-800 text-xs font-semibold hover:bg-slate-100 cursor-pointer"
+                  >
+                    <ClipboardList className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
+                    <span>รายงานซ่อมรวม</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 3 Google Maps Tabs: ภาพรวม | สถิติและงานซ่อม | ผู้พักและข้างเคียง */}
+            <div
+              role="tablist"
+              aria-label="หมวดข้อมูลรายละเอียดบ้าน"
+              className="shrink-0 grid grid-cols-3 border-b border-slate-200 bg-white"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modalTab === 'OVERVIEW'}
+                onClick={() => setModalTab('OVERVIEW')}
+                className={`min-h-[44px] px-2 text-xs font-bold border-b-2 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  modalTab === 'OVERVIEW'
+                    ? 'border-[#c8102e] text-[#c8102e]'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>ภาพรวม</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modalTab === 'REPAIRS'}
+                onClick={() => setModalTab('REPAIRS')}
+                className={`min-h-[44px] px-2 text-xs font-bold border-b-2 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  modalTab === 'REPAIRS'
+                    ? 'border-[#c8102e] text-[#c8102e]'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>งานซ่อม ({selectedHeatStat?.count ?? 0})</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modalTab === 'NEIGHBORS'}
+                onClick={() => setModalTab('NEIGHBORS')}
+                className={`min-h-[44px] px-2 text-xs font-bold border-b-2 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  modalTab === 'NEIGHBORS'
+                    ? 'border-[#c8102e] text-[#c8102e]'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>ผู้พัก/ข้างเคียง</span>
+              </button>
+            </div>
+
+            {/* Scrollable Modal Body */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scroll">
+              {modalTab === 'OVERVIEW' && (
+                <>
+                  {/* Quick summary card inviting drill-down to REPAIRS tab */}
+                  <button
+                    type="button"
+                    onClick={() => setModalTab('REPAIRS')}
+                    className="w-full text-left p-3.5 rounded-xl border border-red-200 bg-red-50/40 hover:bg-red-50/80 space-y-1.5 min-h-[44px] cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-900">
+                        สถิติความถี่งานซ่อมของ {selectedUnit.id}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${
+                          (selectedHeatStat?.tier ?? HEATMAP_TIERS.NONE).badgeClass
+                        }`}
+                      >
+                        {selectedHeatStat?.count ?? 0} ครั้ง • {(selectedHeatStat?.tier ?? HEATMAP_TIERS.NONE).label}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-700">
+                      <span>
+                        {selectedUnitTimeAllCats?.topCategory
+                          ? `พบมากที่สุด: ${selectedUnitTimeAllCats.topCategory}`
+                          : 'ยังไม่มีประวัติซ่อมในช่วงที่เลือก'}
+                      </span>
+                      <span className="font-semibold text-[#991b1b] inline-flex items-center gap-0.5">
+                        <span>ดูหมวดซ่อมแยกย่อย</span>
+                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </button>
+
+                  {selectedUnit.maintenanceNote && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950">
+                      <strong>สภาพอาคาร:</strong> {selectedUnit.maintenanceNote}
+                    </div>
+                  )}
+
+                  {selectedUnit.reservedNote && (
+                    <div className="p-3 rounded-xl bg-violet-50 border border-violet-300 text-xs sm:text-sm text-violet-950">
+                      <strong>การจอง:</strong> {selectedUnit.reservedNote}
+                    </div>
+                  )}
+
+                  <dl className="grid grid-cols-2 gap-2.5 text-xs sm:text-sm">
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <dt className="text-slate-600 text-xs">ความจุ</dt>
+                      <dd className="font-bold text-slate-900 tabular-nums">{selectedUnit.capacity} คน</dd>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <dt className="text-slate-600 text-xs">ระยะไปโรงงาน</dt>
+                      <dd className="font-bold text-slate-900 tabular-nums">{selectedUnit.distanceMeters} ม.</dd>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <dt className="text-slate-600 text-xs">สิทธิ์หอพัก</dt>
+                      <dd className="font-bold text-slate-900">
+                        {selectedUnit.genderPolicy === 'MALE'
+                          ? 'ชายล้วน'
+                          : selectedUnit.genderPolicy === 'FEMALE'
+                            ? 'หญิงล้วน'
+                            : 'ครอบครัว/ทั่วไป'}
+                      </dd>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <dt className="text-slate-600 text-xs">สัตว์เลี้ยง</dt>
+                      <dd className="font-bold text-slate-900">
+                        {selectedUnit.petsAllowed ? 'อนุญาต' : 'ไม่อนุญาต'}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {selectedRepairs.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold uppercase text-slate-600">
+                        งานซ่อมค้างปัจจุบัน ({selectedRepairs.length})
+                      </div>
+                      {selectedRepairs.map((r) => (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => navigate(`${repairBase}?ticket=${encodeURIComponent(r.id)}`)}
+                          className="w-full text-left p-3 rounded-xl border border-orange-300 bg-orange-50/70 hover:bg-orange-50 space-y-1 min-h-[44px] cursor-pointer"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-xs text-slate-900">{r.id}</span>
+                            <UrgencyBadge urgency={r.urgency} />
+                            <RepairStatusBadge status={r.status} />
+                          </div>
+                          <div className="text-xs text-slate-800">{r.summary}</div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {modalTab === 'REPAIRS' && (
+                <div className="space-y-3">
+                  <div className="p-3.5 rounded-xl border border-red-200 bg-red-50/40 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-slate-900">
+                          สถิติความถี่งานซ่อมของ {selectedUnit.id}
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          {HEATMAP_TIME_RANGE_OPTIONS.find((o) => o.value === heatTimeRange)?.label}
+                          {heatCategory !== 'ALL' ? ` • เฉพาะหมวด ${heatCategory}` : ' • ทุกหมวดหมู่'}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${
+                          (selectedHeatStat?.tier ?? HEATMAP_TIERS.NONE).badgeClass
+                        }`}
+                      >
+                        {selectedHeatStat?.count ?? 0} ครั้ง • {(selectedHeatStat?.tier ?? HEATMAP_TIERS.NONE).label}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 bg-white px-3 py-2 rounded-lg border border-slate-200 tabular-nums">
+                      <span>
+                        เสร็จสิ้น {selectedHeatStat?.completedCount ?? 0} • ยังค้าง {selectedHeatStat?.openCount ?? 0}
+                      </span>
+                      {(heatTimeRange !== 'ALL' || heatCategory !== 'ALL') && (
+                        <span className="text-slate-600">สะสมทั้งหมด {selectedAllTimeStat?.count ?? 0} ครั้ง</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {selectedUnitTimeAllCats && selectedUnitTimeAllCats.categoryBreakdown.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold text-slate-800">รายละเอียดที่ซ่อมแยกตามหมวดหมู่</div>
+                      <div className="space-y-1.5">
+                        {selectedUnitTimeAllCats.categoryBreakdown.map((catItem, idx) => {
+                          const isCatFiltered = heatCategory === catItem.category;
+                          return (
+                            <button
+                              key={catItem.category}
+                              type="button"
+                              onClick={() => {
+                                if (layerMode !== 'HEATMAP') handleLayerChange('HEATMAP');
+                                setHeatCategory(isCatFiltered ? 'ALL' : catItem.category);
+                              }}
+                              className={`w-full text-left p-2.5 rounded-xl border min-h-[44px] cursor-pointer transition-colors ${
+                                isCatFiltered
+                                  ? 'bg-red-50 border-[#c8102e]'
+                                  : 'bg-white border-slate-200 hover:border-red-300'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-semibold text-slate-900 inline-flex items-center gap-1.5">
+                                  <span>{catItem.category}</span>
+                                  {idx === 0 && (
+                                    <span className="px-1.5 py-0.5 rounded bg-red-100 text-[#991b1b] text-[10px] font-bold">
+                                      ซ่อมบ่อยสุด
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="font-bold text-slate-900 tabular-nums">
+                                  {catItem.count} ครั้ง ({catItem.sharePct}%)
+                                </span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-slate-100 mt-1.5 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    isCatFiltered ? 'bg-[#c8102e]' : idx === 0 ? 'bg-[#991b1b]' : 'bg-amber-500'
+                                  }`}
+                                  style={{ width: `${Math.max(8, catItem.sharePct)}%` }}
+                                />
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-600 bg-slate-50 px-3 py-3 rounded-xl border border-slate-200">
+                      ยังไม่มีประวัติการแจ้งซ่อมในช่วงเวลาที่เลือก
+                    </div>
+                  )}
+
+                  {selectedHeatStat && selectedHeatStat.tickets.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <div className="text-xs font-bold text-slate-800">
+                        ประวัติรายการซ่อม ({selectedHeatStat.tickets.length} รายการ)
+                      </div>
+                      <div className="space-y-1.5">
+                        {selectedHeatStat.tickets.map((r) => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => navigate(`${repairBase}?ticket=${encodeURIComponent(r.id)}`)}
+                            className="w-full text-left p-2.5 rounded-xl border border-slate-200 bg-white hover:border-red-300 space-y-1 min-h-[44px] cursor-pointer"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-bold text-xs text-slate-900">{r.id}</span>
+                                <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[11px] font-semibold">
+                                  {r.category}
+                                </span>
+                                <UrgencyBadge urgency={r.urgency} />
+                                <RepairStatusBadge status={r.status} />
+                              </div>
+                              <span className="text-[11px] text-slate-600 tabular-nums">
+                                {formatThaiDate(r.createdAt.slice(0, 10))}
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-800">{r.summary}</div>
+                            <div className="text-[11px] text-slate-600">
+                              จุดที่ซ่อม: {r.locationInUnit}
+                              {!readOnly && r.reporterName ? ` • ผู้แจ้ง: ${r.reporterName}` : ''}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {modalTab === 'NEIGHBORS' && (
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase text-slate-600">ผู้พักปัจจุบัน</span>
+                      {selectedUnit.type === 'DORM' && selectedUnit.capacity > 1 && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-900 border border-sky-200 tabular-nums">
+                          {selectedOccupants.reduce((s, o) => s + (Number(o.householdSize) || 1), 0)}/{selectedUnit.capacity} เตียง
+                        </span>
+                      )}
+                    </div>
+                    {selectedOccupants.length > 0 ? (
+                      selectedOccupants.map((occ) => {
+                        const occCluster = clustersById.get(occ.lifestyleClusterId);
+                        return (
+                          <div key={occ.id} className="space-y-0.5 pb-1.5 last:pb-0 border-b last:border-b-0 border-slate-200">
+                            <div className="font-bold text-slate-900">
+                              {readOnly
+                                ? `รหัสครัวเรือน ${occ.id} (สงวนชื่อ)`
+                                : `${occ.residentName} (${occ.employeeId})`}
+                            </div>
+                            <div className="text-xs text-slate-700">
+                              โควตา: <strong>{DEPT_LABELS[occ.originDepartment]}</strong>
+                              {occ.originDepartment !== occ.currentDepartment && (
+                                <span> • ปัจจุบัน: {DEPT_LABELS[occ.currentDepartment]}</span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-700">
+                              {SHIFT_LABELS[occ.shift]} • {occ.householdSize} คน
+                            </div>
+                            {occCluster && (
+                              <div className="text-xs font-semibold text-[#991b1b] pt-0.5">{occCluster.name}</div>
+                            )}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="text-xs text-slate-600">
+                        {selectedUnit.occupancyStatus === 'RESERVED' ? 'จองรอเข้าพัก' : 'ว่างพร้อมอยู่'}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold uppercase text-slate-600">
+                      หน่วยติดกัน ({selectedUnit.adjacencies.length})
+                    </div>
+                    <div className="space-y-2">
+                      {selectedUnit.adjacencies.map((adj) => {
+                        const nu = data.units.find((u) => u.id === adj.unitId);
+                        const nh = householdsByUnit.get(adj.unitId);
+                        const nc = nh ? clustersById.get(nh.lifestyleClusterId) : null;
+                        return (
+                          <button
+                            key={adj.unitId}
+                            type="button"
+                            onClick={() => handleSelectUnit(adj.unitId)}
+                            className="w-full text-left p-2.5 rounded-xl border border-slate-200 bg-white hover:border-red-300 hover:bg-red-50/20 flex items-center justify-between gap-2 min-h-[44px] cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-slate-900">
+                                {adj.unitId}{' '}
+                                <span className="text-xs font-normal text-slate-600">({adj.relation})</span>
+                              </div>
+                              <div className="text-xs text-slate-700 truncate">
+                                {nh
+                                  ? readOnly
+                                    ? `${nc?.name || 'ผู้พักอาศัย'} • ${SHIFT_LABELS[nh.shift]}`
+                                    : `${nh.residentName} • ${nc?.name || ''}`
+                                  : nu?.occupancyStatus === 'RESERVED'
+                                    ? 'จองรอเข้าพัก'
+                                    : 'ว่างพร้อมอยู่'}
+                              </div>
+                            </div>
+                            {nu && !nh && <OccupancyBadge status={nu.occupancyStatus} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        </>
+      )}
+
+      {/* ============================================================
+          LAYER 3: BOTTOM-LEFT GOOGLE MAPS-STYLE LAYER SWITCHER & LEGEND
+         ============================================================ */}
+      <div
+        className={`absolute bottom-3 left-3 right-[66px] sm:right-auto z-20 pointer-events-none flex flex-wrap items-end gap-2 transition-[left] duration-200 ${
+          panelOpen ? 'md:left-[414px]' : 'md:left-3'
+        }`}
+      >
+        {/* Square Card Layer Switcher (Google Maps 'เลเยอร์' style) */}
+        <button
+          type="button"
+          aria-pressed={layerMode === 'HEATMAP'}
+          onClick={() => handleLayerChange(layerMode === 'HEATMAP' ? 'STATUS' : 'HEATMAP')}
+          className={`pointer-events-auto flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-2xl shadow-lg border-2 cursor-pointer transition-colors ${
+            layerMode === 'HEATMAP'
+              ? 'bg-[#991b1b] text-white border-white'
+              : 'bg-white text-slate-900 border-slate-200 hover:border-[#c8102e]'
+          }`}
+        >
+          <span
+            className="w-8 h-8 rounded-xl border border-slate-300 grid grid-cols-2 grid-rows-2 overflow-hidden shrink-0"
+            aria-hidden="true"
+          >
+            {layerMode === 'HEATMAP' ? (
+              <>
+                <span className="bg-[#dcfce7]" />
+                <span className="bg-[#cbd5e1]" />
+                <span className="bg-[#ede9fe]" />
+                <span className="bg-[#fee2e2]" />
+              </>
+            ) : (
+              <>
+                <span className="bg-[#f8fafc]" />
+                <span className="bg-[#fef08a]" />
+                <span className="bg-[#fdba74]" />
+                <span className="bg-[#991b1b]" />
+              </>
+            )}
+          </span>
+          <span className="text-left leading-tight">
+            <span className="block text-[11px] opacity-85 font-medium inline-flex items-center gap-1">
+              <Layers className="w-3 h-3" aria-hidden="true" />
+              <span>สลับชั้นข้อมูล</span>
+            </span>
+            <span className="block text-xs font-bold whitespace-nowrap">
+              {layerMode === 'HEATMAP' ? 'ดูสถานะห้องพัก' : 'Heatmap ความถี่ซ่อม'}
+            </span>
+          </span>
+        </button>
+
+        {/* Desktop inline compact legend pill */}
+        <div
+          className="pointer-events-auto hidden sm:block bg-white/95 backdrop-blur rounded-2xl border border-slate-200 shadow-lg px-3 py-2"
+          aria-label="คำอธิบายสีบนแผนผัง"
+        >
+          {legendContent}
+        </div>
+
+        {/* Mobile expandable legend button (avoids bottom-right Zoom stack collision on 375px) */}
+        <div className="pointer-events-auto sm:hidden relative">
+          <button
+            type="button"
+            aria-expanded={legendOpenMobile}
+            onClick={() => setLegendOpenMobile((v) => !v)}
+            className="min-h-[44px] px-3 rounded-2xl bg-white/95 border border-slate-200 shadow-lg text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Building2 className="w-3.5 h-3.5 text-[#c8102e]" aria-hidden="true" />
+            <span>คำอธิบายสี</span>
+          </button>
+          {legendOpenMobile && (
+            <div className="absolute bottom-14 left-0 w-[260px] bg-white rounded-2xl shadow-2xl border border-slate-200 p-3 z-30 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-900">คำอธิบายสัญลักษณ์</span>
+                <button
+                  type="button"
+                  onClick={() => setLegendOpenMobile(false)}
+                  aria-label="ปิดคำอธิบายสี"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-slate-600"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+              {legendContent}
+            </div>
+          )}
+        </div>
+
+        {/* Re-open cue when Side Modal is closed on desktop */}
+        {!panelOpen && (
+          <button
+            type="button"
+            onClick={() => setPanelOpen(true)}
+            className="pointer-events-auto hidden lg:inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-2xl bg-white/95 border border-slate-200 shadow-lg text-xs font-semibold text-slate-800 hover:border-[#c8102e] cursor-pointer"
+          >
+            <Info className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
+            <span>ดูรายละเอียด {selectedUnit.id}</span>
+          </button>
+        )}
+      </div>
+
+      {/* ============================================================
+          LAYER 4: BOTTOM-RIGHT GOOGLE MAPS ZOOM & CAMERA STACK
+         ============================================================ */}
+      {viewMode !== 'LIST' && (
+        <div className="absolute bottom-3 right-3 z-20 pointer-events-auto flex flex-col gap-1.5">
+          <div className="rounded-2xl bg-white shadow-lg border border-slate-200 p-1 flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (viewMode === '3D') map3DRef.current?.zoomIn();
+                else setSvgZoom((z) => Math.min(1.8, Math.round((z + 0.2) * 10) / 10));
+              }}
+              aria-label="ขยายแผนผัง"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (viewMode === '3D') map3DRef.current?.zoomOut();
+                else setSvgZoom((z) => Math.max(0.8, Math.round((z - 0.2) * 10) / 10));
+              }}
+              aria-label="ย่อแผนผัง"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
+            >
+              <Minus className="w-4 h-4" aria-hidden="true" />
+            </button>
+            {viewMode === '3D' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => map3DRef.current?.topDown()}
+                  aria-label="มุมมองด้านบน"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Compass className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPanelOpen(true);
+                    map3DRef.current?.focusSelected(selectedUnit.id);
+                  }}
+                  aria-label="ซูมไปห้องที่เลือก"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Crosshair className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (viewMode === '3D') map3DRef.current?.resetView();
+                else setSvgZoom(1);
+              }}
+              aria-label="รีเซ็ตมุมกล้อง"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Major Repair Modal */}
       <AccessibleModal

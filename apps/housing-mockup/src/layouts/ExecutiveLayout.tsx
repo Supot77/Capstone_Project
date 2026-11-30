@@ -85,25 +85,38 @@ export const ExecutiveLayout: React.FC = () => {
         {
           to: '/executive/map?view=3D',
           label: 'แผนผังแบบ 3 มิติ',
-          isMatch: (p, s) => p === '/executive/map' && !s.includes('view=2D') && !s.includes('view=LIST')
+          isMatch: (p, s) =>
+            p === '/executive/map' &&
+            !s.includes('layer=heatmap') &&
+            !s.includes('view=2D') &&
+            !s.includes('view=LIST')
         },
         {
           to: '/executive/map?view=2D',
           label: 'แผนผัง 2 มิติ (แยกชั้น)',
-          isMatch: (p, s) => p === '/executive/map' && s.includes('view=2D')
+          isMatch: (p, s) =>
+            p === '/executive/map' && !s.includes('layer=heatmap') && s.includes('view=2D')
         },
         {
           to: '/executive/map?view=LIST',
           label: 'ดูแบบตารางรายห้อง',
-          isMatch: (p, s) => p === '/executive/map' && s.includes('view=LIST')
+          isMatch: (p, s) =>
+            p === '/executive/map' && !s.includes('layer=heatmap') && s.includes('view=LIST')
+        },
+        {
+          to: '/executive/map?layer=heatmap',
+          label: 'Heatmap ความถี่งานซ่อม',
+          isMatch: (p, s) => p === '/executive/map' && s.includes('layer=heatmap')
         }
       ]
     },
     { id: 'maint', to: '/executive/maintenance', label: 'รายงานงานซ่อมและตรวจอาคาร', icon: FileSpreadsheet }
   ];
 
+  const isMapRoute = location.pathname === '/executive/map';
+
   return (
-    <div className="min-h-dvh flex flex-col bg-[#f6f7f9]">
+    <div className={`flex flex-col bg-[#f6f7f9] ${isMapRoute ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-dvh'}`}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg focus:text-[#c8102e] font-semibold"
@@ -253,16 +266,22 @@ export const ExecutiveLayout: React.FC = () => {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 focus:outline-none"
+        className={
+          isMapRoute
+            ? 'flex-1 min-h-0 w-full flex flex-col p-0 focus:outline-none overflow-hidden'
+            : 'flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 focus:outline-none'
+        }
       >
         <Outlet />
       </main>
 
-      <footer className="bg-white border-t border-slate-200 px-4 sm:px-6 lg:px-8 py-3 text-xs text-slate-600 no-print">
-        <div className="w-full max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
-          <span>ส่วนสวัสดิการบ้านพักพนักงาน • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด</span>
-        </div>
-      </footer>
+      {!isMapRoute && (
+        <footer className="bg-white border-t border-slate-200 px-4 sm:px-6 lg:px-8 py-3 text-xs text-slate-600 no-print">
+          <div className="w-full max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <span>ส่วนสวัสดิการบ้านพักพนักงาน • บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด</span>
+          </div>
+        </footer>
+      )}
     </div>
   );
 };
