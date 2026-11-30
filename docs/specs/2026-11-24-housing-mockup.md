@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Scope must match the 16-function, 41-point proposal (`Doc/Proposal-MK-extracted.txt`).
-- Explicitly exclude out-of-scope features: no technician account/view, no photo/audio repair attachments, no multi-level approvals, no recurring problem cluster detection or repair frequency Heatmap, no rental/utility billing, no HR/SSO, no GIS/map editor.
+- Explicitly exclude out-of-scope features: no technician account/view, no photo/audio repair attachments, no multi-level approvals, no recurring problem cluster detection (AI/NLP), no rental/utility billing, no HR/SSO, no GIS/map editor. (A statistical repair-frequency Heatmap layer on the fixed SVG map is included under SW04.)
 - All user-facing UI labels, buttons, statuses, and explanations must be clear, standard Thai suited for non-tech-savvy working adults (minimum 15px readable body text, min-height 42px buttons, clear verb labels, no AI jargon or icon-only primary navigation).
 - Every page and interactive state must convey status by text/icon + color (never color alone) and explicitly label all numbers/results as mockup data (`ข้อมูลตัวอย่างเพื่อการสาธิต`).
 - Role-based access control (Admin / Resident / Management & Oversight [`VIEWER`]) must enforce visibility and mutation limits strictly across views.

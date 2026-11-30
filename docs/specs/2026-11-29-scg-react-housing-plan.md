@@ -29,7 +29,7 @@
    - `ExecutiveSummaryPage` (`#/executive`): management KPIs, read-only department quota utilization, masked repair summary, print action.
 
 5. **Operational & Maintenance Feature Pages**
-   - `MapPage` (shared by Admin with mutation controls & Executive read-only): interactive fixed SVG map with SCG-cohesive status palette + List view toggle + floor focus zoom + neighbor panel + Major Repair confirmation modal.
+   - `MapPage` (shared by Admin with mutation controls & Executive read-only): interactive fixed SVG/3D map with SCG-cohesive status palette + Repair-Frequency Heatmap layer (period/category filter, unit repair count summary) + List view toggle + floor focus zoom + neighbor panel + Major Repair confirmation modal.
    - `AllocationPage`: 3-option comparison, dynamic shift fairness calculation, quota-full warning pills, infeasible constraint diagnostics, race-conflict simulation modal.
    - `RegistryPage` (Admin 3 tabs / Executive read-only): Quotas & Origin/Current transfer modal, Unit registry with Thai IME-safe search + Check-in (gender policy validated) / Check-out / History modal, Lifestyle clusters & compatibility matrix.
    - `RepairSubmitPage`: 2-step Thai natural-language extraction + PII masking preview + 4 editable fields + real-time synced `#hazard-alert-box` + manual outage fallback + unsaved clear confirmation.
