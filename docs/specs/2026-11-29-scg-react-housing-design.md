@@ -137,3 +137,23 @@ apps/housing-mockup/
    - **Vitest Unit Tests:** รันทดสอบกฎธุรกิจทั้งหมด (9 กรณีเดิม + Auth/Route Guard + Dynamic Fairness)
    - **Production Build Check:** รัน `npm run build` ยืนยัน zero TypeScript/Vite bundle errors และไฟล์ทำงานได้จาก `vite preview`
    - **Headless Chrome CDP E2E & Visual Review:** ทดสอบจริงทั้ง Login → Resident Portal → Quick Switch ไป Admin Portal → Map/Allocation/Repair/Preventive → Quick Switch ไป Executive Portal บนความละเอียด `1440×900` และ `375×812` พร้อมเปิดดูภาพแคปเจอร์ยืนยันความสวยงามสีขาว-แดง SCG ทุกหน้าจอ
+
+
+---
+
+### อัปเดตเพิ่มเติม (2026-11-30): กราฟสรุปสถิติงานซ่อมรายเดือน / รายปี และแยกตามประเภท (`RepairAnalyticsPanel`)
+
+1. **ขอบเขตและกติกาที่คงไว้ (`SW01`, `SW04` และ Proposal 6.3)**
+   - **คำนวณเชิงสถิติล้วน**: นับยอดจาก `repairs.json` และรายการแจ้งซ่อมใหม่ใน State ปัจจุบันผ่าน Pure functions ใน `apps/housing-mockup/src/domain/repairAnalytics.ts` (re-export ใน `housingRules.ts`) — **ไม่มี** AI จัดกลุ่มปัญหาซ้ำ, พยากรณ์ความเสียหาย, ระบบ GIS หรือบัญชีช่างซ่อม
+   - **บังคับสิทธิ์และ PDPA (`SW01`)**: แสดงเฉพาะ `ADMIN` และ `VIEWER` (ผู้บริหารซ่อนชื่อ-รหัสพนักงานผู้พักอาศัยทุกจุด), ฝั่ง `RESIDENT` ยังคงเข้าไม่ถึงหน้าวิเคราะห์รวม
+   - **การเข้าถึง (Accessibility & Responsive)**: แสดงตัวเลขจำนวนครั้ง/สัดส่วน `%`/ป้ายระดับชัดเจนร่วมกับสี, ปุ่มและตัวกรองทุกชิ้นสูงอย่างน้อย `44px`, รองรับ Desktop (`1440×900`) และ Mobile (`375×812`)
+2. **จุดที่เพิ่มในระบบ Mockup**
+   - `public/data/repairs.json`: เพิ่มประวัติย้อนหลังที่ปิดงานแล้ว (`COMPLETED`) ปี 2567–2568 (`REP-044`..`REP-055` รวมเป็น 55 รายการ) เพื่อใช้เปรียบเทียบรายปี 2567–2569 และให้เห็นหมวดที่ระบบรองรับแต่ยังไม่พบงานจริง (`0 ครั้ง`) ในบางปี โดยไม่กระทบข้อมูลเคสเปิดค้างและเกณฑ์ Heatmap ช่วง `30D`/`90D`/`1Y`
+   - `src/components/SummaryCharts.tsx` (`StackedColumnChart`) และ `src/components/RepairAnalyticsPanel.tsx`: สลับ `รายเดือน` (12 เดือน ม.ค.–ธ.ค.) / `รายปี` (เทียบ YoY), กรองปีและประเภทที่พัก (`บ้านเดี่ยว`/`หอพัก`), สลับสีแท่ง (`ตามสถานะ/เร่งด่วน` หรือ `บ้านเดี่ยว/หอพัก`), และสลับมุมมองประเภทงานซ่อมระหว่าง `ทุกหมวดที่ระบบรองรับ (6 หมวด + หมวดเพิ่มเติมจริง)` กับ `เฉพาะที่ซ่อมจริง`
+   - วางใช้งานครบ 4 จุดตามบทบาท:
+     - `/executive` ([ExecutiveSummaryPage.tsx](apps/housing-mockup/src/pages/ExecutiveSummaryPage.tsx)): การ์ดสรุปย่อในโหมด `แบบการ์ด` + กราฟเต็มในโหมด `ดูเป็นกราฟ`
+     - `/executive/maintenance` ([PreventivePage.tsx](apps/housing-mockup/src/pages/PreventivePage.tsx)): แท็บใหม่ `กราฟสรุปสถิติงานซ่อม` (`?tab=analytics`) พร้อมคลิกเจาะต่อไปยังรายการซ่อมแบบ PDPA-safe
+     - `/admin` ([OverviewPage.tsx](apps/housing-mockup/src/pages/OverviewPage.tsx)): แสดงกราฟเต็มในโหมด `ดูเป็นกราฟ`
+     - `/admin/repairs` ([RepairQueuePage.tsx](apps/housing-mockup/src/pages/RepairQueuePage.tsx)): ปุ่ม `ดูกราฟสถิติ` แบบพับเก็บเป็นค่าเริ่มต้น เพื่อไม่ดันคิวงานซ่อมประจำวัน
+3. **ขอบเขตการทวนสอบ**
+   - Unit tests (`src/domain/repairAnalytics.test.ts` ร่วมกับ `npm test`: 7 ไฟล์ 41 เคส), `tsc --noEmit && vite build`, และ Headless Chrome CDP E2E (`1440×900`, `375×812`, Role Guard `RESIDENT`, PDPA `VIEWER`, และอัปเดตสดเมื่อส่งใบแจ้งซ่อมใหม่)
