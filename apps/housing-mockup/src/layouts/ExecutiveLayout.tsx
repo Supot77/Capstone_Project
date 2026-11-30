@@ -116,7 +116,7 @@ export const ExecutiveLayout: React.FC = () => {
   const isMapRoute = location.pathname === '/executive/map';
 
   return (
-    <div className={`flex flex-col bg-[#f6f7f9] ${isMapRoute ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-dvh'}`}>
+    <div className={`flex flex-col bg-[#f6f7f9] ${isMapRoute ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg focus:text-[#c8102e] font-semibold"
@@ -124,7 +124,7 @@ export const ExecutiveLayout: React.FC = () => {
         ข้ามไปยังเนื้อหาหลัก
       </a>
 
-      <header className="bg-white border-b border-slate-200 border-t-4 border-t-[#c8102e] sticky top-0 z-30">
+      <header className="bg-white border-b border-slate-200 border-t-4 border-t-[#c8102e] sticky top-0 z-30 shrink-0">
         <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-4">
           <div className="flex items-center gap-2.5 min-w-0 order-1">
             <button

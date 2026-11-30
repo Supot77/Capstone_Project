@@ -142,6 +142,8 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const [legendOpenMobile, setLegendOpenMobile] = useState(false);
   const [svgZoom, setSvgZoom] = useState(1);
+  const [svgPan, setSvgPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isDragging2D, setIsDragging2D] = useState(false);
 
   // Heatmap & Multi-Condition Filters
   const [heatTimeRange, setHeatTimeRange] = useState<HeatmapTimeRange>('ALL');
@@ -160,6 +162,17 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
 
   const map3DRef = useRef<VillageMap3DHandle | null>(null);
   const filterPopoverRef = useRef<HTMLDivElement>(null);
+  const stage2DRef = useRef<HTMLDivElement | null>(null);
+  const canvasCenter2DRef = useRef<HTMLDivElement | null>(null);
+  const drag2DRef = useRef<{
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  }>({ pointerId: null, startX: 0, startY: 0, originX: 0, originY: 0, moved: false });
+  const suppressUnitClick2DRef = useRef(false);
 
   // Major-repair toggle modal state
   const [majorModalOpen, setMajorModalOpen] = useState(false);
@@ -378,6 +391,43 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     return map;
   }, [buildingHeatSummary]);
 
+  const clampSvgPan = (x: number, y: number, zoom: number) => {
+    const rect = stage2DRef.current?.getBoundingClientRect();
+    const w = rect?.width ?? 1000;
+    const h = rect?.height ?? 680;
+    const maxX = Math.round(Math.max(360, w * 0.45 * zoom + 240 * Math.max(0, zoom - 1)));
+    const maxY = Math.round(Math.max(260, h * 0.42 * zoom + 200 * Math.max(0, zoom - 1)));
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y))
+    };
+  };
+
+  useEffect(() => {
+    const stageEl = stage2DRef.current;
+    if (viewMode !== '2D' || !stageEl) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      setSvgZoom((prevZoom) => {
+        const nextZoom = Math.max(0.75, Math.min(2.6, Math.round(prevZoom * factor * 100) / 100));
+        if (nextZoom === prevZoom) return prevZoom;
+        const centerRect = (canvasCenter2DRef.current ?? stageEl).getBoundingClientRect();
+        const cx = e.clientX - (centerRect.left + centerRect.width / 2);
+        const cy = e.clientY - (centerRect.top + centerRect.height / 2);
+        const ratio = nextZoom / prevZoom;
+        setSvgPan((prevPan) =>
+          clampSvgPan(cx - (cx - prevPan.x) * ratio, cy - (cy - prevPan.y) * ratio, nextZoom)
+        );
+        return nextZoom;
+      });
+    };
+
+    stageEl.addEventListener('wheel', onWheel, { passive: false });
+    return () => stageEl.removeEventListener('wheel', onWheel);
+  }, [viewMode, data]);
+
   if (!data) return null;
 
   const selectedUnit = data.units.find((u) => u.id === selectedId) ?? data.units[0];
@@ -521,6 +571,45 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     setSearchParams(next, { replace: true });
   };
 
+  const focus2DUnit = (unit: { svg: { x: number; y: number; w: number; h: number } }) => {
+    const wrapper = canvasCenter2DRef.current;
+    const cardW = wrapper?.firstElementChild?.getBoundingClientRect().width
+      ? wrapper.firstElementChild.getBoundingClientRect().width / Math.max(0.5, svgZoom)
+      : Math.min(960, (stage2DRef.current?.clientWidth ?? 960) - 48);
+    const cardH = (cardW * maxSvgY) / 1004;
+    const nextZoom = Math.max(svgZoom, 1.45);
+    const normX = 0.5 - (unit.svg.x + unit.svg.w / 2) / 1004;
+    const normY = 0.5 - (unit.svg.y + unit.svg.h / 2) / maxSvgY;
+    setSvgZoom(nextZoom);
+    setSvgPan(clampSvgPan(Math.round(normX * cardW * nextZoom), Math.round(normY * cardH * nextZoom), nextZoom));
+  };
+
+  const handleFloorFilterSelect = (preset: FloorCameraPreset) => {
+    setFloorFilter(preset);
+    if (viewMode !== '2D') return;
+    if (preset === 'ALL') {
+      setSvgZoom(1);
+      setSvgPan({ x: 0, y: 0 });
+      return;
+    }
+    const cardW = Math.min(960, (stage2DRef.current?.clientWidth ?? 960) - 48);
+    const cardH = (cardW * maxSvgY) / 1004;
+    const target =
+      preset === 'HOUSE'
+        ? { nx: 0.22, ny: 0.12, zoom: 1.32 }
+        : preset === 'D1_F2' || preset === 'D1_F1'
+          ? { nx: -0.26, ny: 0.2, zoom: 1.38 }
+          : { nx: -0.26, ny: -0.22, zoom: 1.38 };
+    setSvgZoom(target.zoom);
+    setSvgPan(
+      clampSvgPan(
+        Math.round(target.nx * cardW * target.zoom),
+        Math.round(target.ny * cardH * target.zoom),
+        target.zoom
+      )
+    );
+  };
+
   const handleClosePanel = () => {
     setPanelOpen(false);
     const next = new URLSearchParams(searchParams);
@@ -621,7 +710,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
 
   return (
     <div
-      className={`relative flex-1 w-full min-h-[calc(100dvh-5rem)] lg:min-h-0 lg:h-full overflow-hidden bg-[#e8eef5] ${
+      className={`relative flex-1 min-h-0 h-full w-full overflow-hidden bg-[#e8eef5] ${
         isListView ? 'flex flex-col' : ''
       }`}
     >
@@ -664,20 +753,82 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
 
         {viewMode === '2D' && (
           <div
-            className={`w-full h-full overflow-auto px-4 sm:px-6 pb-24 transition-[padding] duration-200 flex items-center justify-center ${
-              layerMode === 'HEATMAP' ? 'pt-[268px] sm:pt-40 lg:pt-32' : 'pt-44 sm:pt-28'
-            } ${panelOpen ? 'md:pl-[412px]' : ''}`}
+            ref={stage2DRef}
+            data-testid="map-2d-stage"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              drag2DRef.current = {
+                pointerId: e.pointerId,
+                startX: e.clientX,
+                startY: e.clientY,
+                originX: svgPan.x,
+                originY: svgPan.y,
+                moved: false
+              };
+            }}
+            onPointerMove={(e) => {
+              const d = drag2DRef.current;
+              if (d.pointerId !== e.pointerId) return;
+              const dx = e.clientX - d.startX;
+              const dy = e.clientY - d.startY;
+              if (!d.moved) {
+                if (Math.hypot(dx, dy) <= 5) return;
+                d.moved = true;
+                suppressUnitClick2DRef.current = true;
+                setIsDragging2D(true);
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {}
+              }
+              setSvgPan(clampSvgPan(d.originX + dx, d.originY + dy, svgZoom));
+            }}
+            onPointerUp={(e) => {
+              const d = drag2DRef.current;
+              if (d.pointerId !== e.pointerId) return;
+              const wasMoved = d.moved;
+              if (wasMoved) {
+                try {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                } catch {}
+              }
+              drag2DRef.current.pointerId = null;
+              drag2DRef.current.moved = false;
+              setIsDragging2D(false);
+              if (wasMoved) {
+                window.setTimeout(() => {
+                  suppressUnitClick2DRef.current = false;
+                }, 0);
+              }
+            }}
+            onPointerCancel={(e) => {
+              if (drag2DRef.current.pointerId !== e.pointerId) return;
+              drag2DRef.current.pointerId = null;
+              drag2DRef.current.moved = false;
+              setIsDragging2D(false);
+              suppressUnitClick2DRef.current = false;
+            }}
+            className={`relative w-full h-full overflow-hidden touch-none select-none px-3 sm:px-6 pb-20 transition-[padding] duration-200 flex items-center justify-center ${
+              layerMode === 'HEATMAP' ? 'pt-32 sm:pt-28' : 'pt-28 sm:pt-20'
+            } ${panelOpen ? 'md:pl-[412px]' : ''} ${isDragging2D ? 'cursor-grabbing' : 'cursor-grab'}`}
           >
-            <div
-              className="w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-3 sm:p-4 mx-auto transition-[max-width] duration-150"
-              style={{ maxWidth: `${Math.round(980 * svgZoom)}px` }}
-            >
-              <svg
-                viewBox={`0 0 1004 ${maxSvgY}`}
-                role="img"
-                aria-label={`แผนผัง 2 มิติ หมู่บ้านพักอาศัย SCG ทุ่งสง ${data.units.length} หน่วย`}
-                className="w-full min-w-[580px] h-auto select-none bg-[#f8fafc] rounded-xl border border-slate-200"
+            <div ref={canvasCenter2DRef} className="w-full max-w-[960px] flex items-center justify-center">
+              <div
+                data-testid="map-2d-canvas"
+                className="w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-2.5 sm:p-4 will-change-transform"
+                style={{
+                  transform: `translate3d(${svgPan.x}px, ${svgPan.y}px, 0) scale(${svgZoom})`,
+                  transformOrigin: 'center center',
+                  transition: isDragging2D ? 'none' : 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1)'
+                }}
               >
+                <svg
+                  viewBox={`0 0 1004 ${maxSvgY}`}
+                  role="img"
+                  aria-label={`แผนผัง 2 มิติ หมู่บ้านพักอาศัย SCG ทุ่งสง ${data.units.length} หน่วย`}
+                  className="w-full h-auto select-none bg-[#f8fafc] rounded-xl border border-slate-200"
+                >
                 <rect x="14" y="14" width="516" height="252" rx="12" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
                 <text x="28" y="39" fill="#0f172a" fontSize="13.5" fontWeight="700">
                   บ้านพักเดี่ยว — ซอย A &amp; ซอย B
@@ -795,7 +946,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                             : `${u.id} ${u.zone} ${OCCUPANCY_META[u.occupancyStatus].label} ${MAINTENANCE_META[u.maintenanceStatus].label}`
                           : undefined
                       }
-                      onClick={() => matched && handleSelectUnit(u.id)}
+                      onClick={() => !suppressUnitClick2DRef.current && matched && handleSelectUnit(u.id)}
                       onKeyDown={(e) => {
                         if (!matched) return;
                         if (e.key === 'Enter' || e.key === ' ') {
@@ -881,14 +1032,16 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                     </g>
                   );
                 })}
-              </svg>
+                </svg>
+              </div>
             </div>
           </div>
         )}
 
         {viewMode === 'LIST' && (
           <div
-            className={`w-full flex-1 overflow-y-auto custom-scroll px-4 sm:px-6 pt-3 pb-24 transition-[padding] duration-200 ${
+            data-testid="map-list-scroll"
+            className={`w-full flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scroll px-4 sm:px-6 pt-3 pb-28 sm:pb-24 transition-[padding] duration-200 ${
               panelOpen ? 'md:pl-[412px]' : ''
             }`}
             aria-label="มุมมองรายการที่พักแทนแผนผัง"
@@ -1285,7 +1438,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setFloorFilter(tab.id)}
+                    onClick={() => handleFloorFilterSelect(tab.id)}
                     className={`min-h-[44px] px-3.5 rounded-full text-xs sm:text-sm font-semibold border shadow-md whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
                         ? 'bg-[#c8102e] text-white border-[#c8102e]'
@@ -1509,7 +1662,10 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => map3DRef.current?.focusSelected(selectedUnit.id)}
+                  onClick={() => {
+                    if (viewMode === '3D') map3DRef.current?.focusSelected(selectedUnit.id);
+                    else if (viewMode === '2D') focus2DUnit(selectedUnit);
+                  }}
                   className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full bg-[#c8102e] text-white text-xs font-semibold hover:bg-[#a30d24] cursor-pointer"
                 >
                   <Crosshair className="w-4 h-4" aria-hidden="true" />
@@ -2011,13 +2167,25 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           LAYER 4: BOTTOM-RIGHT GOOGLE MAPS ZOOM & CAMERA STACK
          ============================================================ */}
       {viewMode !== 'LIST' && (
-        <div className="absolute bottom-3 right-3 z-20 pointer-events-auto flex flex-col gap-1.5">
+        <div className="absolute bottom-3 right-3 z-20 pointer-events-auto flex flex-col items-end gap-1.5">
+          {viewMode === '2D' && (
+            <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur border border-slate-200 shadow-md text-[11px] font-semibold text-slate-700 pointer-events-none">
+              <span>ลากเพื่อเลื่อน • ซูม {Math.round(svgZoom * 100)}%</span>
+            </div>
+          )}
           <div className="rounded-2xl bg-white shadow-lg border border-slate-200 p-1 flex flex-col gap-1">
             <button
               type="button"
               onClick={() => {
-                if (viewMode === '3D') map3DRef.current?.zoomIn();
-                else setSvgZoom((z) => Math.min(1.8, Math.round((z + 0.2) * 10) / 10));
+                if (viewMode === '3D') {
+                  map3DRef.current?.zoomIn();
+                } else {
+                  setSvgZoom((z) => {
+                    const nextZ = Math.min(2.6, Math.round((z + 0.25) * 100) / 100);
+                    setSvgPan((p) => clampSvgPan(p.x, p.y, nextZ));
+                    return nextZ;
+                  });
+                }
               }}
               aria-label="ขยายแผนผัง"
               className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
@@ -2027,8 +2195,15 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
             <button
               type="button"
               onClick={() => {
-                if (viewMode === '3D') map3DRef.current?.zoomOut();
-                else setSvgZoom((z) => Math.max(0.8, Math.round((z - 0.2) * 10) / 10));
+                if (viewMode === '3D') {
+                  map3DRef.current?.zoomOut();
+                } else {
+                  setSvgZoom((z) => {
+                    const nextZ = Math.max(0.75, Math.round((z - 0.25) * 100) / 100);
+                    setSvgPan((p) => clampSvgPan(p.x, p.y, nextZ));
+                    return nextZ;
+                  });
+                }
               }}
               aria-label="ย่อแผนผัง"
               className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
@@ -2036,33 +2211,36 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
               <Minus className="w-4 h-4" aria-hidden="true" />
             </button>
             {viewMode === '3D' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => map3DRef.current?.topDown()}
-                  aria-label="มุมมองด้านบน"
-                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
-                >
-                  <Compass className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPanelOpen(true);
-                    map3DRef.current?.focusSelected(selectedUnit.id);
-                  }}
-                  aria-label="ซูมไปห้องที่เลือก"
-                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
-                >
-                  <Crosshair className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => map3DRef.current?.topDown()}
+                aria-label="มุมมองด้านบน"
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
+              >
+                <Compass className="w-4 h-4" aria-hidden="true" />
+              </button>
             )}
             <button
               type="button"
               onClick={() => {
-                if (viewMode === '3D') map3DRef.current?.resetView();
-                else setSvgZoom(1);
+                setPanelOpen(true);
+                if (viewMode === '3D') map3DRef.current?.focusSelected(selectedUnit.id);
+                else focus2DUnit(selectedUnit);
+              }}
+              aria-label="ซูมไปห้องที่เลือก"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
+            >
+              <Crosshair className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (viewMode === '3D') {
+                  map3DRef.current?.resetView();
+                } else {
+                  setSvgZoom(1);
+                  setSvgPan({ x: 0, y: 0 });
+                }
               }}
               aria-label="รีเซ็ตมุมกล้อง"
               className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-slate-800 hover:bg-slate-100 cursor-pointer"
