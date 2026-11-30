@@ -1323,3 +1323,6 @@ export function computeBuildingRepairSummary(
     })
     .sort((a, b) => b.totalRepairs - a.totalRepairs || a.building.localeCompare(b.building, 'th'));
 }
+
+
+export * from './repairAnalytics';

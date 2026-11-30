@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  BarChart3,
   CheckCircle2,
   ChevronDown,
+  ChevronUp,
   ClipboardEdit,
   Play,
   Plus,
   Search,
   SlidersHorizontal
 } from 'lucide-react';
-import { RESIDENT_DEMO_UNIT_ID, sortRepairsByPriority } from '../domain/housingRules';
+import { RESIDENT_DEMO_UNIT_ID, THAI_MONTH_META, sortRepairsByPriority } from '../domain/housingRules';
 import { REPAIR_CATEGORIES, REPAIR_LOCATIONS } from '../domain/nlpSimulator';
 import { REPAIR_STATUS_META, URGENCY_META, formatThaiDateTime } from '../domain/formatters';
 import type { RepairStatus, RepairTicket, RepairUrgency } from '../domain/types';
@@ -18,6 +20,7 @@ import { RepairStatusBadge, UrgencyBadge } from '../components/StatusBadges';
 import { RepairStepper } from '../components/RepairStepper';
 import { AccessibleModal } from '../components/AccessibleModal';
 import { FilterChipsBar, type ActiveFilterChip } from '../components/FilterChipsBar';
+import { RepairAnalyticsPanel } from '../components/RepairAnalyticsPanel';
 
 type StatusFilter = 'ALL' | 'OPEN' | 'HAZARDOUS' | RepairStatus;
 type SourceFilter = 'ALL' | 'AI' | 'EDITED' | 'MANUAL';
@@ -49,19 +52,25 @@ export const RepairQueuePage: React.FC<{
 
   const paramFilter = searchParams.get('filter') as StatusFilter | null;
   const paramTicket = searchParams.get('ticket');
+  const paramCat = searchParams.get('cat');
+  const paramFrom = searchParams.get('from');
+  const paramTo = searchParams.get('to');
+  const paramMonth = searchParams.get('month');
 
   // All multi-condition filters
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(paramFilter || 'ALL');
-  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>(paramCat || 'ALL');
   const [urgencyFilter, setUrgencyFilter] = useState<'ALL' | RepairUrgency>('ALL');
   const [locationFilter, setLocationFilter] = useState<string>('ALL');
   const [buildingFilter, setBuildingFilter] = useState<string>('ALL');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('ALL');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [dateFrom, setDateFrom] = useState(paramFrom || '');
+  const [dateTo, setDateTo] = useState(paramTo || '');
+  const [monthFilter, setMonthFilter] = useState<string>(paramMonth || 'ALL');
   const [sortMode, setSortMode] = useState<SortMode>('PRIORITY');
   const [searchText, setSearchText] = useState('');
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
 
   // Status Update Modal (Admin only)
   const [editTicket, setEditTicket] = useState<RepairTicket | null>(null);
@@ -86,6 +95,7 @@ export const RepairQueuePage: React.FC<{
     setSourceFilter('ALL');
     setDateFrom('');
     setDateTo('');
+    setMonthFilter('ALL');
     setSortMode('PRIORITY');
     setSearchText('');
   };
@@ -97,10 +107,24 @@ export const RepairQueuePage: React.FC<{
         const el = document.getElementById(`ticket-card-${paramTicket}`);
         el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 120);
-    } else if (paramFilter && FILTER_TABS.some((t) => t.id === paramFilter)) {
+      return;
+    }
+    if (paramFilter && FILTER_TABS.some((t) => t.id === paramFilter)) {
       setStatusFilter(paramFilter);
     }
-  }, [paramFilter, paramTicket]);
+    if (paramCat !== null) {
+      setCategoryFilter(paramCat || 'ALL');
+    }
+    if (paramFrom !== null) {
+      setDateFrom(paramFrom);
+    }
+    if (paramTo !== null) {
+      setDateTo(paramTo);
+    }
+    if (paramMonth !== null) {
+      setMonthFilter(paramMonth || 'ALL');
+    }
+  }, [paramFilter, paramTicket, paramCat, paramFrom, paramTo, paramMonth]);
 
   const unitBuildingMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -162,6 +186,7 @@ export const RepairQueuePage: React.FC<{
       const day = String(r.createdAt).slice(0, 10);
       if (dateFrom && day < dateFrom) return false;
       if (dateTo && day > dateTo) return false;
+      if (monthFilter !== 'ALL' && String(r.createdAt).slice(5, 7) !== monthFilter) return false;
 
       if (!q) return true;
       const matchReporter =
@@ -195,6 +220,7 @@ export const RepairQueuePage: React.FC<{
     dateTo,
     sortMode,
     searchText,
+    monthFilter,
     unitBuildingMap,
     scope
   ]);
@@ -211,6 +237,7 @@ export const RepairQueuePage: React.FC<{
     sourceFilter !== 'ALL',
     Boolean(dateFrom),
     Boolean(dateTo),
+    monthFilter !== 'ALL',
     sortMode !== 'PRIORITY'
   ].filter(Boolean).length;
 
@@ -252,6 +279,14 @@ export const RepairQueuePage: React.FC<{
   }
   if (dateTo) {
     activeChips.push({ key: 'to', label: `ถึง: ${dateTo}`, onRemove: () => setDateTo('') });
+  }
+  if (monthFilter !== 'ALL') {
+    const mMeta = THAI_MONTH_META.find((m) => m.monthKey === monthFilter);
+    activeChips.push({
+      key: 'mon',
+      label: `เดือน: ${mMeta ? mMeta.fullLabel : monthFilter}`,
+      onRemove: () => setMonthFilter('ALL')
+    });
   }
   if (sortMode !== 'PRIORITY') {
     activeChips.push({
@@ -322,15 +357,73 @@ export const RepairQueuePage: React.FC<{
           </h1>
 
           {(isAdmin || isResident) && (
-            <button
-              type="button"
-              onClick={() => navigate(isResident ? '/resident/repair-new' : '/admin/repairs/new')}
-              className="btn-primary text-sm"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>{isResident ? 'แจ้งซ่อมใหม่' : 'รับแจ้งซ่อมใหม่'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {isAdmin && (
+                <button
+                  type="button"
+                  aria-expanded={showAnalytics}
+                  aria-controls="admin-repair-analytics-panel"
+                  onClick={() => setShowAnalytics((v) => !v)}
+                  className="btn-secondary text-sm min-h-[44px]"
+                >
+                  <BarChart3 className="w-4 h-4" aria-hidden="true" />
+                  <span>{showAnalytics ? 'ซ่อนกราฟสถิติ' : 'ดูกราฟสถิติ'}</span>
+                  {showAnalytics ? (
+                    <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate(isResident ? '/resident/repair-new' : '/admin/repairs/new')}
+                className="btn-primary text-sm min-h-[44px]"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>{isResident ? 'แจ้งซ่อมใหม่' : 'รับแจ้งซ่อมใหม่'}</span>
+              </button>
+            </div>
           )}
+        </div>
+      )}
+
+      {isAdmin && showAnalytics && (
+        <div id="admin-repair-analytics-panel">
+          <RepairAnalyticsPanel
+            repairs={baseRepairs}
+            units={data.units}
+            compact
+            onInspectCategory={(cat, yr) => {
+              setStatusFilter('ALL');
+              setCategoryFilter(cat);
+              setMonthFilter('ALL');
+              if (yr !== 'ALL') {
+                setDateFrom(`${yr}-01-01`);
+                setDateTo(`${yr}-12-31`);
+              } else {
+                setDateFrom('');
+                setDateTo('');
+              }
+              showToast(`กรองรายการงานซ่อมหมวด "${cat}" แล้ว`, 'info');
+            }}
+            onInspectMonth={(yr, monthKey) => {
+              setStatusFilter('ALL');
+              setCategoryFilter('ALL');
+              if (yr !== 'ALL') {
+                const lastDay = new Date(Number(yr), Number(monthKey), 0).getDate();
+                setDateFrom(`${yr}-${monthKey}-01`);
+                setDateTo(`${yr}-${monthKey}-${String(lastDay).padStart(2, '0')}`);
+                setMonthFilter('ALL');
+              } else {
+                setDateFrom('');
+                setDateTo('');
+                setMonthFilter(monthKey);
+              }
+              const mLabel = THAI_MONTH_META.find((m) => m.monthKey === monthKey)?.fullLabel ?? monthKey;
+              showToast(`กรองรายการงานซ่อมเดือน${mLabel}แล้ว`, 'info');
+            }}
+          />
         </div>
       )}
 

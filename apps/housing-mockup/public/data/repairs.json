@@ -1275,5 +1275,353 @@
         "note": "เปลี่ยนสายน้ำดีสแตนเลสถักเส้นใหม่เรียบร้อย"
       }
     ]
+  },
+  {
+    "id": "REP-044",
+    "unitId": "B-101",
+    "reporterName": "นายประสิทธิ์ ใจมั่น",
+    "category": "ไฟฟ้า",
+    "locationInUnit": "ห้องพักทั่วไป",
+    "urgency": "URGENT",
+    "status": "COMPLETED",
+    "rawText": "เบรกเกอร์ย่อยไฟแสงสว่างบ้าน B-101 ตัดบ่อยช่วงค่ำครับ",
+    "maskedText": "เบรกเกอร์ย่อยไฟแสงสว่างบ้าน B-101 ตัดบ่อยช่วงค่ำครับ",
+    "summary": "เบรกเกอร์ย่อยวงจรไฟแสงสว่างทริปซ้ำช่วงใช้งาน",
+    "aiOriginal": {
+      "category": "ไฟฟ้า",
+      "locationInUnit": "ห้องพักทั่วไป",
+      "urgency": "URGENT",
+      "summary": "เบรกเกอร์ย่อยตัดบ่อย"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2024-02-14T18:30:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2024-02-15T10:15:00",
+        "note": "เปลี่ยนลูกเซอร์กิต 16A ใหม่และตรวจขันจุดต่อ"
+      }
+    ]
+  },
+  {
+    "id": "REP-045",
+    "unitId": "D2-101",
+    "reporterName": "นางสาวกานดา ศรีทอง",
+    "category": "ประปา",
+    "locationInUnit": "ห้องน้ำ",
+    "urgency": "NORMAL",
+    "status": "COMPLETED",
+    "rawText": "ฝักบัวห้องน้ำหอ 2 ห้อง D2-101 สายแตกน้ำพุ่งออกด้านข้างค่ะ",
+    "maskedText": "ฝักบัวห้องน้ำหอ 2 ห้อง D2-101 สายแตกน้ำพุ่งออกด้านข้างค่ะ",
+    "summary": "สายฝักบัวชำระแตกชำรุด น้ำรั่วซึมข้างหัวต่อ",
+    "aiOriginal": {
+      "category": "ประปา",
+      "locationInUnit": "ห้องน้ำ",
+      "urgency": "NORMAL",
+      "summary": "สายฝักบัวแตกซึม"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2024-03-21T09:10:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2024-03-21T15:30:00",
+        "note": "เปลี่ยนชุดสายฝักบัวพร้อมปะเก็นยางใหม่"
+      }
+    ]
+  },
+  {
+    "id": "REP-046",
+    "unitId": "A-101",
+    "reporterName": "นายวรวิทย์ สมหมาย",
+    "category": "เครื่องปรับอากาศ",
+    "locationInUnit": "ห้องนอน",
+    "urgency": "NORMAL",
+    "status": "COMPLETED",
+    "rawText": "แอร์ห้องนอนบ้าน A-101 มีเสียงสั่นและไม่ค่อยเย็นครับ",
+    "maskedText": "แอร์ห้องนอนบ้าน A-101 มีเสียงสั่นและไม่ค่อยเย็นครับ",
+    "summary": "เครื่องปรับอากาศห้องนอนฝุ่นอุดตันและพัดลมสั่น",
+    "aiOriginal": {
+      "category": "เครื่องปรับอากาศ",
+      "locationInUnit": "ห้องนอน",
+      "urgency": "NORMAL",
+      "summary": "แอร์เสียงสั่นไม่เย็น"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2024-05-08T13:45:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2024-05-09T11:00:00",
+        "note": "ล้างทำความสะอาดคอยล์เย็นและยึดฐานยางคอยล์ร้อน"
+      }
+    ]
+  },
+  {
+    "id": "REP-047",
+    "unitId": "B-103",
+    "reporterName": "นางสาวมนัสวี แสงดี",
+    "category": "ประปา",
+    "locationInUnit": "ห้องครัว",
+    "urgency": "URGENT",
+    "status": "COMPLETED",
+    "rawText": "ท่อน้ำทิ้งใต้อ่างล้างจานบ้าน B-103 หลุดน้ำนองพื้นครัวค่ะ",
+    "maskedText": "ท่อน้ำทิ้งใต้อ่างล้างจานบ้าน B-103 หลุดน้ำนองพื้นครัวค่ะ",
+    "summary": "ท่อน้ำทิ้งซิงค์ครัวหลุดข้อต่อทำให้น้ำรั่วขัง",
+    "aiOriginal": {
+      "category": "ประปา",
+      "locationInUnit": "ห้องครัว",
+      "urgency": "URGENT",
+      "summary": "ท่อซิงค์ครัวหลุดน้ำนอง"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2024-07-19T08:20:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2024-07-19T14:00:00",
+        "note": "เปลี่ยนข้อต่อกระปุกดักกลิ่นและขันแน่นพร้อมซีล"
+      }
+    ]
+  },
+  {
+    "id": "REP-048",
+    "unitId": "D2-102",
+    "reporterName": "ผู้พักเดิมก่อนย้ายออก",
+    "category": "โครงสร้าง/ประตูหน้าต่าง",
+    "locationInUnit": "ประตู/หน้าต่าง",
+    "urgency": "NORMAL",
+    "status": "COMPLETED",
+    "rawText": "มุ้งลวดหน้าต่างห้อง D2-102 ฉีกขาดเป็นรูเล็ก",
+    "maskedText": "มุ้งลวดหน้าต่างห้อง D2-102 ฉีกขาดเป็นรูเล็ก",
+    "summary": "ตาข่ายมุ้งลวดบานหน้าต่างฉีกขาดตามมุมกรอบ",
+    "aiOriginal": {
+      "category": "โครงสร้าง/ประตูหน้าต่าง",
+      "locationInUnit": "ประตู/หน้าต่าง",
+      "urgency": "NORMAL",
+      "summary": "มุ้งลวดหน้าต่างขาด"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2024-08-11T16:10:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2024-08-12T10:30:00",
+        "note": "เปลี่ยนแผ่นมุ้งลวดไฟเบอร์ใหม่ทั้งบาน"
+      }
+    ]
+  },
+  {
+    "id": "REP-049",
+    "unitId": "A-103",
+    "reporterName": "นายสุรศักดิ์ พิมพ์ทอง",
+    "category": "ประปา",
+    "locationInUnit": "ระเบียง/บริเวณรอบบ้าน",
+    "urgency": "NORMAL",
+    "status": "COMPLETED",
+    "rawText": "ก๊อกน้ำสนามหน้าบ้าน A-103 ปิดไม่สนิทมีน้ำหยดตลอดเวลาครับ",
+    "maskedText": "ก๊อกน้ำสนามหน้าบ้าน A-103 ปิดไม่สนิทมีน้ำหยดตลอดเวลาครับ",
+    "summary": "วาล์วก๊อกสนามหน้าบ้านสึกปิดน้ำไม่สนิท",
+    "aiOriginal": {
+      "category": "ประปา",
+      "locationInUnit": "ระเบียง/บริเวณรอบบ้าน",
+      "urgency": "NORMAL",
+      "summary": "ก๊อกสนามหน้าบ้านหยด"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2024-09-25T11:40:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2024-09-25T16:20:00",
+        "note": "เปลี่ยนก๊อกบอลวาล์วทองเหลืองตัวใหม่"
+      }
+    ]
+  },
+  {
+    "id": "REP-050",
+    "unitId": "B-104",
+    "reporterName": "ผู้พักเดิมก่อนย้ายออก",
+    "category": "เครื่องปรับอากาศ",
+    "locationInUnit": "ห้องนอน",
+    "urgency": "NORMAL",
+    "status": "COMPLETED",
+    "rawText": "รีโมทแอร์บ้าน B-104 กดสั่งปรับอุณหภูมิไม่ติดและท่อน้ำทิ้งมีหยดซึม",
+    "maskedText": "รีโมทแอร์บ้าน B-104 กดสั่งปรับอุณหภูมิไม่ติดและท่อน้ำทิ้งมีหยดซึม",
+    "summary": "ตัวรับสัญญาณรีโมทแอร์ขัดข้องร่วมกับท่อน้ำทิ้งอุดตัน",
+    "aiOriginal": {
+      "category": "เครื่องปรับอากาศ",
+      "locationInUnit": "ห้องนอน",
+      "urgency": "NORMAL",
+      "summary": "แอร์รีโมทไม่ติดและน้ำซึม"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2024-11-06T15:05:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2024-11-07T13:15:00",
+        "note": "เป่าไล่ท่อน้ำทิ้งและเปลี่ยนถ่าน/รีโมททดสอบ"
+      }
+    ]
+  },
+  {
+    "id": "REP-051",
+    "unitId": "D2-202",
+    "reporterName": "นางสาวณัฐธิดา จันทร์แก้ว",
+    "category": "ไฟฟ้า",
+    "locationInUnit": "ห้องพักทั่วไป",
+    "urgency": "NORMAL",
+    "status": "COMPLETED",
+    "rawText": "หลอดไฟเพดานห้อง D2-202 กระพริบติดๆ ดับๆ ค่ะ",
+    "maskedText": "หลอดไฟเพดานห้อง D2-202 กระพริบติดๆ ดับๆ ค่ะ",
+    "summary": "ชุดหลอดไฟ LED เพดานเสื่อมสภาพมีอาการกระพริบ",
+    "aiOriginal": {
+      "category": "ไฟฟ้า",
+      "locationInUnit": "ห้องพักทั่วไป",
+      "urgency": "NORMAL",
+      "summary": "หลอดไฟเพดานกระพริบ"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2024-12-12T17:20:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2024-12-13T09:40:00",
+        "note": "เปลี่ยนโคมหลอด LED ชุดใหม่เรียบร้อย"
+      }
+    ]
+  },
+  {
+    "id": "REP-052",
+    "unitId": "A-103",
+    "reporterName": "นายสุรศักดิ์ พิมพ์ทอง",
+    "category": "ไฟฟ้า",
+    "locationInUnit": "ระเบียง/บริเวณรอบบ้าน",
+    "urgency": "URGENT",
+    "status": "COMPLETED",
+    "rawText": "โคมไฟรั้วหน้าบ้าน A-103 น้ำเข้าขั้วไฟทำให้ดับทั้งแผงหน้าบ้าน",
+    "maskedText": "โคมไฟรั้วหน้าบ้าน A-103 น้ำเข้าขั้วไฟทำให้ดับทั้งแผงหน้าบ้าน",
+    "summary": "ขั้วโคมไฟรั้วหน้าบ้านชื้นจากน้ำฝนทำให้วงจรนอกบ้านตัด",
+    "aiOriginal": {
+      "category": "ไฟฟ้า",
+      "locationInUnit": "ระเบียง/บริเวณรอบบ้าน",
+      "urgency": "URGENT",
+      "summary": "โคมไฟรั้วชื้นไฟดับ"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2025-01-18T19:00:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2025-01-19T10:20:00",
+        "note": "เปลี่ยนโคมกันน้ำ IP65 และเทปกันชื้นจุดต่อสาย"
+      }
+    ]
+  },
+  {
+    "id": "REP-053",
+    "unitId": "B-103",
+    "reporterName": "นางสาวมนัสวี แสงดี",
+    "category": "เครื่องปรับอากาศ",
+    "locationInUnit": "ห้องนอน",
+    "urgency": "NORMAL",
+    "status": "COMPLETED",
+    "rawText": "แอร์บ้าน B-103 ทำงานตัดไวและห้องไม่เย็นเท่าเดิมค่ะ",
+    "maskedText": "แอร์บ้าน B-103 ทำงานตัดไวและห้องไม่เย็นเท่าเดิมค่ะ",
+    "summary": "แคปรันคอมเพรสเซอร์แอร์เสื่อมค่าทำให้ตัดไว",
+    "aiOriginal": {
+      "category": "เครื่องปรับอากาศ",
+      "locationInUnit": "ห้องนอน",
+      "urgency": "NORMAL",
+      "summary": "แอร์ตัดไวไม่เย็น"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2025-03-24T14:35:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2025-03-25T11:10:00",
+        "note": "เปลี่ยนคาปาซิเตอร์และเช็กแรงดันน้ำยา"
+      }
+    ]
+  },
+  {
+    "id": "REP-054",
+    "unitId": "D2-102",
+    "reporterName": "ผู้พักเดิมก่อนย้ายออก",
+    "category": "ประปา",
+    "locationInUnit": "ห้องน้ำ",
+    "urgency": "NORMAL",
+    "status": "COMPLETED",
+    "rawText": "ท่อระบายน้ำพื้นห้องน้ำ D2-102 ระบายช้ามีน้ำขังหลังอาบน้ำ",
+    "maskedText": "ท่อระบายน้ำพื้นห้องน้ำ D2-102 ระบายช้ามีน้ำขังหลังอาบน้ำ",
+    "summary": "ท่อระบายน้ำพื้นห้องน้ำอุดตันจากคราบสะสม",
+    "aiOriginal": {
+      "category": "ประปา",
+      "locationInUnit": "ห้องน้ำ",
+      "urgency": "NORMAL",
+      "summary": "ท่อระบายน้ำห้องน้ำอุดตัน"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2025-04-16T08:50:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2025-04-16T13:40:00",
+        "note": "ทะลวงท่อระบายและล้างตะแกรงกันกลิ่น"
+      }
+    ]
+  },
+  {
+    "id": "REP-055",
+    "unitId": "B-104",
+    "reporterName": "นายทวีศักดิ์ ยศดี",
+    "category": "ไฟฟ้า",
+    "locationInUnit": "ห้องครัว",
+    "urgency": "URGENT",
+    "status": "COMPLETED",
+    "rawText": "เต้ารับหม้อหุงข้าวบ้าน B-104 หน้ากากหลวมมีเสียงอาร์คเบาๆ ครับ",
+    "maskedText": "เต้ารับหม้อหุงข้าวบ้าน B-104 หน้ากากหลวมมีเสียงอาร์คเบาๆ ครับ",
+    "summary": "เต้ารับผนังห้องครัวหน้าสัมผัสหลวมเกิดเสียงสปาร์คเล็กน้อย",
+    "aiOriginal": {
+      "category": "ไฟฟ้า",
+      "locationInUnit": "ห้องครัว",
+      "urgency": "URGENT",
+      "summary": "เต้ารับครัวหลวม"
+    },
+    "userEdited": false,
+    "holdReason": "",
+    "createdAt": "2025-11-10T10:15:00",
+    "history": [
+      {
+        "status": "COMPLETED",
+        "by": "เจ้าหน้าที่ผู้ดูแลบ้านพัก",
+        "at": "2025-11-10T14:50:00",
+        "note": "เปลี่ยนเต้ารับกราวด์คู่ใหม่และขันสกรูสายแน่น"
+      }
+    ]
   }
 ]

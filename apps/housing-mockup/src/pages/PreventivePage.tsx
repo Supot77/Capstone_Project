@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  BarChart3,
   CalendarClock,
   CheckCircle2,
   ChevronDown,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   NOTIFICATION_EVENT_MATRIX,
+  buildRepairInspectUrl,
   calculateNextDueDate,
   getInspectionDueStatus
 } from '../domain/housingRules';
@@ -20,6 +22,7 @@ import { useHousing } from '../context/HousingContext';
 import { AccessibleModal } from '../components/AccessibleModal';
 import { FilterChipsBar, type ActiveFilterChip } from '../components/FilterChipsBar';
 import { NotificationChannelBadge } from '../components/StatusBadges';
+import { RepairAnalyticsPanel } from '../components/RepairAnalyticsPanel';
 import { RepairQueuePage } from './RepairQueuePage';
 
 const DUE_RANK: Record<'OVERDUE' | 'DUE_SOON' | 'OK', number> = {
@@ -747,15 +750,23 @@ export const PreventivePage: React.FC<{
 };
 
 export const ExecutiveMaintenancePage: React.FC = () => {
+  const { data } = useHousing();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const paramIns = searchParams.get('ins');
   const paramTicket = searchParams.get('ticket');
-  const [tab, setTab] = useState<'repairs' | 'preventive'>(paramIns ? 'preventive' : 'repairs');
+  const paramTab = searchParams.get('tab');
+  const [tab, setTab] = useState<'analytics' | 'repairs' | 'preventive'>(
+    paramIns ? 'preventive' : paramTab === 'analytics' ? 'analytics' : 'repairs'
+  );
 
   useEffect(() => {
     if (paramIns) setTab('preventive');
-    else if (paramTicket) setTab('repairs');
-  }, [paramIns, paramTicket]);
+    else if (paramTab === 'analytics') setTab('analytics');
+    else if (paramTicket || searchParams.get('cat') || searchParams.get('from') || searchParams.get('month')) {
+      setTab('repairs');
+    }
+  }, [paramIns, paramTicket, paramTab, searchParams]);
 
   return (
     <div className="space-y-5">
@@ -767,7 +778,7 @@ export const ExecutiveMaintenancePage: React.FC = () => {
           role="tab"
           aria-selected={tab === 'repairs'}
           onClick={() => setTab('repairs')}
-          className={`tab-pill ${tab === 'repairs' ? 'is-active' : ''}`}
+          className={`tab-pill min-h-[44px] ${tab === 'repairs' ? 'is-active' : ''}`}
         >
           <Wrench className="w-4 h-4" aria-hidden="true" />
           <span>รายการงานซ่อม</span>
@@ -775,16 +786,40 @@ export const ExecutiveMaintenancePage: React.FC = () => {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === 'analytics'}
+          onClick={() => setTab('analytics')}
+          className={`tab-pill min-h-[44px] ${tab === 'analytics' ? 'is-active' : ''}`}
+        >
+          <BarChart3 className="w-4 h-4" aria-hidden="true" />
+          <span>กราฟสรุปสถิติงานซ่อม</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === 'preventive'}
           onClick={() => setTab('preventive')}
-          className={`tab-pill ${tab === 'preventive' ? 'is-active' : ''}`}
+          className={`tab-pill min-h-[44px] ${tab === 'preventive' ? 'is-active' : ''}`}
         >
           <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
           <span>ตรวจตามรอบและอีเมล</span>
         </button>
       </div>
 
-      {tab === 'repairs' ? (
+      {tab === 'analytics' && data ? (
+        <RepairAnalyticsPanel
+          repairs={data.repairs}
+          units={data.units}
+          readOnly
+          onInspectCategory={(cat, yr) => {
+            setTab('repairs');
+            navigate(buildRepairInspectUrl('/executive/maintenance', { category: cat, year: yr }));
+          }}
+          onInspectMonth={(yr, monthKey) => {
+            setTab('repairs');
+            navigate(buildRepairInspectUrl('/executive/maintenance', { year: yr, monthKey }));
+          }}
+        />
+      ) : tab === 'repairs' ? (
         <RepairQueuePage scope="executive" embedded />
       ) : (
         <PreventivePage readOnly embedded />

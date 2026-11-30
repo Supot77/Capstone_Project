@@ -2,8 +2,12 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, BarChart3, Box, Flame, LayoutGrid, Printer } from 'lucide-react';
 import {
+  buildRepairInspectUrl,
   computeBuildingRepairSummary,
   computeDepartmentUsage,
+  computeRepairCategoryBreakdown,
+  computeRepairMonthlyBreakdown,
+  computeRepairYearlyBreakdown,
   getInspectionDueStatus,
   sortRepairsByPriority
 } from '../domain/housingRules';
@@ -11,6 +15,7 @@ import { useHousing } from '../context/HousingContext';
 import { UrgencyBadge } from '../components/StatusBadges';
 import { ProgressBar, ProgressRing } from '../components/ProgressIndicators';
 import { DonutChart, HorizontalBarChart, VerticalColumnChart } from '../components/SummaryCharts';
+import { RepairAnalyticsPanel } from '../components/RepairAnalyticsPanel';
 
 export const ExecutiveSummaryPage: React.FC = () => {
   const { data, referenceDate } = useHousing();
@@ -208,6 +213,20 @@ export const ExecutiveSummaryPage: React.FC = () => {
               }))}
             />
           </section>
+
+          <div className="lg:col-span-2">
+            <RepairAnalyticsPanel
+              repairs={data.repairs}
+              units={data.units}
+              readOnly
+              onInspectCategory={(cat, yr) =>
+                navigate(buildRepairInspectUrl('/executive/maintenance', { category: cat, year: yr }))
+              }
+              onInspectMonth={(yr, monthKey) =>
+                navigate(buildRepairInspectUrl('/executive/maintenance', { year: yr, monthKey }))
+              }
+            />
+          </div>
         </div>
       ) : (
         /* EXECUTIVE BENTO GRID (DEFAULT) */
@@ -414,6 +433,95 @@ export const ExecutiveSummaryPage: React.FC = () => {
                 );
               })}
             </div>
+          </section>
+
+          {/* สรุปย่องานซ่อมรายเดือน / รายปี และประเภทงานซ่อม (พร้อมปุ่มลัดไปหน้ากราฟละเอียด) */}
+          <section className="app-card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  แนวโน้มงานซ่อมรายปี รายเดือน และแยกตามประเภท
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  ข้อมูลรวมเชิงสถิติทั้งหมด {data.repairs.length} รายการ (ไม่แสดงข้อมูลส่วนบุคคลตาม PDPA)
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 no-print">
+                <button
+                  type="button"
+                  onClick={() => setSummaryLayout('chart')}
+                  className="btn-secondary text-xs sm:text-sm min-h-[44px]"
+                >
+                  <BarChart3 className="w-4 h-4" aria-hidden="true" />
+                  <span>ดูในโหมดกราฟ</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/executive/maintenance?tab=analytics')}
+                  className="btn-primary text-xs sm:text-sm min-h-[44px]"
+                >
+                  <span>เปิดกราฟสถิติละเอียด</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {(() => {
+              const yearlyStats = computeRepairYearlyBreakdown(data.repairs, data.units);
+              const latestYear = yearlyStats[yearlyStats.length - 1];
+              const latestMonths = latestYear
+                ? computeRepairMonthlyBreakdown(data.repairs, data.units, { year: latestYear.year })
+                : [];
+              const peakMonth = latestMonths.reduce(
+                (best, cur) => (cur.total > best.total ? cur : best),
+                latestMonths[0]
+              );
+              const catAll = computeRepairCategoryBreakdown(data.repairs, data.units);
+              const topCat = catAll.categories[0];
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
+                    <div className="text-xs font-semibold text-slate-600">
+                      เปรียบเทียบรายปี (
+                      {yearlyStats.length > 1
+                        ? `${yearlyStats[0].thaiYear}–${latestYear.thaiYear}`
+                        : latestYear?.thaiYear ?? '-'}
+                      )
+                    </div>
+                    <div className="text-xl font-bold text-slate-900 tabular-nums">
+                      {latestYear ? `${latestYear.thaiYear}: ${latestYear.total} งาน` : '-'}
+                    </div>
+                    <div className="text-xs text-slate-600">
+                      {yearlyStats.map((y) => `พ.ศ. ${y.thaiYear}: ${y.total}`).join(' • ')}
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
+                    <div className="text-xs font-semibold text-slate-600">
+                      เดือนที่ซ่อมสูงสุด ({latestYear ? `ปี ${latestYear.thaiYear}` : ''})
+                    </div>
+                    <div className="text-xl font-bold text-[#991b1b] tabular-nums">
+                      {peakMonth ? `${peakMonth.fullLabel} (${peakMonth.total} งาน)` : '-'}
+                    </div>
+                    <div className="text-xs text-slate-600">
+                      บ้านเดี่ยว {peakMonth?.houseCount ?? 0} • หอพัก {peakMonth?.dormCount ?? 0}
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
+                    <div className="text-xs font-semibold text-slate-600">
+                      หมวดที่ระบบรองรับและพบจริงทั้งหมด
+                    </div>
+                    <div className="text-xl font-bold text-slate-900 tabular-nums">
+                      {topCat ? `${topCat.category} (${topCat.total} ครั้ง)` : '-'}
+                    </div>
+                    <div className="text-xs text-slate-600">
+                      พบซ่อมจริง {catAll.supportedWithRepairsCount}/{catAll.supportedTotal} หมวดที่ระบบรองรับ
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </section>
 
           {/* สรุปคำร้องที่พักแบบดูอย่างเดียว (ซ่อนชื่อผู้พัก) */}

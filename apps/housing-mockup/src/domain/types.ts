@@ -394,3 +394,47 @@ export interface BuildingRepairFrequencyStat {
   topCategory: string | null;
   tier: HeatmapTierMeta;
 }
+
+
+export type AnalyticsUnitTypeFilter = 'ALL' | 'HOUSE' | 'DORM';
+
+export interface RepairBreakdownCounts {
+  total: number;
+  open: number;
+  completed: number;
+  hazardous: number;
+  urgent: number;
+  normalOpen: number;
+  houseCount: number;
+  dormCount: number;
+}
+
+export interface RepairMonthlyBucket extends RepairBreakdownCounts {
+  monthIndex: number; // 1..12
+  monthKey: string; // '01'..'12'
+  shortLabel: string; // 'ม.ค.'..'ธ.ค.'
+  fullLabel: string; // 'มกราคม'..'ธันวาคม'
+}
+
+export interface RepairYearlyBucket extends RepairBreakdownCounts {
+  year: string;
+  thaiYear: string;
+  yoyDeltaCount: number | null;
+  yoyDeltaPct: number | null;
+  activeCategoriesCount: number;
+}
+
+export interface RepairCategoryStat extends RepairBreakdownCounts {
+  category: string;
+  isSupportedCategory: boolean;
+  hasActualRepairs: boolean;
+  sharePct: number;
+}
+
+export interface RepairCategorySummaryResult {
+  categories: RepairCategoryStat[];
+  supportedTotal: number;
+  supportedWithRepairsCount: number;
+  extraActualCategoriesCount: number;
+  totalRepairs: number;
+}

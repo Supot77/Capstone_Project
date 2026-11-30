@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, BarChart3, LayoutGrid, Printer } from 'lucide-react';
-import { computeDepartmentUsage, getInspectionDueStatus, sortRepairsByPriority } from '../domain/housingRules';
+import {
+  buildRepairInspectUrl,
+  computeDepartmentUsage,
+  getInspectionDueStatus,
+  sortRepairsByPriority
+} from '../domain/housingRules';
 import { DEPT_LABELS, SHIFT_LABELS, formatThaiDate } from '../domain/formatters';
 import { useHousing } from '../context/HousingContext';
 import { ProgressBar, ProgressRing } from '../components/ProgressIndicators';
+import { RepairAnalyticsPanel } from '../components/RepairAnalyticsPanel';
 import { DonutChart, HorizontalBarChart, VerticalColumnChart } from '../components/SummaryCharts';
 import {
   HousingRequestStatusBadge,
@@ -69,7 +75,7 @@ export const OverviewPage: React.FC = () => {
               type="button"
               aria-pressed={summaryLayout === 'bento'}
               onClick={() => setSummaryLayout('bento')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[40px] cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
                 summaryLayout === 'bento' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -80,7 +86,7 @@ export const OverviewPage: React.FC = () => {
               type="button"
               aria-pressed={summaryLayout === 'chart'}
               onClick={() => setSummaryLayout('chart')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[40px] cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
                 summaryLayout === 'chart' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -219,6 +225,19 @@ export const OverviewPage: React.FC = () => {
               <ProgressRing value={inspPct} size={56} strokeWidth={6} tone="neutral" label="ความพร้อมตรวจอาคาร" />
             </div>
           </section>
+
+          <div className="lg:col-span-2">
+            <RepairAnalyticsPanel
+              repairs={data.repairs}
+              units={data.units}
+              onInspectCategory={(cat, yr) =>
+                navigate(buildRepairInspectUrl('/admin/repairs', { category: cat, year: yr }))
+              }
+              onInspectMonth={(yr, monthKey) =>
+                navigate(buildRepairInspectUrl('/admin/repairs', { year: yr, monthKey }))
+              }
+            />
+          </div>
         </div>
       ) : (
         /* DEFAULT BENTO GRID LAYOUT */
