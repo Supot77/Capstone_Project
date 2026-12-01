@@ -38,6 +38,7 @@ Capstone_Project/
 │   ├── proposal/             # ข้อเสนอโครงการฉบับปัจจุบัน (DOCX, PDF, TXT)
 │   ├── requirements/         # วิเคราะห์ช่องโหว่ คำถามสัมภาษณ์ลูกค้า สรุปกลุ่มผู้ใช้ และเทมเพลต
 │   ├── specs/                # Design Specification และแผนพัฒนาเว็บต้นแบบ
+│   ├── evidence/             # หลักฐานการเก็บความต้องการและการประชุมอ้างอิงใหม่
 │   ├── feedback/             # สรุปคำแนะนำอาจารย์ฉบับแรก และบทถอดเสียงฉบับเรียบเรียง
 │   ├── handbook/             # คู่มือเตรียมความรู้และฝึกพัฒนาโครงการ (Word + Markdown)
 │   ├── diagrams/             # แผนภาพสถาปัตยกรรมและ Activity Diagrams (draw.io, PNG, SVG)
@@ -79,6 +80,7 @@ Capstone_Project/
 
 - **ข้อเสนอโครงการฉบับล่าสุด:** [docs/proposal/Proposal-AI-Driven-Workforce-Housing-Management-MK.docx](docs/proposal/Proposal-AI-Driven-Workforce-Housing-Management-MK.docx) และ [PDF](docs/proposal/Proposal-AI-Driven-Workforce-Housing-Management-MK_261019_093214.pdf)
 - **วิเคราะห์ช่องโหว่และคำถามสัมภาษณ์ลูกค้า:** [docs/requirements/client-interview-gap-analysis.md](docs/requirements/client-interview-gap-analysis.md)
+- **หลักฐานการเก็บความต้องการล่าสุด (2026-12-01):** [docs/evidence/README.md](docs/evidence/README.md)
 - **สเปกเว็บต้นแบบ:** [docs/specs/2026-11-24-housing-mockup-design.md](docs/specs/2026-11-24-housing-mockup-design.md)
 - **สไลด์นำเสนอฉบับสมบูรณ์:** [presentations/final/README.md](presentations/final/README.md)
 - **คู่มือเตรียมความรู้และฝึกพัฒนา:** [docs/handbook/README.md](docs/handbook/README.md)
