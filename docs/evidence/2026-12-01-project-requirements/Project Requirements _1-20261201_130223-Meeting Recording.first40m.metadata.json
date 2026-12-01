@@ -1,0 +1,24 @@
+{
+  "audio_path": "D:\\THE LAST PROJECT\\recordings\\new-meeting\\Project Requirements _1-20261201_130223-Meeting Recording.first40m.wav",
+  "source_duration_sec": 2400.0,
+  "language": "th",
+  "language_probability": 1.0,
+  "model_path": "D:\\TESA2026\\.asr-models\\Pathumma-whisper-th-large-v3",
+  "device": "cuda",
+  "compute_type": "float16",
+  "vad_filter": true,
+  "vad_parameters": {
+    "min_silence_duration_ms": 700,
+    "speech_pad_ms": 400
+  },
+  "raw_segment_count": 94,
+  "final_segment_count": 94,
+  "flagged_count": 0,
+  "flagged_group_count": 0,
+  "repaired_count": 0,
+  "final_segment_end_sec": 2399.82,
+  "duration_gap_sec": 0.18,
+  "monotonic_timestamps_ok": true,
+  "remaining_repetition_loops": 0,
+  "elapsed_sec": 471.5
+}
