@@ -17,3 +17,15 @@ CREATE TABLE IF NOT EXISTS repairs (
 
 CREATE INDEX IF NOT EXISTS idx_repairs_status_danger
   ON repairs (status, is_dangerous DESC, created_at DESC);
+
+-- Resident memory table: remembers each LINE user's house/dorm room
+-- and holds a pending repair description during first-time onboarding.
+CREATE TABLE IF NOT EXISTS residents (
+  line_user_id TEXT PRIMARY KEY,
+  display_name TEXT,
+  default_location TEXT,
+  pending_repair_text TEXT,
+  pending_group_id TEXT,
+  pending_updated_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);

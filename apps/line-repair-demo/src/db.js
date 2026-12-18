@@ -22,6 +22,92 @@ function generateTicketCode() {
   return `REP-${datePart}-${randPart}`;
 }
 
+export async function getResident(lineUserId) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("residents")
+    .select("*")
+    .eq("line_user_id", lineUserId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Supabase getResident failed: ${error.message}`);
+  }
+  return data;
+}
+
+export async function upsertResidentProfile({
+  lineUserId,
+  displayName,
+  defaultLocation,
+}) {
+  const supabase = getSupabase();
+  const payload = {
+    line_user_id: lineUserId,
+    pending_repair_text: null,
+    pending_group_id: null,
+    pending_updated_at: null,
+    updated_at: new Date().toISOString(),
+  };
+  if (displayName) payload.display_name = displayName;
+  if (defaultLocation) payload.default_location = defaultLocation;
+
+  const { data, error } = await supabase
+    .from("residents")
+    .upsert(payload, { onConflict: "line_user_id" })
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(`Supabase upsertResidentProfile failed: ${error.message}`);
+  }
+  return data;
+}
+
+export async function setPendingRepair({
+  lineUserId,
+  pendingRepairText,
+  pendingGroupId,
+}) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("residents")
+    .upsert(
+      {
+        line_user_id: lineUserId,
+        pending_repair_text: pendingRepairText,
+        pending_group_id: pendingGroupId || null,
+        pending_updated_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "line_user_id" }
+    )
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(`Supabase setPendingRepair failed: ${error.message}`);
+  }
+  return data;
+}
+
+export async function clearPendingRepair(lineUserId) {
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from("residents")
+    .update({
+      pending_repair_text: null,
+      pending_group_id: null,
+      pending_updated_at: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("line_user_id", lineUserId);
+
+  if (error) {
+    throw new Error(`Supabase clearPendingRepair failed: ${error.message}`);
+  }
+}
+
 export async function createDraftRepair({
   lineGroupId,
   lineUserId,

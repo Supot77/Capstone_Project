@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { maskPII } from "../src/pii.js";
 import { buildRepairDraftFlex, buildConfirmedText } from "../src/flex.js";
+import { parseCommand, shouldInspectGroupMessage } from "../src/intent.js";
 
 test("maskPII redacts Thai phone numbers, citizen IDs, and emails", () => {
   const input =
@@ -15,6 +16,8 @@ test("maskPII redacts Thai phone numbers, citizen IDs, and emails", () => {
   assert.match(result, /\[REDACTED_PHONE\]/);
   assert.match(result, /\[REDACTED_ID\]/);
   assert.match(result, /\[REDACTED_EMAIL\]/);
+  // Keep housing location intact
+  assert.match(result, /บ้าน 15\/2/);
 });
 
 test("buildRepairDraftFlex uses red header for dangerous cases", () => {
@@ -48,4 +51,27 @@ test("buildConfirmedText includes ticket code and OPEN status", () => {
 
   assert.match(text, /REP-20261218-ABCD/);
   assert.match(text, /OPEN/);
+});
+
+test("shouldInspectGroupMessage detects natural Thai repair text and ignores casual chat", () => {
+  assert.equal(shouldInspectGroupMessage("สวัสดีครับทุกคน"), false);
+  assert.equal(shouldInspectGroupMessage("เที่ยงนี้กินข้าวไหนดี"), false);
+  assert.equal(shouldInspectGroupMessage("แอร์ห้องไม่เย็นเลยครับ"), true);
+  assert.equal(shouldInspectGroupMessage("ก๊อกน้ำซึมอีกแล้ว"), true);
+  assert.equal(shouldInspectGroupMessage("#แจ้งซ่อม หลอดไฟดับ"), true);
+});
+
+test("parseCommand parses profile update and check commands", () => {
+  assert.deepEqual(parseCommand("เปลี่ยนที่พัก บ้าน 18/1"), {
+    kind: "update_location",
+    body: "บ้าน 18/1",
+  });
+  assert.deepEqual(parseCommand("ข้อมูลฉัน"), {
+    kind: "check_profile",
+    body: "",
+  });
+  assert.deepEqual(parseCommand("ปลั๊กไฟมีกลิ่นไหม้"), {
+    kind: "natural",
+    body: "ปลั๊กไฟมีกลิ่นไหม้",
+  });
 });
