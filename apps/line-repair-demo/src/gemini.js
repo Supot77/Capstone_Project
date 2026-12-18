@@ -103,11 +103,12 @@ export function resolveModel(configuredModel = process.env.GEMINI_MODEL) {
 
 let cachedClient = null;
 function getClient() {
-  if (!process.env.GEMINI_API_KEY) {
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) {
     throw new Error("Missing GEMINI_API_KEY");
   }
   if (!cachedClient) {
-    cachedClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    cachedClient = new GoogleGenAI({ apiKey });
   }
   return cachedClient;
 }

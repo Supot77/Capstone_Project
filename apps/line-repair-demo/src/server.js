@@ -4,7 +4,7 @@ dotenv.config({ path: ".env" });
 import express from "express";
 import { messagingApi, middleware } from "@line/bot-sdk";
 import { maskPII } from "./pii.js";
-import { extractRepairFields, extractResidentOnboarding } from "./gemini.js";
+import { extractRepairFields, extractResidentOnboarding, resolveModel } from "./gemini.js";
 import {
   getResident,
   upsertResidentProfile,
@@ -38,6 +38,7 @@ app.get("/", (_req, res) => {
 app.get("/health", (_req, res) => {
   res.json({
     ok: true,
+    model: resolveModel(),
     configured: {
       line: Boolean(process.env.LINE_CHANNEL_SECRET && process.env.LINE_CHANNEL_ACCESS_TOKEN),
       gemini: Boolean(process.env.GEMINI_API_KEY),
