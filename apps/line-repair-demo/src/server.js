@@ -14,7 +14,7 @@ import {
   confirmRepair,
   cancelRepair,
 } from "./db.js";
-import { parseCommand, shouldInspectGroupMessage } from "./intent.js";
+import { parseCommand, isRepairTrigger } from "./intent.js";
 import { buildRepairDraftFlex, buildConfirmedText } from "./flex.js";
 
 const PORT = Number(process.env.PORT || 3000);
@@ -161,7 +161,9 @@ async function handleTextMessage(event) {
         lineUserId,
         maskedText: pendingText,
         resident,
-        introNote: `จำที่พัก "${resident.default_location}" ไว้ให้เรียบร้อยแล้วครับ ครั้งหน้าพิมพ์แค่อาการได้เลย`,
+        isGroup,
+        isExplicit: true,
+        introNote: `จำที่พัก "${resident.default_location}" ไว้ให้เรียบร้อยแล้วครับ ครั้งหน้าพิมพ์ #แจ้งซ่อม ตามด้วยอาการได้เลย`,
       });
       return;
     }
@@ -175,29 +177,27 @@ async function handleTextMessage(event) {
     }
   }
 
-  // 3) Group chat zero-cost filter so casual chat doesn't trigger Gemini
-  if (isGroup && !shouldInspectGroupMessage(maskedText)) {
+  // 3) Require #แจ้งซ่อม trigger for new repair reports
+  if (!isRepairTrigger(maskedText)) {
     return;
   }
 
-  if (cmd.kind === "explicit_repair" && !cmd.body) {
+  if (!cmd.body) {
     await replyText(
       event.replyToken,
-      "พิมพ์อาการเสียต่อท้ายได้เลยครับ เช่น `ก๊อกน้ำซึม` หรือ `แอร์ไม่เย็น`"
+      "พิมพ์อาการเสียต่อท้าย #แจ้งซ่อม ได้เลยครับ เช่น:\n#แจ้งซ่อม แอร์ไม่เย็นเลย\n#แจ้งซ่อม บ้าน 15/2 ก๊อกน้ำซึม"
     );
     return;
   }
-
-  const textToAnalyze = cmd.kind === "explicit_repair" ? cmd.body : maskedText;
 
   await createAndReplyDraft({
     replyToken: event.replyToken,
     lineGroupId,
     lineUserId,
-    maskedText: textToAnalyze,
+    maskedText: cmd.body,
     resident,
     isGroup,
-    isExplicit: cmd.kind === "explicit_repair",
+    isExplicit: true,
   });
 }
 

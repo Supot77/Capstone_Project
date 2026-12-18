@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { maskPII } from "../src/pii.js";
 import { buildRepairDraftFlex, buildConfirmedText } from "../src/flex.js";
-import { parseCommand, shouldInspectGroupMessage } from "../src/intent.js";
+import { parseCommand, isRepairTrigger } from "../src/intent.js";
 
 test("maskPII redacts Thai phone numbers, citizen IDs, and emails", () => {
   const input =
@@ -53,15 +53,20 @@ test("buildConfirmedText includes ticket code and OPEN status", () => {
   assert.match(text, /OPEN/);
 });
 
-test("shouldInspectGroupMessage detects natural Thai repair text and ignores casual chat", () => {
-  assert.equal(shouldInspectGroupMessage("สวัสดีครับทุกคน"), false);
-  assert.equal(shouldInspectGroupMessage("เที่ยงนี้กินข้าวไหนดี"), false);
-  assert.equal(shouldInspectGroupMessage("แอร์ห้องไม่เย็นเลยครับ"), true);
-  assert.equal(shouldInspectGroupMessage("ก๊อกน้ำซึมอีกแล้ว"), true);
-  assert.equal(shouldInspectGroupMessage("#แจ้งซ่อม หลอดไฟดับ"), true);
+test("isRepairTrigger requires #แจ้งซ่อม and flexibly handles spacing or colons", () => {
+  assert.equal(isRepairTrigger("สวัสดีครับทุกคน"), false);
+  assert.equal(isRepairTrigger("แอร์ห้องไม่เย็นเลยครับ"), false);
+  assert.equal(isRepairTrigger("แจ้งซ่อม ก๊อกน้ำซึม"), false);
+  assert.equal(isRepairTrigger("#แจ้งซ่อม แอร์ห้องไม่เย็นเลยครับ"), true);
+  assert.equal(isRepairTrigger("#แจ้งซ่อม: ปลั๊กไฟมีกลิ่นไหม้"), true);
+  assert.equal(isRepairTrigger("#แจ้งซ่อม\nก๊อกน้ำซึมอีกแล้ว"), true);
 });
 
-test("parseCommand parses profile update and check commands", () => {
+test("parseCommand strips #แจ้งซ่อม prefix and parses profile commands", () => {
+  assert.deepEqual(parseCommand("#แจ้งซ่อม: แอร์ไม่เย็น"), {
+    kind: "explicit_repair",
+    body: "แอร์ไม่เย็น",
+  });
   assert.deepEqual(parseCommand("เปลี่ยนที่พัก บ้าน 18/1"), {
     kind: "update_location",
     body: "บ้าน 18/1",
@@ -70,8 +75,8 @@ test("parseCommand parses profile update and check commands", () => {
     kind: "check_profile",
     body: "",
   });
-  assert.deepEqual(parseCommand("ปลั๊กไฟมีกลิ่นไหม้"), {
+  assert.deepEqual(parseCommand("บ้าน 15/2 ชื่อสมชาย"), {
     kind: "natural",
-    body: "ปลั๊กไฟมีกลิ่นไหม้",
+    body: "บ้าน 15/2 ชื่อสมชาย",
   });
 });
