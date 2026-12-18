@@ -82,9 +82,10 @@ test("parseCommand strips #แจ้งซ่อม prefix and parses profile co
   });
 });
 
-test("resolveModel upgrades deprecated gemini-2.5/2.0/1.5 models to gemini-3.5-flash-lite", () => {
+test("resolveModel upgrades deprecated models and normalizes display names", () => {
   assert.equal(resolveModel(""), "gemini-3.5-flash-lite");
   assert.equal(resolveModel("gemini-2.5-flash"), "gemini-3.5-flash-lite");
   assert.equal(resolveModel("gemini-2.0-flash"), "gemini-3.5-flash-lite");
-  assert.equal(resolveModel("gemini-4-hydrogen"), "gemini-4-hydrogen");
+  assert.equal(resolveModel("Gemini 3.5 Flash Lite"), "gemini-3.5-flash-lite");
+  assert.equal(resolveModel("Gemini 4 Hydrogen"), "gemini-4-hydrogen");
 });

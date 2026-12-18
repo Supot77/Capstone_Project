@@ -94,11 +94,11 @@ const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const DEPRECATED_MODEL_RE = /^gemini-(1\.5|2\.0|2\.5)-/i;
 
 export function resolveModel(configuredModel = process.env.GEMINI_MODEL) {
-  const raw = (configuredModel || "").trim();
-  if (!raw || DEPRECATED_MODEL_RE.test(raw)) {
+  const normalized = (configuredModel || "").trim().toLowerCase().replace(/\s+/g, "-");
+  if (!normalized || DEPRECATED_MODEL_RE.test(normalized)) {
     return DEFAULT_MODEL;
   }
-  return raw;
+  return normalized;
 }
 
 let cachedClient = null;
