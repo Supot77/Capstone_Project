@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { maskPII } from "../src/pii.js";
 import { buildRepairDraftFlex, buildConfirmedText } from "../src/flex.js";
 import { parseCommand, isRepairTrigger } from "../src/intent.js";
+import { resolveModel } from "../src/gemini.js";
 
 test("maskPII redacts Thai phone numbers, citizen IDs, and emails", () => {
   const input =
@@ -79,4 +80,11 @@ test("parseCommand strips #แจ้งซ่อม prefix and parses profile co
     kind: "natural",
     body: "บ้าน 15/2 ชื่อสมชาย",
   });
+});
+
+test("resolveModel upgrades deprecated gemini-2.5/2.0/1.5 models to gemini-3.5-flash-lite", () => {
+  assert.equal(resolveModel(""), "gemini-3.5-flash-lite");
+  assert.equal(resolveModel("gemini-2.5-flash"), "gemini-3.5-flash-lite");
+  assert.equal(resolveModel("gemini-2.0-flash"), "gemini-3.5-flash-lite");
+  assert.equal(resolveModel("gemini-4-hydrogen"), "gemini-4-hydrogen");
 });

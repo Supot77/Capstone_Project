@@ -90,6 +90,17 @@ const ONBOARDING_INSTRUCTION = [
   "ถ้าพนักงานพิมพ์ยกเลิก ให้ตั้ง wants_to_cancel = true",
 ].join("\n");
 
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const DEPRECATED_MODEL_RE = /^gemini-(1\.5|2\.0|2\.5)-/i;
+
+export function resolveModel(configuredModel = process.env.GEMINI_MODEL) {
+  const raw = (configuredModel || "").trim();
+  if (!raw || DEPRECATED_MODEL_RE.test(raw)) {
+    return DEFAULT_MODEL;
+  }
+  return raw;
+}
+
 let cachedClient = null;
 function getClient() {
   if (!process.env.GEMINI_API_KEY) {
@@ -106,7 +117,7 @@ function getClient() {
  */
 export async function extractRepairFields(maskedText, residentContext = null) {
   const ai = getClient();
-  const model = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+  const model = resolveModel();
 
   const contextLines = [];
   if (residentContext?.display_name) {
@@ -145,7 +156,7 @@ export async function extractRepairFields(maskedText, residentContext = null) {
  */
 export async function extractResidentOnboarding(maskedText) {
   const ai = getClient();
-  const model = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+  const model = resolveModel();
 
   const interaction = await ai.interactions.create({
     model,
