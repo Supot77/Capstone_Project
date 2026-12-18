@@ -1,0 +1,22 @@
+{
+  "name": "line-repair-demo",
+  "version": "1.0.0",
+  "description": "SCG Workforce Housing - LINE Group Repair Reporting Demo (LINE Messaging API + Gemini + Supabase)",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@google/genai": "^3.5.0",
+    "@line/bot-sdk": "^9.0.0",
+    "@supabase/supabase-js": "^2.49.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}
