@@ -7,14 +7,23 @@
   - พิมพ์ครั้งแรกพร้อมบอกบ้าน/ห้องมาด้วย → บอทจำให้อัตโนมัติและส่งการ์ดให้ยืนยันทันที
   - ครั้งต่อไป → พิมพ์ `#แจ้งซ่อม` ตามด้วยอาการแบบคนทั่วไปได้เลย (เช่น `#แจ้งซ่อม ก๊อกน้ำรั่วอีกแล้ว`) บอทดึงที่พักประจำมาเติมให้ หรือถ้าแจ้งให้ห้องอื่นก็ระบุห้องใหม่ได้
   - มีคำสั่งเสริม: `ข้อมูลฉัน` และ `เปลี่ยนที่พัก <บ้าน/ห้องใหม่>`
-- **Gemini API** (`@google/genai` + `gemini-4-hydrogen`): สกัด 4 ช่อง + `is_dangerous`
+- **Gemini API** (`@google/genai`, ค่าเริ่มต้น `gemini-3.5-flash-lite` ใน `src/gemini.js`): สกัด 4 ช่อง (รวมหมวด `ระบบเครือข่าย`) + `is_dangerous`
 - **PII Masking** (`src/pii.js`): ตัดเบอร์โทร เลขบัตร 13 หลัก และอีเมลก่อนส่งเข้า Gemini
-- **Supabase PostgreSQL** (`@supabase/supabase-js`): บันทึก `DRAFT` → กดยืนยันแล้วเปลี่ยนเป็น `OPEN`
+- **Supabase PostgreSQL** (`@supabase/supabase-js`): บันทึก `DRAFT` → กดยืนยันแล้วเปลี่ยนเป็น `OPEN` (เปิด RLS ทุกตาราง: `repairs`, `residents`, `technicians`)
+- **แจ้งเตือนช่างแบบ Hybrid (Demo Prototype):**
+  - หลังยืนยันใบแจ้งซ่อม (`DRAFT` → `OPEN`) ระบบดึงข้อมูลล่าสุดจาก `repairs` และหาช่างจาก `technicians` ตาม `category`
+  - **Push 1-1** Flex Card เข้าแชทส่วนตัวของช่างที่ตรงสาย (สีแดงถ้า `is_dangerous = true`, สีน้ำเงินสำหรับงานทั่วไป)
+  - **Reply ในกลุ่ม** แจ้งชื่อช่าง + สถานะการส่ง และบันทึก `assigned_technician_id`, `notified_at`, `notify_status` (`SENT` / `PENDING` / `FAILED` / `UNASSIGNED`) ลง `repairs`
+  - ใบที่เป็น `DRAFT` หรือ `CANCELLED` จะ **ไม่ส่งแจ้งเตือน**
+  - คำสั่งสลับบทบาททดสอบด้วยบัญชีเดียว (demo helper — ยังไม่ใช่ระบบบัญชีช่างเต็มรูปแบบใน Proposal หลัก):
+    - `#ผูกช่าง <ชื่อช่าง>` (เช่น `#ผูกช่าง ช่างช้อป` — ถอดบทบาทเดิมของบัญชีผู้พิมพ์ออกให้อัตโนมัติแล้วสลับไปบทบาทใหม่)
+    - `#ปลดช่าง` (ปลดบทบาทช่างออกจากบัญชีผู้พิมพ์)
+    - `รายชื่อช่าง` (แสดงสถานะการผูกโดยไม่เปิดเผย `line_user_id` จริง)
 
 ---
 
 ## การอัปเดตตารางใน Supabase
-เปิด **Supabase → SQL Editor** แล้วรัน [`supabase/schema.sql`](./supabase/schema.sql) (ใช้ `CREATE TABLE IF NOT EXISTS` ทั้ง `repairs` และ `residents` รันซ้ำได้ปลอดภัย)
+เปิด **Supabase → SQL Editor** แล้วรัน [`supabase/schema.sql`](./supabase/schema.sql) (รันซ้ำได้ปลอดภัย ครอบคลุมทั้ง `technicians`, `repairs`, `residents`, seed ช่าง 4 คน และเปิด RLS)
 
 ## คำสั่งทดสอบในเครื่อง
 ```powershell

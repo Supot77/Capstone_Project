@@ -13,9 +13,21 @@ import {
   createDraftRepair,
   confirmRepair,
   cancelRepair,
+  getRepairById,
+  listTechnicians,
+  findActiveTechnicianBySpecialty,
+  switchTechnicianRole,
+  unlinkTechnicianLineUser,
+  updateRepairNotification,
 } from "./db.js";
+import { dispatchRepairToTechnician } from "./dispatch.js";
 import { parseCommand, isRepairTrigger } from "./intent.js";
-import { buildRepairDraftFlex, buildConfirmedText } from "./flex.js";
+import {
+  buildRepairDraftFlex,
+  buildTechnicianAlertFlex,
+  buildConfirmedText,
+  buildTechnicianListText,
+} from "./flex.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const PENDING_TTL_MS = 30 * 60 * 1000;
@@ -103,7 +115,76 @@ async function handleTextMessage(event) {
 
   if (cmd.kind === "empty") return;
 
-  // 1) Explicit profile commands
+  // 1) Explicit technician role-switching commands (demo helper)
+  if (cmd.kind === "list_technicians") {
+    const technicians = await listTechnicians();
+    await replyText(event.replyToken, buildTechnicianListText(technicians, lineUserId));
+    return;
+  }
+
+  if (cmd.kind === "unlink_technician") {
+    if (lineUserId === "unknown") {
+      await replyText(event.replyToken, "ไม่พบข้อมูลผู้ใช้ LINE สำหรับปลดบทบาทช่างครับ");
+      return;
+    }
+    const removed = await unlinkTechnicianLineUser(lineUserId);
+    if (!removed.length) {
+      await replyText(event.replyToken, "บัญชีของคุณยังไม่ได้ผูกกับบทบาทช่างใดครับ");
+      return;
+    }
+    const names = removed.map((t) => `${t.name} (${t.specialty})`).join(", ");
+    await replyText(event.replyToken, `✅ ปลดบทบาทช่างออกจากบัญชีของคุณแล้ว: ${names}`);
+    return;
+  }
+
+  if (cmd.kind === "link_technician") {
+    if (lineUserId === "unknown") {
+      await replyText(event.replyToken, "ไม่พบข้อมูลผู้ใช้ LINE สำหรับผูกบทบาทช่างครับ");
+      return;
+    }
+    if (!cmd.body) {
+      const technicians = await listTechnicians();
+      await replyText(
+        event.replyToken,
+        `กรุณาระบุชื่อช่างต่อท้าย เช่น #ผูกช่าง ช่างช้อป\n\n${buildTechnicianListText(technicians, lineUserId)}`
+      );
+      return;
+    }
+    const result = await switchTechnicianRole({ name: cmd.body, lineUserId });
+    if (!result.ok) {
+      if (result.reason === "inactive") {
+        await replyText(
+          event.replyToken,
+          `ช่าง "${result.technician.name}" ถูกปิดรับงานอยู่ (is_active = false) จึงไม่สามารถผูกได้ครับ`
+        );
+        return;
+      }
+      await replyText(
+        event.replyToken,
+        `ไม่พบชื่อช่าง "${cmd.body}" ในระบบครับ\n\n${buildTechnicianListText(result.technicians, lineUserId)}`
+      );
+      return;
+    }
+
+    const tech = result.technician;
+    let message;
+    if (result.alreadySameRole) {
+      message = `ℹ️ บัญชีของคุณผูกเป็น "${tech.name}" (${tech.specialty}) อยู่แล้วครับ`;
+    } else if (result.previousRoles.length > 0) {
+      const prevNames = result.previousRoles.map((t) => t.name).join(", ");
+      message = `✅ สลับบทบาทของคุณจาก "${prevNames}" → "${tech.name}" (${tech.specialty}) เรียบร้อยแล้ว`;
+    } else {
+      message = `✅ ผูกบัญชีของคุณเป็น "${tech.name}" (${tech.specialty}) เรียบร้อยแล้ว`;
+    }
+    if (result.replacedOtherUser) {
+      message += "\n(แทนที่บัญชี LINE เดิมที่ผูกชื่อนี้ไว้)";
+    }
+    message += `\nครั้งต่อไปเมื่อมีการยืนยันงานหมวด "${tech.specialty}" ระบบจะ Push แจ้งเตือนเข้าแชทส่วนตัวของคุณครับ`;
+    await replyText(event.replyToken, message);
+    return;
+  }
+
+  // 2) Explicit profile commands
   if (cmd.kind === "check_profile") {
     const resident = await getResident(lineUserId);
     if (!resident?.default_location) {
@@ -172,7 +253,7 @@ async function handleTextMessage(event) {
     if (!isGroup) {
       await replyText(
         event.replyToken,
-        "รบกวนขอ **บ้านเลขที่ หรือ หอพักและเลขห้อง** ของคุณสักนิดนะครับ เช่น `บ้าน 15/2` หรือ `หอพักชาย ห้อง 204` (หรือพิมพ์ `ยกเลิก`)"
+        'รบกวนขอ "บ้านเลขที่ หรือ หอพักและเลขห้อง" ของคุณสักนิดนะครับ เช่น บ้าน 15/2 หรือ หอพักชาย ห้อง 204 (หรือพิมพ์ ยกเลิก)'
       );
       return;
     }
@@ -229,7 +310,7 @@ async function createAndReplyDraft({
     if (!isGroup) {
       await replyText(
         replyToken,
-        "สวัสดีครับ หากต้องการแจ้งซ่อม พิมพ์อาการที่พบได้เลย เช่น `แอร์ไม่เย็น` หรือ `ก๊อกน้ำรั่ว` ครับ"
+        "สวัสดีครับ หากต้องการแจ้งซ่อม พิมพ์อาการที่พบได้เลย เช่น แอร์ไม่เย็น หรือ ก๊อกน้ำรั่ว ครับ"
       );
     }
     return;
@@ -249,7 +330,7 @@ async function createAndReplyDraft({
     await replyText(
       replyToken,
       "รับทราบเรื่องเบื้องต้นแล้วครับ 👍\n" +
-        "เนื่องจากคุณเพิ่งแจ้งครั้งแรก รบกวนบอก **บ้านเลขที่ / หอพักและเลขห้อง** ของคุณหน่อยครับ (เช่น `บ้าน 15/2` หรือ `หอพักชาย ห้อง 204`)\n" +
+        'เนื่องจากคุณเพิ่งแจ้งครั้งแรก รบกวนบอก "บ้านเลขที่ / หอพักและเลขห้อง" ของคุณหน่อยครับ (เช่น บ้าน 15/2 หรือ หอพักชาย ห้อง 204)\n' +
         "ระบบจะจำไว้ให้ ครั้งต่อไปพิมพ์แค่อาการได้เลยครับ"
     );
     return;
@@ -314,7 +395,21 @@ async function handlePostback(event) {
       await replyText(event.replyToken, "รายการนี้ถูกยืนยันหรือยกเลิกไปแล้วครับ");
       return;
     }
-    await replyText(event.replyToken, buildConfirmedText(confirmed));
+
+    let dispatchInfo = { status: "ERROR", technician: null };
+    try {
+      dispatchInfo = await dispatchRepairToTechnician(confirmed.id, {
+        getRepairById,
+        findActiveTechnicianBySpecialty,
+        updateRepairNotification,
+        pushMessage: (req) => lineClient.pushMessage(req),
+        buildAlertMessage: buildTechnicianAlertFlex,
+      });
+    } catch (err) {
+      console.error("Dispatch error:", err);
+    }
+
+    await replyText(event.replyToken, buildConfirmedText(confirmed, dispatchInfo));
     return;
   }
 

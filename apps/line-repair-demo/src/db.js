@@ -159,6 +159,148 @@ export async function confirmRepair(id) {
   return data;
 }
 
+export async function getRepairById(id) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("repairs")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Supabase getRepairById failed: ${error.message}`);
+  }
+  return data;
+}
+
+export async function listTechnicians() {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("technicians")
+    .select("id, name, specialty, line_user_id, is_active, created_at")
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throw new Error(`Supabase listTechnicians failed: ${error.message}`);
+  }
+  return data || [];
+}
+
+export async function findActiveTechnicianBySpecialty(specialty) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("technicians")
+    .select("id, name, specialty, line_user_id, is_active")
+    .eq("specialty", specialty)
+    .eq("is_active", true)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Supabase findActiveTechnicianBySpecialty failed: ${error.message}`);
+  }
+  return data;
+}
+
+/**
+ * Exclusive role-switch helper for demo testing:
+ * unbinds caller's line_user_id from other technician rows before binding to target,
+ * so a single LINE account tests one technician role at a time cleanly.
+ */
+export async function switchTechnicianRole({ name, lineUserId }) {
+  const cleaned = (name || "").trim();
+  const technicians = await listTechnicians();
+  const target = technicians.find(
+    (t) => t.name === cleaned || (!cleaned.startsWith("ช่าง") && t.name === `ช่าง${cleaned}`)
+  );
+
+  if (!target) {
+    return { ok: false, reason: "not_found", technicians };
+  }
+  if (!target.is_active) {
+    return { ok: false, reason: "inactive", technician: target, technicians };
+  }
+
+  const previousRoles = technicians.filter(
+    (t) => t.line_user_id === lineUserId && t.id !== target.id
+  );
+  const replacedOtherUser = Boolean(target.line_user_id && target.line_user_id !== lineUserId);
+  const alreadySameRole = target.line_user_id === lineUserId && previousRoles.length === 0;
+
+  const supabase = getSupabase();
+  const nowIso = new Date().toISOString();
+
+  if (previousRoles.length > 0) {
+    const { error: clearError } = await supabase
+      .from("technicians")
+      .update({ line_user_id: null, updated_at: nowIso })
+      .eq("line_user_id", lineUserId)
+      .neq("id", target.id);
+
+    if (clearError) {
+      throw new Error(`Supabase switchTechnicianRole clear failed: ${clearError.message}`);
+    }
+  }
+
+  const { data: updated, error: bindError } = await supabase
+    .from("technicians")
+    .update({ line_user_id: lineUserId, updated_at: nowIso })
+    .eq("id", target.id)
+    .select("id, name, specialty, line_user_id, is_active")
+    .single();
+
+  if (bindError) {
+    throw new Error(`Supabase switchTechnicianRole bind failed: ${bindError.message}`);
+  }
+
+  return {
+    ok: true,
+    technician: updated,
+    previousRoles,
+    replacedOtherUser,
+    alreadySameRole,
+  };
+}
+
+export async function unlinkTechnicianLineUser(lineUserId) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("technicians")
+    .update({ line_user_id: null, updated_at: new Date().toISOString() })
+    .eq("line_user_id", lineUserId)
+    .select("id, name, specialty");
+
+  if (error) {
+    throw new Error(`Supabase unlinkTechnicianLineUser failed: ${error.message}`);
+  }
+  return data || [];
+}
+
+export async function updateRepairNotification({
+  id,
+  technicianId,
+  notifyStatus,
+  notifiedAt = null,
+}) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("repairs")
+    .update({
+      assigned_technician_id: technicianId || null,
+      notify_status: notifyStatus,
+      notified_at: notifiedAt,
+    })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(`Supabase updateRepairNotification failed: ${error.message}`);
+  }
+  return data;
+}
+
 export async function cancelRepair(id) {
   const supabase = getSupabase();
   const { data, error } = await supabase
