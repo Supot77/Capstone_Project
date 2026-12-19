@@ -25,7 +25,31 @@ git clone https://github.com/Supot77/Capstone_Project.git
 cd Capstone_Project
 ```
 
-### 2) รันเว็บต้นแบบระบบบ้านพัก (`apps/housing-mockup`)
+### 2) รันบอทแจ้งซ่อมผ่าน LINE (`apps/line-repair-demo` — อัปเดตล่าสุด `2026-12-18`)
+Node.js + Express + `@line/bot-sdk` + Gemini (`@google/genai`) + Supabase PostgreSQL
+
+**ทดสอบในเครื่องแบบไม่ต้องต่อ API จริง:**
+```text
+cd apps/line-repair-demo
+npm install
+npm test
+```
+
+**รันเซิร์ฟเวอร์เชื่อมต่อจริง (LINE + Gemini + Supabase):**
+1. คัดลอก `apps/line-repair-demo/.env.example` เป็น `apps/line-repair-demo/.env.local` แล้วกรอกค่า:
+   - `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`
+   - `GEMINI_API_KEY`, `GEMINI_MODEL` (ค่าเริ่มต้นในโค้ด `src/gemini.js`: `gemini-3.5-flash-lite`)
+   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+2. นำไฟล์ [apps/line-repair-demo/supabase/schema.sql](apps/line-repair-demo/supabase/schema.sql) ไปรันใน **Supabase → SQL Editor** (ใช้ `CREATE TABLE IF NOT EXISTS` รันซ้ำได้)
+3. รันเซิร์ฟเวอร์:
+```text
+npm run dev
+```
+4. เปิด `http://localhost:3000/health` เพื่อเช็กสถานะการตั้งค่า (`configured.line`, `configured.gemini`, `configured.supabase`) โดยไม่เปิดเผยคีย์ลับ
+
+ดูรายละเอียดเพิ่มเติมได้ที่ [apps/line-repair-demo/README.md](apps/line-repair-demo/README.md)
+
+### 3) รันเว็บต้นแบบระบบบ้านพัก (`apps/housing-mockup` — `2026-11-30`)
 React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + Three.js + Vitest (ข้อมูลจำลอง เก็บใน `localStorage` ไม่ต้องตั้งค่าฐานข้อมูล)
 
 ```text
@@ -53,31 +77,7 @@ npm run preview          # ดูตัวอย่าง build ที่ http:/
 
 ดูรายละเอียดเพิ่มเติมได้ที่ [apps/housing-mockup/README.md](apps/housing-mockup/README.md)
 
-### 3) รันเดโมแจ้งซ่อมผ่าน LINE (`apps/line-repair-demo`)
-Node.js + Express + `@line/bot-sdk` + Gemini (`@google/genai`) + Supabase PostgreSQL
-
-**ทดสอบในเครื่องแบบไม่ต้องต่อ API จริง:**
-```text
-cd apps/line-repair-demo
-npm install
-npm test
-```
-
-**รันเซิร์ฟเวอร์เชื่อมต่อจริง (LINE + Gemini + Supabase):**
-1. คัดลอก `apps/line-repair-demo/.env.example` เป็น `apps/line-repair-demo/.env.local` แล้วกรอกค่า:
-   - `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`
-   - `GEMINI_API_KEY`, `GEMINI_MODEL` (ค่าเริ่มต้นในโค้ด `src/gemini.js`: `gemini-3.5-flash-lite`)
-   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-2. นำไฟล์ [apps/line-repair-demo/supabase/schema.sql](apps/line-repair-demo/supabase/schema.sql) ไปรันใน **Supabase → SQL Editor** (ใช้ `CREATE TABLE IF NOT EXISTS` รันซ้ำได้)
-3. รันเซิร์ฟเวอร์:
-```text
-npm run dev
-```
-4. เปิด `http://localhost:3000/health` เพื่อเช็กสถานะการตั้งค่า (`configured.line`, `configured.gemini`, `configured.supabase`) โดยไม่เปิดเผยคีย์ลับ
-
-ดูรายละเอียดเพิ่มเติมได้ที่ [apps/line-repair-demo/README.md](apps/line-repair-demo/README.md)
-
-### 4) ศูนย์กลางทีม (`apps/capstone-team-hub`)
+### 4) ศูนย์กลางทีม (`apps/capstone-team-hub` — `2026-11-23`)
 เว็บแอปแบบ **Google Apps Script** (`Code.gs` + `Index.html`) ผูกกับ Google Sheet (`TeamData`) และ Google Drive (`Capstone Team Files`) สำหรับเก็บลิงก์ งาน และไฟล์แนบของทีม
 
 ---
@@ -140,19 +140,21 @@ Capstone_Project/
 
 ---
 
-## เอกสารสำคัญที่ควรเริ่มอ่าน
+## เอกสารสำคัญที่ควรเริ่มอ่าน (เรียงใหม่ → เก่า)
 
-- **คู่มือ AI และขอบเขตห้ามเปลี่ยน:** [AGENTS.md](AGENTS.md)
-- **หน้าหลัก Obsidian Vault:** [00-Home.md](00-Home.md) (สารบัญแยกหมวดใน `docs/_moc/`)
-- **ประวัติการปรับขอบเขตทั้งหมด:** [docs/archive/README.md](docs/archive/README.md)
-- **ข้อเสนอโครงการฉบับทำงานปัจจุบัน:** [Proposal-AI-Driven-Workforce-Housing-Management-MK.docx](docs/proposal/Proposal-AI-Driven-Workforce-Housing-Management-MK.docx)
-- **ข้อเสนอโครงการฉบับลงนามอ้างอิง (2026-10-19, ห้ามแก้):** [Proposal-AI-Driven-Workforce-Housing-Management-MK_261019_093214.pdf](docs/proposal/Proposal-AI-Driven-Workforce-Housing-Management-MK_261019_093214.pdf)
-- **ต้นฉบับอ้างอิงจากอาจารย์ (ห้ามแก้):** [Proposal-AI-Driven-Workforce-Housing-Management-version-01-MK-edits.docx](docs/archive/Proposal-AI-Driven-Workforce-Housing-Management-version-01-MK-edits.docx)
-- **วิเคราะห์ช่องโหว่และคำถามสัมภาษณ์ลูกค้า:** [client-interview-gap-analysis.md](docs/requirements/client-interview-gap-analysis.md)
-- **หลักฐานประชุมเก็บความต้องการ 2026-12-01:** [docs/evidence/README.md](docs/evidence/README.md)
-- **สเปกเว็บต้นแบบ React:** [2026-11-29-scg-react-housing-design.md](docs/specs/2026-11-29-scg-react-housing-design.md)
-- **สไลด์นำเสนอฉบับสมบูรณ์:** [presentations/final/README.md](presentations/final/README.md)
-- **คู่มือเตรียมความรู้และฝึกพัฒนา:** [docs/handbook/README.md](docs/handbook/README.md)
+- **คู่มือ AI และขอบเขตห้ามเปลี่ยน:** [AGENTS.md](AGENTS.md) (`2026-12-19`)
+- **หน้าหลัก Obsidian Vault (รวมสารบัญ MOC):** [00-Home.md](00-Home.md) (`2026-12-19`)
+- **คู่มือ draw.io Fusion & Blueprint ER/Class/Sequence:** [MOC-Meetings](docs/_moc/MOC-Meetings.md) (`2026-12-18` / `2026-12-16`)
+- **ฉบับร่างข้อเสนอล่าสุดหลังประชุม (รอยืนยัน):** ดู [MOC-Proposal](docs/_moc/MOC-Proposal.md) (`2026-12-13` / `2026-12-09`)
+- **รายงานประชุมเก็บความต้องการและรายการรอยืนยัน (`2026-12-01`):** [MOC-Requirements](docs/_moc/MOC-Requirements.md) · [หลักฐาน ASR (`docs/evidence/README.md`)](docs/evidence/README.md)
+- **ข้อเสนอโครงการฉบับทำงานปัจจุบัน (`ACTIVE`):** [Proposal-AI-Driven-Workforce-Housing-Management-MK.docx](docs/proposal/Proposal-AI-Driven-Workforce-Housing-Management-MK.docx) (`2026-11-30`)
+- **วิเคราะห์ช่องโหว่และคำถามสัมภาษณ์ลูกค้า:** [client-interview-gap-analysis.md](docs/requirements/client-interview-gap-analysis.md) (`2026-11-30`)
+- **สเปกเว็บต้นแบบ React (`ACTIVE`):** [2026-11-29-scg-react-housing-design.md](docs/specs/2026-11-29-scg-react-housing-design.md) (`2026-11-29`)
+- **สไลด์นำเสนอฉบับสมบูรณ์:** [presentations/final/README.md](presentations/final/README.md) (`2026-11-27`)
+- **คู่มือเตรียมความรู้และฝึกพัฒนา:** [docs/handbook/README.md](docs/handbook/README.md) (จัดทำ `2026-10-19`, ปรับ `2026-11-30`)
+- **ประวัติการปรับขอบเขตทั้งหมด:** [docs/archive/README.md](docs/archive/README.md) (`2026-10-19`)
+- **ข้อเสนอโครงการฉบับลงนามอ้างอิง (`READ-ONLY`):** [Proposal-AI-Driven-Workforce-Housing-Management-MK_261019_093214.pdf](docs/proposal/Proposal-AI-Driven-Workforce-Housing-Management-MK_261019_093214.pdf) (`2026-10-19`)
+- **ต้นฉบับอ้างอิงจากอาจารย์ (`READ-ONLY`):** [Proposal-AI-Driven-Workforce-Housing-Management-version-01-MK-edits.docx](docs/archive/Proposal-AI-Driven-Workforce-Housing-Management-version-01-MK-edits.docx) (`2026-10-13`)
 
 > **หมายเหตุสำหรับเพื่อนที่เพิ่งโคลน Git:** เอกสารบางไฟล์ล่าสุด (เช่น รายงานประชุม `2026-12-01`, แผนภาพ `advisor-review-2026-12-08/`, และ `00-Home.md`) จะปรากฏในเครื่องของเพื่อนก็ต่อเมื่อผู้จัดทำ `git commit` และ `git push` ขึ้น GitHub แล้ว
 

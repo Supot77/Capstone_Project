@@ -2,7 +2,7 @@
 title: SCG Thung Song Workforce Housing — Project Hub
 type: home
 project: scg-housing-capstone
-updated: 2026-12-10
+updated: 2026-12-19
 tags:
   - moc
   - home
@@ -33,11 +33,12 @@ tags:
 
 ## 🚀 จุดเริ่มต้นตามงานที่ต้องการทำ
 
-- **เช็กขอบเขตล่าสุดและข้อตกลงทีม/AI:** อ่าน [AGENTS.md](AGENTS.md) (รวมตาราง Task → File Router ประหยัด token) และ [README.md](README.md)
-- **เช็กความต่างระหว่างข้อเสนอเดิมกับความต้องการประชุม 1 ธ.ค. 2569:** ดู [รายงานวิเคราะห์ความแตกต่างและรายการรอยืนยัน](docs/requirements/2026-12-01-meeting-requirements-diff-and-confirmations.md) และ [สรุปการประชุมและขั้นตอนงาน 1.1–3.6](docs/requirements/2026-12-01-meeting-minutes-and-requirements-summary.md)
-- **เปิดดูเว็บต้นแบบปัจจุบัน (`apps/housing-mockup`):** ดูรายละเอียดที่ [housing-mockup README](apps/housing-mockup/README.md) และสเปก [2026-11-29 React Housing Design](docs/specs/2026-11-29-scg-react-housing-design.md)
-- **เปิดดูบอทแจ้งซ่อม LINE (`apps/line-repair-demo`):** ดูรายละเอียดที่ [line-repair-demo README](apps/line-repair-demo/README.md) และ [MOC - สเปกและต้นแบบ](docs/_moc/MOC-Specs.md)
-- **ดูแผนภาพไหลงานและกลุ่มผู้ใช้ 4 กลุ่มล่าสุด (ธ.ค. 2569):** ดู [system-flow-diagrams.html](docs/diagrams/advisor-review-2026-12-08/system-flow-diagrams.html) หรือ [แผนผังระบบจัดการที่พักอาศัย.pdf](docs/diagrams/advisor-review-2026-12-08/แผนผังระบบจัดการที่พักอาศัย.pdf)
+- **เช็กขอบเขตล่าสุดและข้อตกลงทีม/AI:** อ่าน [AGENTS.md](AGENTS.md) (รวมตาราง Task → File Router ประหยัด token) และ [README.md](README.md) (`2026-12-19`)
+- **เปิดดูบอทแจ้งซ่อม LINE (`apps/line-repair-demo` — `2026-12-18`):** ดูรายละเอียดที่ [line-repair-demo README](apps/line-repair-demo/README.md) และ [MOC - สเปกและต้นแบบ](docs/_moc/MOC-Specs.md)
+- **ดูคู่มือ draw.io Fusion & Blueprint ER/Class/Sequence (`2026-12-18` / `2026-12-16`):** ดู [MOC - บันทึกประชุม หลักฐาน และแผนภาพ](docs/_moc/MOC-Meetings.md)
+- **ดูแผนภาพไหลงานและกลุ่มผู้ใช้ 4 กลุ่ม (`2026-12-08`):** ดู [system-flow-diagrams.html](docs/diagrams/advisor-review-2026-12-08/system-flow-diagrams.html) หรือ [แผนผังระบบจัดการที่พักอาศัย.pdf](docs/diagrams/advisor-review-2026-12-08/แผนผังระบบจัดการที่พักอาศัย.pdf)
+- **เช็กความต่างระหว่างข้อเสนอเดิมกับความต้องการประชุม (`2026-12-01`):** ดู [รายงานวิเคราะห์ความแตกต่างและรายการรอยืนยัน](docs/requirements/2026-12-01-meeting-requirements-diff-and-confirmations.md) และ [สรุปการประชุมและขั้นตอนงาน 1.1–3.6](docs/requirements/2026-12-01-meeting-minutes-and-requirements-summary.md)
+- **เปิดดูเว็บต้นแบบปัจจุบัน (`apps/housing-mockup` — `2026-11-30`):** ดูรายละเอียดที่ [housing-mockup README](apps/housing-mockup/README.md) และสเปก [2026-11-29 React Housing Design](docs/specs/2026-11-29-scg-react-housing-design.md)
 
 ---
 

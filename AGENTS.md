@@ -74,25 +74,25 @@ Carry these rules through requirements, architecture, tasks, code, evaluation, a
 
 ## 3. Repository Map
 
-| Path | What lives here | Status / Notes |
-| :--- | :--- | :--- |
-| `apps/housing-mockup/` | Interactive 3-portal web prototype (**React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + Three.js + Vitest**) | Active prototype; synthetic JSON fixtures persisted in browser `localStorage` (`scg_housing_portal_data_v2`) |
-| `apps/line-repair-demo/` | LINE group/1-1 repair reporting webhook (**Node.js >= 20, Express, `@line/bot-sdk`, `@google/genai`, `@supabase/supabase-js`**) | Active integration demo; requires `.env.local` for live APIs (unit tests run offline) |
-| `apps/capstone-team-hub/` | Team hub web app (**Google Apps Script**: `Code.gs` + `Index.html`) | Container-bound to Google Sheet (`TeamData`) + Google Drive |
-| `apps/housing-mockup-vanilla-baseline/` | Pre-migration Vanilla HTML/JS prototype | **Gitignored** local backup; do not treat as active frontend |
-| `docs/proposal/` | Active proposal (`.docx`), signed 2026-10-19 PDF, text extract, guides, summary reports | Check `git status` — some extra drafts/guides may be local-only if not pushed |
-| `docs/requirements/` | Gap analysis, interview questions, 2026-12-01 meeting summary & diff | Stakeholder analysis |
-| `docs/specs/` | Design specs & implementation plans for web prototypes | Read before major UI refactors |
-| `docs/evidence/` | ASR transcripts & metadata from meetings | Read-only evidence; preserve intact |
-| `docs/feedback/` | First advisor review summary & cleaned transcript | Reference feedback |
-| `docs/diagrams/` | Architecture, activity, and flow diagrams (`.drawio`, `.png`, `.svg`, `.html`, `.pdf`) | Editable `.drawio` sources live here |
-| `docs/handbook/` | 24-chapter learning handbook (Markdown + Word) | Educational examples only, not company rules |
-| `docs/_moc/` & `00-Home.md` | Obsidian vault home & Maps of Content | Navigation layer (`.obsidian/workspace*.json` is gitignored) |
-| `docs/archive/` | Original teacher `.docx`, aligned 43-pt proposal, old backups, revision log | Preserve unmodified |
-| `presentations/` | `final/` decks, `drafts/` versions & guides, `reference/` slides & skill | Preserve `reference/` |
-| `recordings/` | Transcripts tracked; raw audio/video (`*.wav`, `*.m4a`, `*.mp3`, `*.mp4`) **gitignored** | Preserve local media and transcripts |
-| `scripts/` | Legacy Python/PowerShell doc & diagram generation scripts | Many scripts still reference old `Doc/` / `tools/` paths — update path constants before re-running |
-| `.agents/skills/` | Project-local agent skills (`drawio-fusion`, `transcribe-anything`, `vanilla-thai-ui-and-cdp-verify`) | Load the relevant `SKILL.md` only when doing that task |
+| Path | Updated | What lives here | Status / Notes |
+| :--- | :---: | :--- | :--- |
+| `apps/line-repair-demo/` | `2026-12-18` | LINE group/1-1 repair reporting webhook (**Node.js >= 20, Express, `@line/bot-sdk`, `@google/genai`, `@supabase/supabase-js`**) | Active integration demo; requires `.env.local` for live APIs (unit tests run offline) |
+| `apps/housing-mockup/` | `2026-11-30` | Interactive 3-portal web prototype (**React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + Three.js + Vitest**) | Active prototype; synthetic JSON fixtures persisted in browser `localStorage` (`scg_housing_portal_data_v2`) |
+| `apps/housing-mockup-vanilla-baseline/` | `2026-11-27` | Pre-migration Vanilla HTML/JS prototype | **Gitignored** local backup; do not treat as active frontend |
+| `apps/capstone-team-hub/` | `2026-11-23` | Team hub web app (**Google Apps Script**: `Code.gs` + `Index.html`) | Container-bound to Google Sheet (`TeamData`) + Google Drive |
+| `docs/proposal/` | `2026-12-13` | Active proposal (`.docx`), signed 2026-10-19 PDF, newer unconfirmed drafts (`MK-edit`, `Merge`), guides, summary reports | Check `MOC-Proposal.md` for active baseline vs newer drafts |
+| `docs/diagrams/` | `2026-12-18` | Architecture, activity, flow, ER/Class/Seq blueprint, draw.io Fusion guide | Editable `.drawio` sources live here |
+| `docs/evidence/` | `2026-12-18` | ASR transcripts, metadata, and meeting notes | Read-only evidence; preserve intact |
+| `docs/requirements/` | `2026-12-07` | 2026-12-01 meeting summary & diff, gap analysis, interview questions | Stakeholder analysis |
+| `docs/specs/` | `2026-11-30` | Design specs & implementation plans (`2026-11-29` React active; `2026-11-24` Vanilla legacy) | Read before major UI refactors |
+| `docs/handbook/` | `2026-11-30` | 24-chapter learning handbook (Markdown + Word, created `2026-10-19`) | Educational examples only, not company rules |
+| `docs/feedback/` | `2026-11-26` | First advisor review summary & cleaned transcript | Reference feedback |
+| `docs/_moc/` & `00-Home.md` | `2026-12-19` | Obsidian vault home & chronologically sorted Maps of Content | Navigation layer (`.obsidian/workspace*.json` is gitignored) |
+| `docs/archive/` | `2026-11-26` | Original teacher `.docx`, aligned 43-pt proposal, old backups, revision log | Preserve unmodified |
+| `presentations/` | `2026-12-07` | `drafts/` workshop guides (`2026-12-07`) & old decks, `final/` Sky Blue/v4 decks (`2026-11-27`), `reference/` | Preserve `reference/` |
+| `recordings/` | — | Transcripts tracked; raw audio/video (`*.wav`, `*.m4a`, `*.mp3`, `*.mp4`) **gitignored** | Preserve local media and transcripts |
+| `scripts/` | — | Legacy Python/PowerShell doc & diagram generation scripts | Many scripts still reference old `Doc/` / `tools/` paths — update path constants before re-running |
+| `.agents/skills/` | — | Project-local agent skills (`drawio-fusion`, `transcribe-anything`, `vanilla-thai-ui-and-cdp-verify`) | Load the relevant `SKILL.md` only when doing that task |
 
 ---
 
@@ -100,26 +100,7 @@ Carry these rules through requirements, architecture, tasks, code, evaluation, a
 
 Run commands one per line (works in Bash, Zsh, **and** Windows PowerShell 5.1, where `&&` is unsupported).
 
-### A. `apps/housing-mockup/` (React + Vite + Vitest)
-
-Prerequisites: **Node.js >= 20** (tested locally with Node 24; Vite 6 + Vitest 3).
-
-```text
-cd apps/housing-mockup
-npm install
-npm run dev              # Local dev server: http://localhost:5173
-npm test                 # Vitest unit/component tests (tests/layer1..5 + src/domain/*.test.ts)
-npm run test:typecheck   # Type-check test files (tsc -p tsconfig.test.json --noEmit)
-npm run build            # Type-check app + Vite production build -> dist/
-npm run preview          # Preview dist/ at http://localhost:4173
-```
-
-Demo login accounts (synthetic fixtures only, see `apps/housing-mockup/README.md`):
-- Admin (`#/admin`): `SCG-TS-0101` / `scg2026`
-- Resident (`#/resident`): `SCG-TS-1255` / `scg2026`
-- Executive (`#/executive`): `SCG-TS-0012` / `scg2026`
-
-### B. `apps/line-repair-demo/` (Node + Express + Gemini + LINE + Supabase)
+### A. `apps/line-repair-demo/` (Newest — Node + Express + Gemini + LINE + Supabase)
 
 Prerequisites: **Node.js >= 20**. Copy `.env.example` to `.env.local` for live integration (never commit `.env.local`).
 
@@ -143,6 +124,25 @@ Quick notes when editing `apps/line-repair-demo/`:
 - `GET /health` reports `{ ok, model, configured: { line, gemini, supabase } }` without exposing secrets.
 - Always run PII masking (`src/pii.js`) before sending user text to Gemini.
 - Note: `apps/line-repair-demo/README.md` mentions `gemini-4-hydrogen` (older note); treat `src/gemini.js` and `.env.example` as current code truth.
+
+### B. `apps/housing-mockup/` (React + Vite + Vitest)
+
+Prerequisites: **Node.js >= 20** (tested locally with Node 24; Vite 6 + Vitest 3).
+
+```text
+cd apps/housing-mockup
+npm install
+npm run dev              # Local dev server: http://localhost:5173
+npm test                 # Vitest unit/component tests (tests/layer1..5 + src/domain/*.test.ts)
+npm run test:typecheck   # Type-check test files (tsc -p tsconfig.test.json --noEmit)
+npm run build            # Type-check app + Vite production build -> dist/
+npm run preview          # Preview dist/ at http://localhost:4173
+```
+
+Demo login accounts (synthetic fixtures only, see `apps/housing-mockup/README.md`):
+- Admin (`#/admin`): `SCG-TS-0101` / `scg2026`
+- Resident (`#/resident`): `SCG-TS-1255` / `scg2026`
+- Executive (`#/executive`): `SCG-TS-0012` / `scg2026`
 
 ---
 
