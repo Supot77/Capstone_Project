@@ -12,7 +12,7 @@
 - **Supabase PostgreSQL** (`@supabase/supabase-js`): บันทึก `DRAFT` → กดยืนยันแล้วเปลี่ยนเป็น `OPEN` (เปิด RLS ทุกตาราง: `repairs`, `residents`, `technicians`)
 - **แจ้งเตือนช่างแบบ Hybrid (Demo Prototype):**
   - หลังยืนยันใบแจ้งซ่อม (`DRAFT` → `OPEN`) ระบบดึงข้อมูลล่าสุดจาก `repairs` และหาช่างจาก `technicians` ตาม `category`
-  - **Push 1-1** Flex Card เข้าแชทส่วนตัวของช่างที่ตรงสาย (สีแดงถ้า `is_dangerous = true`, สีน้ำเงินสำหรับงานทั่วไป)
+  - **Push 1-1** Flex Card เข้าแชทส่วนตัวของช่างที่ตรงสาย (สีหัวการ์ดตามระดับ: เขียว `ปกติ`, เหลือง `ด่วน`, แดง `อันตรายเร่งด่วน` / `is_dangerous = true`)
   - **Reply ในกลุ่ม** แจ้งชื่อช่าง + สถานะการส่ง และบันทึก `assigned_technician_id`, `notified_at`, `notify_status` (`SENT` / `PENDING` / `FAILED` / `UNASSIGNED`) ลง `repairs`
   - ใบที่เป็น `DRAFT` หรือ `CANCELLED` จะ **ไม่ส่งแจ้งเตือน**
   - คำสั่งสลับบทบาททดสอบด้วยบัญชีเดียว (demo helper — ยังไม่ใช่ระบบบัญชีช่างเต็มรูปแบบใน Proposal หลัก):

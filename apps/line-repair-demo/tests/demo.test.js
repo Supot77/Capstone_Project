@@ -115,7 +115,7 @@ test("parseCommand parses technician role-switching and list commands", () => {
   });
 });
 
-test("buildTechnicianAlertFlex uses blue for normal and red for dangerous alerts", () => {
+test("buildTechnicianAlertFlex uses green, yellow, and red headers by urgency/danger", () => {
   const normalFlex = buildTechnicianAlertFlex(
     {
       ticket_code: "REP-20261219-1111",
@@ -130,8 +130,44 @@ test("buildTechnicianAlertFlex uses blue for normal and red for dangerous alerts
     { name: "ช่างกลอง", specialty: "ระบบเครือข่าย" }
   );
   assert.equal(normalFlex.type, "flex");
-  assert.equal(normalFlex.contents.header.backgroundColor, "#1D4ED8");
+  assert.equal(normalFlex.contents.header.backgroundColor, "#16A34A");
+  assert.equal(normalFlex.contents.header.contents[0].color, "#FFFFFF");
+  assert.equal(normalFlex.contents.header.contents[0].size, "lg");
+  assert.equal(normalFlex.contents.header.contents[1].text, "รหัส: REP-20261219-1111");
+  assert.deepEqual(
+    normalFlex.contents.body.contents
+      .filter((c) => c.type === "box")
+      .map((c) => c.contents[0].text),
+    ["ตำแหน่ง", "สรุปอาการ", "ความเร่งด่วน", "ผู้รับผิดชอบ", "ประเภท", "ยืนยันเมื่อ"]
+  );
+  assert.equal(normalFlex.contents.body.contents[0].contents[0].size, "md");
+  assert.equal(normalFlex.contents.body.contents[0].contents[1].size, "lg");
+  assert.equal(normalFlex.contents.body.contents[1].contents[0].size, "md");
+  assert.equal(normalFlex.contents.body.contents[1].contents[1].size, "lg");
+  assert.equal(normalFlex.contents.body.contents[2].contents[0].size, "md");
+  assert.equal(normalFlex.contents.body.contents[2].contents[1].size, "lg");
+  assert.equal(normalFlex.contents.body.contents[2].contents[1].color, "#15803D");
+  assert.equal(normalFlex.contents.body.contents[4].contents[1].size, "sm");
+  assert.equal(normalFlex.contents.body.contents[5].contents[1].size, "sm");
+  assert.equal(normalFlex.contents.body.contents[6].contents[1].size, "sm");
   assert.equal(normalFlex.contents.footer.contents[0].type, "text");
+
+  const urgentFlex = buildTechnicianAlertFlex(
+    {
+      ticket_code: "REP-20261219-1515",
+      category: "ประปา",
+      location: "บ้าน 60/1",
+      urgency: "ด่วน",
+      summary: "น้ำรั่วหนักต้องการซ่อมวันนี้",
+      masked_text: "น้ำรั่วหนักต้องการซ่อมวันนี้",
+      is_dangerous: false,
+      confirmed_at: "2026-12-19T07:00:00.000Z",
+    },
+    { name: "ช่างเฮิร์บ", specialty: "ประปา" }
+  );
+  assert.equal(urgentFlex.contents.header.backgroundColor, "#EAB308");
+  assert.equal(urgentFlex.contents.header.contents[0].color, "#0F172A");
+  assert.equal(urgentFlex.contents.body.contents[2].contents[1].color, "#B45309");
 
   const dangerFlex = buildTechnicianAlertFlex(
     {
@@ -147,7 +183,24 @@ test("buildTechnicianAlertFlex uses blue for normal and red for dangerous alerts
     { name: "ช่างช้อป", specialty: "ไฟฟ้า" }
   );
   assert.equal(dangerFlex.contents.header.backgroundColor, "#DC2626");
+  assert.equal(dangerFlex.contents.header.contents[0].color, "#FFFFFF");
+  assert.equal(dangerFlex.contents.body.contents[2].contents[1].color, "#DC2626");
   assert.match(dangerFlex.altText, /REP-20261219-2222/);
+
+  // Urgency string alone also triggers red header
+  const urgencyOnlyDanger = buildTechnicianAlertFlex(
+    {
+      ticket_code: "REP-20261219-3333",
+      category: "ไฟฟ้า",
+      location: "บ้าน 15/2",
+      urgency: "อันตรายเร่งด่วน",
+      summary: "ปลั๊กไหม้",
+      masked_text: "ปลั๊กไหม้",
+      is_dangerous: false,
+    },
+    { name: "ช่างช้อป", specialty: "ไฟฟ้า" }
+  );
+  assert.equal(urgencyOnlyDanger.contents.header.backgroundColor, "#DC2626");
 });
 
 test("buildConfirmedText appends dispatch status messages when provided", () => {

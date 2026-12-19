@@ -97,12 +97,36 @@ export function buildRepairDraftFlex(record) {
   };
 }
 
+function getTechnicianAlertTheme(record) {
+  if (record.is_dangerous || record.urgency === "อันตรายเร่งด่วน") {
+    return {
+      headerBg: "#DC2626",
+      titleColor: "#FFFFFF",
+      subtitleColor: "#FEF2F2",
+      valueColor: "#DC2626",
+      headerTitle: "🚨 แจ้งเตือนงานซ่อมด่วน (อันตราย)",
+    };
+  }
+  if (record.urgency === "ด่วน") {
+    return {
+      headerBg: "#EAB308",
+      titleColor: "#0F172A",
+      subtitleColor: "#1E293B",
+      valueColor: "#B45309",
+      headerTitle: "⚠️ มีงานซ่อมด่วนมอบหมายให้คุณ",
+    };
+  }
+  return {
+    headerBg: "#16A34A",
+    titleColor: "#FFFFFF",
+    subtitleColor: "#F0FDF4",
+    valueColor: "#15803D",
+    headerTitle: "🧰 มีงานซ่อมใหม่มอบหมายให้คุณ",
+  };
+}
+
 export function buildTechnicianAlertFlex(record, technician) {
-  const isDanger = Boolean(record.is_dangerous);
-  const headerBg = isDanger ? "#DC2626" : "#1D4ED8";
-  const headerTitle = isDanger
-    ? "🚨 แจ้งเตือนงานซ่อมด่วน (อันตราย)"
-    : "🧰 มีงานซ่อมใหม่มอบหมายให้คุณ";
+  const theme = getTechnicianAlertTheme(record);
   const confirmedText = record.confirmed_at
     ? new Date(record.confirmed_at).toLocaleString("th-TH", {
         timeZone: "Asia/Bangkok",
@@ -110,7 +134,7 @@ export function buildTechnicianAlertFlex(record, technician) {
         timeStyle: "short",
       })
     : "-";
-  const rawAlt = `${headerTitle} [${record.ticket_code}] ${record.location}: ${record.summary}`;
+  const rawAlt = `${theme.headerTitle} [${record.ticket_code}] ${record.location}: ${record.summary}`;
   const altText = rawAlt.length > 380 ? `${rawAlt.slice(0, 377)}...` : rawAlt;
 
   return {
@@ -122,21 +146,21 @@ export function buildTechnicianAlertFlex(record, technician) {
       header: {
         type: "box",
         layout: "vertical",
-        backgroundColor: headerBg,
+        backgroundColor: theme.headerBg,
         paddingAll: "16px",
         contents: [
           {
             type: "text",
-            text: headerTitle,
-            color: "#FFFFFF",
+            text: theme.headerTitle,
+            color: theme.titleColor,
             weight: "bold",
-            size: "md",
+            size: "lg",
             wrap: true,
           },
           {
             type: "text",
-            text: `รหัส: ${record.ticket_code} • ${technician.name} (${technician.specialty})`,
-            color: "#F8FAFC",
+            text: `รหัส: ${record.ticket_code}`,
+            color: theme.subtitleColor,
             size: "xs",
             margin: "xs",
             wrap: true,
@@ -149,16 +173,37 @@ export function buildTechnicianAlertFlex(record, technician) {
         spacing: "sm",
         paddingAll: "16px",
         contents: [
-          buildFieldRow("ผู้รับผิดชอบ", `${technician.name} (${technician.specialty})`),
-          buildFieldRow("ประเภท", record.category),
-          buildFieldRow("ตำแหน่ง", record.location),
-          buildFieldRow(
-            "ความเร่งด่วน",
-            record.urgency,
-            isDanger ? "#DC2626" : "#0F172A"
-          ),
-          buildFieldRow("สรุปอาการ", record.summary),
-          buildFieldRow("ยืนยันเมื่อ", confirmedText),
+          buildFieldRow("ตำแหน่ง", record.location, "#0F172A", {
+            labelSize: "md",
+            valueSize: "lg",
+            labelFlex: 3,
+            valueFlex: 5,
+          }),
+          buildFieldRow("สรุปอาการ", record.summary, "#0F172A", {
+            labelSize: "md",
+            valueSize: "lg",
+            labelFlex: 3,
+            valueFlex: 5,
+          }),
+          buildFieldRow("ความเร่งด่วน", record.urgency, theme.valueColor, {
+            labelSize: "md",
+            valueSize: "lg",
+            labelFlex: 3,
+            valueFlex: 5,
+          }),
+          { type: "separator", margin: "md" },
+          buildFieldRow("ผู้รับผิดชอบ", `${technician.name} (${technician.specialty})`, "#0F172A", {
+            labelFlex: 3,
+            valueFlex: 5,
+          }),
+          buildFieldRow("ประเภท", record.category, "#0F172A", {
+            labelFlex: 3,
+            valueFlex: 5,
+          }),
+          buildFieldRow("ยืนยันเมื่อ", confirmedText, "#0F172A", {
+            labelFlex: 3,
+            valueFlex: 5,
+          }),
           { type: "separator", margin: "md" },
           {
             type: "text",
@@ -244,7 +289,12 @@ export function buildTechnicianListText(technicians, callerLineUserId = null) {
   );
 }
 
-function buildFieldRow(label, value, valueColor = "#0F172A") {
+function buildFieldRow(
+  label,
+  value,
+  valueColor = "#0F172A",
+  { size = "sm", labelSize = size, valueSize = size, labelFlex = 2, valueFlex = 5 } = {}
+) {
   return {
     type: "box",
     layout: "baseline",
@@ -254,16 +304,16 @@ function buildFieldRow(label, value, valueColor = "#0F172A") {
         type: "text",
         text: label,
         color: "#64748B",
-        size: "sm",
-        flex: 2,
+        size: labelSize,
+        flex: labelFlex,
       },
       {
         type: "text",
         text: String(value || "-"),
         color: valueColor,
         weight: "bold",
-        size: "sm",
-        flex: 5,
+        size: valueSize,
+        flex: valueFlex,
         wrap: true,
       },
     ],
