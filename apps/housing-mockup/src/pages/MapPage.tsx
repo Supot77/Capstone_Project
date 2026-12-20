@@ -48,7 +48,13 @@ import {
   UrgencyBadge
 } from '../components/StatusBadges';
 import { AccessibleModal } from '../components/AccessibleModal';
-import type { FloorCameraPreset, MapLayerMode, VillageMap3DHandle } from '../components/VillageMap3D';
+import type {
+  FloorCameraPreset,
+  MapLayerMode,
+  SiteHudState,
+  VillageMap3DHandle
+} from '../components/VillageMap3D';
+import { SITE_WORLD } from '../domain/siteLayout';
 import { FilterChipsBar, type ActiveFilterChip } from '../components/FilterChipsBar';
 import { Spinner } from '../components/ProgressIndicators';
 
@@ -58,7 +64,7 @@ const VillageMap3D = lazy(() =>
 
 const FLOOR_TABS: { id: FloorCameraPreset; label: string }[] = [
   { id: 'ALL', label: 'ทั้งหมด (24)' },
-  { id: 'HOUSE', label: 'บ้านเดี่ยว A–B' },
+  { id: 'HOUSE', label: 'บ้านพัก A–B' },
   { id: 'D1_F2', label: 'หอ 1 ชั้น 2' },
   { id: 'D1_F1', label: 'หอ 1 ชั้น 1' },
   { id: 'D2_F2', label: 'หอ 2 ชั้น 2' },
@@ -140,7 +146,18 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     paramLayer === 'heatmap' ? 'REPAIRS' : 'OVERVIEW'
   );
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
+  const [sitePopoverOpen, setSitePopoverOpen] = useState(false);
   const [legendOpenMobile, setLegendOpenMobile] = useState(false);
+  const [satelliteOpacity, setSatelliteOpacity] = useState(0.68);
+  const [showTrees, setShowTrees] = useState(true);
+  const [showContextBuildings, setShowContextBuildings] = useState(true);
+  const [showBoundaryGrid, setShowBoundaryGrid] = useState(true);
+  const [showZoneLabels, setShowZoneLabels] = useState(true);
+  const [siteHud, setSiteHud] = useState<SiteHudState>({
+    azimuthDeg: 0,
+    scaleMeters: 100,
+    scalePx: 96
+  });
   const [svgZoom, setSvgZoom] = useState(1);
   const [svgPan, setSvgPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging2D, setIsDragging2D] = useState(false);
@@ -162,6 +179,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
 
   const map3DRef = useRef<VillageMap3DHandle | null>(null);
   const filterPopoverRef = useRef<HTMLDivElement>(null);
+  const sitePopoverRef = useRef<HTMLDivElement>(null);
   const stage2DRef = useRef<HTMLDivElement | null>(null);
   const canvasCenter2DRef = useRef<HTMLDivElement | null>(null);
   const drag2DRef = useRef<{
@@ -216,6 +234,10 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
         setFilterPopoverOpen(false);
         return;
       }
+      if (sitePopoverOpen) {
+        setSitePopoverOpen(false);
+        return;
+      }
       if (legendOpenMobile) {
         setLegendOpenMobile(false);
         return;
@@ -226,7 +248,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [majorModalOpen, filterPopoverOpen, legendOpenMobile, panelOpen]);
+  }, [majorModalOpen, filterPopoverOpen, sitePopoverOpen, legendOpenMobile, panelOpen]);
 
   useEffect(() => {
     if (!filterPopoverOpen) return;
@@ -238,6 +260,17 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [filterPopoverOpen]);
+
+  useEffect(() => {
+    if (!sitePopoverOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (sitePopoverRef.current && !sitePopoverRef.current.contains(e.target as Node)) {
+        setSitePopoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [sitePopoverOpen]);
 
   const occupantsByUnit = useMemo(() => {
     const map = new Map<string, Household[]>();
@@ -653,16 +686,16 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
 
   const legendContent =
     layerMode === 'HEATMAP' ? (
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
         {HEATMAP_TIER_ORDER.map((lvl) => {
           const meta = HEATMAP_TIERS[lvl];
           return (
             <span
               key={lvl}
-              className="inline-flex items-center gap-1.5 font-medium text-slate-800 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200"
+              className="inline-flex items-center gap-1 font-medium text-slate-800 px-1.5 py-0.5 rounded-md bg-slate-50 border border-slate-200 whitespace-nowrap"
             >
               <span
-                className="w-3 h-3 rounded shrink-0"
+                className="w-2.5 h-2.5 rounded shrink-0"
                 style={{
                   backgroundColor: meta.fillHex,
                   border: `2px ${lvl === 'NONE' ? 'dashed' : 'solid'} ${meta.strokeHex}`
@@ -745,6 +778,12 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
               fullViewport
               showEmbeddedControls={false}
               sidePanelOffset={panelOpen}
+              satelliteOpacity={satelliteOpacity}
+              showTrees={showTrees}
+              showContextBuildings={showContextBuildings}
+              showBoundaryGrid={showBoundaryGrid}
+              showZoneLabels={showZoneLabels}
+              onHudUpdate={setSiteHud}
               onSelectUnit={(id) => handleSelectUnit(id)}
               onFallback2D={() => handleViewModeChange('2D')}
             />
@@ -1160,7 +1199,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           {/* Left: Search Pill + Zone Pills */}
           <div className="flex flex-wrap sm:flex-nowrap items-start gap-2 min-w-0 w-full lg:w-auto lg:flex-1">
             {/* Search & Advanced Filter Popover Trigger */}
-            <div ref={filterPopoverRef} className="pointer-events-auto relative w-full sm:w-[330px] md:w-[388px] shrink-0">
+            <div ref={filterPopoverRef} className="pointer-events-auto relative w-full sm:w-[270px] xl:w-[348px] shrink-0">
               <div className="flex items-center gap-1 rounded-2xl bg-white shadow-lg border border-slate-200 pl-3 pr-1.5 py-0.5 focus-within:border-[#c8102e] focus-within:ring-2 focus-within:ring-red-100">
                 <Search className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
                 <label htmlFor="map-filter-search" className="sr-only">
@@ -1428,7 +1467,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
             <div
               role="tablist"
               aria-label="เลือกโซนหรือชั้นที่พัก"
-              className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5 no-scrollbar"
+              className="pointer-events-auto flex items-center gap-1 overflow-x-auto flex-1 min-w-0 max-w-full py-0.5 no-scrollbar"
             >
               {FLOOR_TABS.map((tab) => {
                 const active = floorFilter === tab.id;
@@ -1439,7 +1478,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                     role="tab"
                     aria-selected={active}
                     onClick={() => handleFloorFilterSelect(tab.id)}
-                    className={`min-h-[44px] px-3.5 rounded-full text-xs sm:text-sm font-semibold border shadow-md whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`min-h-[44px] px-2.5 xl:px-3.5 rounded-full text-xs font-semibold border shadow-md whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
                         ? 'bg-[#c8102e] text-white border-[#c8102e]'
                         : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
@@ -1540,7 +1579,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
               })}
             </div>
 
-            <div className="pointer-events-auto inline-flex items-center rounded-2xl bg-white/95 backdrop-blur border border-slate-200 shadow-md px-2 py-0.5">
+            <div className="pointer-events-auto relative inline-flex items-center rounded-2xl bg-white/95 backdrop-blur border border-slate-200 shadow-md h-[54px] px-3">
               <label htmlFor="heatmap-filter-category" className="sr-only">
                 เลือกหมวดหมู่งานซ่อม
               </label>
@@ -1548,7 +1587,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                 id="heatmap-filter-category"
                 value={heatCategory}
                 onChange={(e) => setHeatCategory(e.target.value)}
-                className="min-h-[44px] bg-transparent text-xs sm:text-sm font-semibold text-slate-800 pr-2 focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 pr-2 py-2 leading-tight focus:outline-none cursor-pointer"
               >
                 <option value="ALL">ทุกหมวดซ่อม</option>
                 {REPAIR_CATEGORIES.map((cat) => (
@@ -2067,7 +2106,9 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           LAYER 3: BOTTOM-LEFT GOOGLE MAPS-STYLE LAYER SWITCHER & LEGEND
          ============================================================ */}
       <div
-        className={`absolute bottom-3 left-3 right-[66px] sm:right-auto z-20 pointer-events-none flex flex-wrap items-end gap-2 transition-[left] duration-200 ${
+        className={`absolute bottom-3 left-3 right-[66px] ${
+          viewMode === '3D' ? 'sm:right-[72px] lg:right-[252px]' : 'sm:right-auto'
+        } z-20 pointer-events-none flex flex-wrap items-end gap-2 transition-[left] duration-200 ${
           panelOpen ? 'md:left-[414px]' : 'md:left-3'
         }`}
       >
@@ -2121,6 +2162,129 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           {legendContent}
         </div>
 
+        {/* 3D Satellite Site-Plan Overlay Popover Trigger */}
+        {viewMode === '3D' && (
+          <div ref={sitePopoverRef} className="pointer-events-auto relative">
+            <button
+              type="button"
+              aria-expanded={sitePopoverOpen}
+              aria-label="ตั้งค่าภาพดาวเทียมและชั้นผังบริเวณ"
+              onClick={() => setSitePopoverOpen((v) => !v)}
+              className={`min-h-[44px] px-3 rounded-2xl border shadow-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                sitePopoverOpen
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white/95 text-slate-800 border-slate-200 hover:border-[#c8102e]'
+              }`}
+            >
+              <MapIcon className={`w-3.5 h-3.5 ${sitePopoverOpen ? 'text-red-300' : 'text-[#c8102e]'}`} aria-hidden="true" />
+              <span className="whitespace-nowrap">ผังดาวเทียม</span>
+            </button>
+
+            {sitePopoverOpen && (
+              <div
+                role="dialog"
+                aria-label="ตั้งค่าภาพถ่ายดาวเทียมและชั้นผังบริเวณ"
+                className="absolute bottom-14 left-0 w-[290px] max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40 space-y-3 animate-modal-in"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">ผังประมาณการ SCG ทุ่งสง</div>
+                    <div className="text-[11px] text-slate-600">{SITE_WORLD.centerLatLng}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSitePopoverOpen(false)}
+                    aria-label="ปิดตั้งค่าผังดาวเทียม"
+                    className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-xl text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="sat-opacity-slider">ความทึบภาพ Google Maps</label>
+                    <span className="tabular-nums text-[#c8102e]">{Math.round(satelliteOpacity * 100)}%</span>
+                  </div>
+                  <input
+                    id="sat-opacity-slider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(satelliteOpacity * 100)}
+                    onChange={(e) => setSatelliteOpacity(Number(e.target.value) / 100)}
+                    className="w-full accent-[#c8102e] cursor-pointer"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 text-xs">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={showContextBuildings}
+                      onChange={(e) => setShowContextBuildings(e.target.checked)}
+                      className="accent-[#c8102e]"
+                    />
+                    <span>อาคารบริบท</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={showTrees}
+                      onChange={(e) => setShowTrees(e.target.checked)}
+                      className="accent-[#c8102e]"
+                    />
+                    <span>ต้นไม้/กันชน</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={showBoundaryGrid}
+                      onChange={(e) => setShowBoundaryGrid(e.target.checked)}
+                      className="accent-[#c8102e]"
+                    />
+                    <span>กริด 50 ม.</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={showZoneLabels}
+                      onChange={(e) => setShowZoneLabels(e.target.checked)}
+                      className="accent-[#c8102e]"
+                    />
+                    <span>ป้ายชื่อโซน</span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5 text-center">
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 px-1.5 py-1.5">
+                    <div className="text-xs font-bold text-slate-900 tabular-nums">
+                      ~{SITE_WORLD.estimatedAreas.coreHousingRai}
+                    </div>
+                    <div className="text-[10px] text-slate-600 leading-tight">บ้านพัก (ไร่)</div>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 px-1.5 py-1.5">
+                    <div className="text-xs font-bold text-slate-900 tabular-nums">
+                      ~{SITE_WORLD.estimatedAreas.housingWithSportsRai}
+                    </div>
+                    <div className="text-[10px] text-slate-600 leading-tight">รวมกีฬา (ไร่)</div>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 px-1.5 py-1.5">
+                    <div className="text-xs font-bold text-slate-900 tabular-nums">
+                      ~{SITE_WORLD.estimatedAreas.plantMainRai}
+                    </div>
+                    <div className="text-[10px] text-slate-600 leading-tight">โรงงาน (ไร่)</div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-[11px] leading-snug text-amber-950">
+                  <strong>หมายเหตุ:</strong> ขอบเขตและรหัสอาคารเป็นแบบจำลองประมาณการเพื่อการสาธิต ยังไม่ยืนยันโฉนดหรือจำนวนชั้นจริงกับ SCG • {SITE_WORLD.attribution}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Mobile expandable legend button (avoids bottom-right Zoom stack collision on 375px) */}
         <div className="pointer-events-auto sm:hidden relative">
           <button
@@ -2167,7 +2331,45 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           LAYER 4: BOTTOM-RIGHT GOOGLE MAPS ZOOM & CAMERA STACK
          ============================================================ */}
       {viewMode !== 'LIST' && (
-        <div className="absolute bottom-3 right-3 z-20 pointer-events-auto flex flex-col items-end gap-1.5">
+        <div className="absolute bottom-3 right-3 z-20 pointer-events-none flex items-end gap-2">
+          {/* Live Compass & Graphic Scale Bar (3D real-meter site plan) */}
+          {viewMode === '3D' && (
+            <div className="hidden lg:flex items-end gap-2 pointer-events-none">
+              <div className="rounded-xl bg-white/95 backdrop-blur border border-slate-200 shadow-md px-2.5 py-1.5 text-center min-w-[82px]">
+                <div className="text-[11px] font-bold text-slate-800 leading-none mb-1 tabular-nums">
+                  {siteHud.scaleMeters} ม.
+                </div>
+                <div
+                  className="h-1.5 border-x-2 border-b-2 border-slate-800 mx-auto transition-[width] duration-100"
+                  style={{
+                    width: `${siteHud.scalePx}px`,
+                    background: 'linear-gradient(90deg, #1e293b 0 50%, #ffffff 50% 100%)'
+                  }}
+                />
+              </div>
+              <div
+                className="w-11 h-11 rounded-full bg-white/95 backdrop-blur border border-slate-200 shadow-md grid place-items-center"
+                title="ทิศเหนือ (North)"
+                aria-label="เข็มทิศทิศเหนือ"
+              >
+                <div
+                  className="w-8 h-8 transition-transform duration-75"
+                  style={{ transform: `rotate(${siteHud.azimuthDeg}deg)` }}
+                >
+                  <svg viewBox="0 0 42 42" width="32" height="32" aria-hidden="true">
+                    <circle cx="21" cy="21" r="19" fill="none" stroke="rgba(30,41,59,0.16)" strokeWidth="1.2" />
+                    <polygon points="21,6 25,21 21,18.5 17,21" fill="#c8102e" />
+                    <polygon points="21,36 25,21 21,23.5 17,21" fill="#64748b" />
+                    <text x="21" y="5" textAnchor="middle" fontSize="7" fontWeight="800" fill="#c8102e">
+                      N
+                    </text>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="pointer-events-auto flex flex-col items-end gap-1.5">
           {viewMode === '2D' && (
             <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur border border-slate-200 shadow-md text-[11px] font-semibold text-slate-700 pointer-events-none">
               <span>ลากเพื่อเลื่อน • ซูม {Math.round(svgZoom * 100)}%</span>
@@ -2247,6 +2449,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
             </button>
+          </div>
           </div>
         </div>
       )}

@@ -7,6 +7,11 @@ import {
   USER_ACCOUNTS,
   computeDepartmentUsage
 } from '../src/domain/housingRules';
+import {
+  CONTEXT_BUILDINGS,
+  INTERACTIVE_HOUSE_SLOTS,
+  SITE_WORLD
+} from '../src/domain/siteLayout';
 import type {
   DepartmentQuota,
   EmailLog,
@@ -198,5 +203,18 @@ describe('Layer 5: Static Seed JSON & Contract Integrity Guards', () => {
       const raw = readFileSync(resolve(DATA_DIR, filename), 'utf8');
       expect(raw).not.toMatch(/service_role|\.env\.local|AIza[0-9A-Za-z_-]{20,}|BEGIN PRIVATE KEY/i);
     }
+  });
+
+  it('keeps satellite 3D site layout mapped to all base house units and existing texture asset', () => {
+    const houseUnits = units.filter((u) => u.type === 'HOUSE');
+    for (const u of houseUnits) {
+      expect(INTERACTIVE_HOUSE_SLOTS[u.id]).toBeDefined();
+    }
+    expect(CONTEXT_BUILDINGS.length).toBeGreaterThan(20);
+    expect(SITE_WORLD.width).toBeGreaterThan(0);
+    expect(SITE_WORLD.depth).toBeGreaterThan(0);
+
+    const satAsset = resolve(process.cwd(), 'public', SITE_WORLD.satellitePath);
+    expect(readFileSync(satAsset).byteLength).toBeGreaterThan(10_000);
   });
 });
