@@ -47,3 +47,8 @@ apps/housing-mockup-vanilla-baseline/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Obsidian per-device workspace state & cache (keep vault config & MOCs tracked)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache

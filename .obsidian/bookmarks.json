@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "type": "file",
+      "ctime": 1796923956000,
+      "path": "00-Home.md",
+      "title": "00 - หน้าหลักโครงงาน (Home)"
+    },
+    {
+      "type": "group",
+      "ctime": 1796923956000,
+      "items": [
+        {
+          "type": "file",
+          "ctime": 1796923956000,
+          "path": "docs/_moc/MOC-Proposal.md",
+          "title": "MOC - ข้อเสนอโครงการ (Proposal)"
+        },
+        {
+          "type": "file",
+          "ctime": 1796923956000,
+          "path": "docs/_moc/MOC-Requirements.md",
+          "title": "MOC - ความต้องการระบบ (Requirements)"
+        },
+        {
+          "type": "file",
+          "ctime": 1796923956000,
+          "path": "docs/_moc/MOC-Specs.md",
+          "title": "MOC - สเปกและต้นแบบ (Specs & Apps)"
+        },
+        {
+          "type": "file",
+          "ctime": 1796923956000,
+          "path": "docs/_moc/MOC-Meetings.md",
+          "title": "MOC - บันทึกประชุมและหลักฐาน (Meetings)"
+        },
+        {
+          "type": "file",
+          "ctime": 1796923956000,
+          "path": "docs/_moc/MOC-Handbook.md",
+          "title": "MOC - คู่มือเรียนรู้และสไลด์ (Handbook)"
+        }
+      ],
+      "title": "สารบัญหมวดหมู่ (MOCs)"
+    },
+    {
+      "type": "file",
+      "ctime": 1796923956000,
+      "path": "AGENTS.md",
+      "title": "แนวทางหลักโครงงาน (AGENTS.md)"
+    },
+    {
+      "type": "file",
+      "ctime": 1796923956000,
+      "path": "README.md",
+      "title": "ภาพรวม Repository (README.md)"
+    }
+  ]
+}

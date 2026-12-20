@@ -1,0 +1,22 @@
+{
+  "useMarkdownLinks": true,
+  "newLinkFormat": "relative",
+  "attachmentFolderPath": "docs/diagrams",
+  "showUnsupportedFiles": true,
+  "readableLineLength": true,
+  "strictLineBreaks": false,
+  "promptDelete": true,
+  "userIgnoreFilters": [
+    ".agents/",
+    ".git/",
+    ".venv",
+    "__pycache__",
+    "tmp/",
+    "scripts/",
+    "node_modules/",
+    "apps/housing-mockup/node_modules/",
+    "apps/housing-mockup/dist/",
+    "apps/housing-mockup-vanilla-baseline/",
+    "presentations/reference/sky-blue-project-slides/"
+  ]
+}
