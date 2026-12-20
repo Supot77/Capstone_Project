@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>แผนภาพระบบบริหารจัดการที่พักอาศัยสวัสดิการพนักงาน</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap');
+
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: 'Noto Sans Thai', 'Segoe UI', Tahoma, sans-serif;
+    color: #1e293b;
+    background: #ffffff;
+    font-size: 11px;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .page {
+    width: 100%;
+    page-break-after: always;
+    break-after: page;
+    padding: 2px 0;
+  }
+  .page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  /* Header Banners */
+  .banner {
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: #ffffff;
+    margin-bottom: 10px;
+  }
+  .banner-dark { background: #0f172a; }
+  .banner-blue { background: #1e3a8a; }
+  .banner-red { background: #991b1b; }
+  .banner-green { background: #166534; }
+  .banner-purple { background: #5b21b6; }
+
+  .banner-kicker {
+    font-size: 10px;
+    opacity: 0.85;
+    margin-bottom: 2px;
+    font-weight: 500;
+  }
+  .banner-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  .banner-sub {
+    font-size: 10.5px;
+    opacity: 0.9;
+  }
+
+  /* Page 1: 4 User Groups Grid */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .role-card {
+    border-radius: 8px;
+    padding: 10px 12px;
+    border: 1.5px solid #cbd5e1;
+  }
+  .card-admin { background: #eff6ff; border-color: #3b82f6; }
+  .card-approver { background: #fffbeb; border-color: #d97706; }
+  .card-tech { background: #fff7ed; border-color: #9a3412; }
+  .card-resident { background: #f0fdf4; border-color: #16a34a; }
+
+  .role-title {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .card-admin .role-title { color: #1d4ed8; }
+  .card-approver .role-title { color: #b45309; }
+  .card-tech .role-title { color: #9a3412; }
+  .card-resident .role-title { color: #15803d; }
+
+  .role-sub {
+    font-size: 10px;
+    color: #475569;
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .role-list {
+    list-style: none;
+    font-size: 10px;
+    color: #1e293b;
+  }
+  .role-list li {
+    margin-bottom: 2.5px;
+    padding-left: 11px;
+    position: relative;
+  }
+  .role-list li::before {
+    content: "•";
+    position: absolute;
+    left: 0;
+    font-weight: 700;
+  }
+  .role-list li.no::before {
+    content: "×";
+    color: #64748b;
+  }
+  .role-list li.no {
+    color: #64748b;
+    margin-top: 3px;
+  }
+
+  /* Matrix Table */
+  .section-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 6px;
+  }
+  table.matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5px;
+    margin-bottom: 10px;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  table.matrix th {
+    color: #ffffff;
+    padding: 7px 6px;
+    text-align: center;
+    font-weight: 600;
+  }
+  table.matrix th:first-child {
+    background: #1e293b;
+    text-align: left;
+    padding-left: 10px;
+    width: 14%;
+  }
+  .th-f1 { background: #1e3a8a; width: 21.5%; }
+  .th-f2 { background: #991b1b; width: 21.5%; }
+  .th-f3 { background: #166534; width: 21.5%; }
+  .th-f4 { background: #5b21b6; width: 21.5%; }
+
+  table.matrix td {
+    border: 1px solid #e2e8f0;
+    padding: 6px 7px;
+    vertical-align: top;
+    background: #ffffff;
+  }
+  table.matrix td:first-child {
+    font-weight: 700;
+    background: #f8fafc;
+    color: #0f172a;
+  }
+
+  .link-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 10px;
+  }
+  .link-box-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #0f172a;
+  }
+  .num-badge {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    line-height: 15px;
+    text-align: center;
+    border-radius: 50%;
+    border: 1px solid #64748b;
+    font-size: 9px;
+    font-weight: 700;
+    margin: 0 2px;
+    color: #334155;
+  }
+
+  /* Flow Pages (Functions 1-4) */
+  .actors-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 9px;
+    font-size: 10px;
+  }
+  .actors-label {
+    font-weight: 700;
+    color: #334155;
+    margin-right: 3px;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 600;
+  }
+  .b-ext { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+  .b-admin { background: #dbeafe; color: #1e40af; }
+  .b-ai { background: #0f766e; color: #ffffff; }
+  .b-sys { background: #ccfbf1; color: #0f766e; }
+  .b-exec { background: #e2e8f0; color: #334155; }
+  .b-hr { background: #fef08a; color: #854d0e; }
+  .b-tech { background: #ffedd5; color: #9a3412; }
+  .b-res { background: #dcfce7; color: #166534; }
+
+  .io-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #475569;
+    letter-spacing: 0.4px;
+    margin-bottom: 4px;
+  }
+  .io-box {
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .io-box.output {
+    border-color: #4ade80;
+    background: #f0fdf4;
+  }
+  .chip {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 9.5px;
+    color: #1e293b;
+    font-weight: 500;
+  }
+
+  .arrow-down {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 10px;
+    margin: 2px 0 4px 0;
+  }
+
+  .process-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #ffffff;
+    margin-bottom: 6px;
+  }
+
+  .step-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    padding: 6px 10px;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    background: #ffffff;
+  }
+  .step-card:last-child {
+    margin-bottom: 0;
+  }
+  .step-card.external {
+    border-style: dashed;
+    border-color: #94a3b8;
+    background: #f8fafc;
+  }
+  .step-card.approval {
+    border: 1.5px solid #f59e0b;
+    background: #fffbeb;
+  }
+
+  .step-num {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .num-blue { background: #1e3a8a; }
+  .num-red { background: #991b1b; }
+  .num-green { background: #166534; }
+  .num-purple { background: #5b21b6; }
+  .num-gray { background: #64748b; }
+  .num-amber { background: #d97706; }
+
+  .step-body {
+    flex: 1;
+  }
+  .step-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 1px;
+  }
+  .tag-approval {
+    display: inline-block;
+    background: #d97706;
+    color: #ffffff;
+    font-size: 8.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 5px;
+    vertical-align: middle;
+  }
+  .step-desc {
+    font-size: 9.5px;
+    color: #475569;
+    margin-bottom: 4px;
+  }
+  .step-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .note-bar {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 9.5px;
+    color: #475569;
+    margin-top: 6px;
+  }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 9px;
+    color: #475569;
+    margin-top: 6px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .leg-box {
+    width: 13px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .leg-approval { border: 1.5px solid #f59e0b; background: #fffbeb; }
+  .leg-ext { border: 1px dashed #94a3b8; background: #f8fafc; }
+  .leg-ai { background: #0f766e; }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: OVERVIEW -->
+<div class="page">
+  <div class="banner banner-dark">
+    <div class="banner-kicker">ระบบบริหารจัดการที่พักอาศัยสวัสดิการพนักงาน</div>
+    <div class="banner-title">ผู้ใช้งาน 4 กลุ่ม และสิ่งที่ทำได้ในระบบ</div>
+    <div class="banner-sub">ครอบคลุมทั้งบ้านพักและหอพัก · ผู้บริหารและหัวหน้า HR อนุมัติผ่านระบบ</div>
+  </div>
+
+  <div class="grid-2">
+    <div class="role-card card-admin">
+      <div class="role-title">แอดมิน</div>
+      <div class="role-sub">ผู้ดูแลบ้านพัก (HR)</div>
+      <ul class="role-list">
+        <li>ดูทะเบียนบ้านพัก หอพัก โควตา และหน่วยว่าง</li>
+        <li>จัดสรรบ้าน และเสนอเรื่องให้อนุมัติ</li>
+        <li>ติดตามงานซ่อมทั้งหมด</li>
+        <li>กำหนดรอบบำรุงรักษา</li>
+        <li>บันทึกข้อมูลครัวเรือน</li>
+        <li>ดูแลกลุ่ม LINE แจ้งซ่อมและ Bot</li>
+      </ul>
+    </div>
+
+    <div class="role-card card-approver">
+      <div class="role-title">ผู้อนุมัติ</div>
+      <div class="role-sub">ผู้บริหาร และหัวหน้า HR</div>
+      <ul class="role-list">
+        <li>ผู้บริหาร: อนุมัติห้องว่างและโมเดลพิเศษ</li>
+        <li>หัวหน้า HR: อนุมัติใบ JR (งานซ่อมที่เกินเกณฑ์)</li>
+        <li>ดูรายงานและผังภาพรวมโซน</li>
+      </ul>
+    </div>
+
+    <div class="role-card card-tech">
+      <div class="role-title">ช่าง</div>
+      <div class="role-sub">3 กลุ่ม: ไฟฟ้า / โยธา / งานบริการ</div>
+      <ul class="role-list">
+        <li>รับงานซ่อมเฉพาะกลุ่มของตน</li>
+        <li>ประเมินวัสดุ ราคา ระยะเวลา</li>
+        <li>อัปเดตความคืบหน้าและค่าใช้จ่ายจริง</li>
+        <li>ตรวจบำรุงรักษาตามรอบ</li>
+        <li class="no">จัดการโควตาหรือบัญชีผู้ใช้ไม่ได้</li>
+      </ul>
+    </div>
+
+    <div class="role-card card-resident">
+      <div class="role-title">พนักงานผู้พัก</div>
+      <div class="role-sub">ผู้พักอาศัย</div>
+      <ul class="role-list">
+        <li>ดูที่พักที่ได้รับและความพร้อมก่อนเข้าอยู่</li>
+        <li>แจ้งซ่อมในกลุ่ม LINE เดิม และติดตามสถานะ</li>
+        <li>กดยืนยันรับงานและให้ดาว</li>
+        <li class="no">เห็นเฉพาะข้อมูลของตัวเอง</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="section-label">ใครเกี่ยวข้องกับฟังก์ชันไหน</div>
+  <table class="matrix">
+    <thead>
+      <tr>
+        <th>ผู้ใช้งาน</th>
+        <th class="th-f1">1 ก่อนเข้าพัก<br>และซ่อมใหญ่</th>
+        <th class="th-f2">2 แจ้งซ่อม<br>ระหว่างพัก</th>
+        <th class="th-f3">3 บำรุงรักษา<br>ตามรอบ</th>
+        <th class="th-f4">4 ข้อมูลผู้พัก<br>และโซน</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>แอดมิน</td>
+        <td>ตรวจบ้านว่าง จัดสรร เสนออนุมัติ ส่งมอบ</td>
+        <td>ติดตามงาน ตรวจเคสอันตราย ส่งใบ JR</td>
+        <td>ตั้งรายการและรอบตรวจ ติดตาม</td>
+        <td>บันทึกและอัปเดตข้อมูลครัวเรือน</td>
+      </tr>
+      <tr>
+        <td>ผู้บริหาร</td>
+        <td>อนุมัติห้องและโมเดลพิเศษ</td>
+        <td>ดูประวัติและรายงาน</td>
+        <td>ดูภาพรวม</td>
+        <td>ดูผังโซนตามสิทธิ์</td>
+      </tr>
+      <tr>
+        <td>หัวหน้า HR</td>
+        <td>อนุมัติใบ JR ซ่อมใหญ่ (ถ้ามี)</td>
+        <td>อนุมัติใบ JR เมื่อเกินเกณฑ์</td>
+        <td>ดูภาพรวม</td>
+        <td>ดูผังโซนตามสิทธิ์</td>
+      </tr>
+      <tr>
+        <td>ช่าง</td>
+        <td>ประเมินและซ่อมบ้านก่อนเข้าพัก</td>
+        <td>รับงาน ซ่อม ลงค่าใช้จ่าย</td>
+        <td>ตรวจตามรอบ บันทึกผล</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td>พนักงาน</td>
+        <td>ติดตามความพร้อมบ้านของตน</td>
+        <td>แจ้งซ่อม กดรับงาน ให้ดาว</td>
+        <td>—</td>
+        <td>ดูข้อมูลของตัวเอง</td>
+      </tr>
+      <tr>
+        <td>ระบบ AI</td>
+        <td>แนะนำที่พักที่เหมาะสม</td>
+        <td>Bot คัดข้อความแจ้งซ่อม แยกประเภท ส่งงานให้ช่าง</td>
+        <td>คำนวณรอบและแจ้งเตือน</td>
+        <td>ตรวจเงื่อนไขตามกฎ</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="link-box">
+    <div class="link-box-title">ฟังก์ชันเชื่อมกันอย่างไร</div>
+    <div><span class="num-badge">4</span> ข้อมูลครัวเรือน → ใช้ช่วยแนะนำบ้านใน <span class="num-badge">1</span></div>
+    <div><span class="num-badge">1</span> เข้าอยู่แล้วมีปัญหา → แจ้งซ่อมผ่าน <span class="num-badge">2</span></div>
+    <div><span class="num-badge">3</span> ตรวจตามรอบแล้วพบความเสียหาย → เปิดงานซ่อมใน <span class="num-badge">2</span></div>
+  </div>
+</div>
+
+<!-- PAGE 2: FUNCTION 1 -->
+<div class="page">
+  <div class="banner banner-blue">
+    <div class="banner-kicker">ฟังก์ชันที่ 1</div>
+    <div class="banner-title">ก่อนเข้าพัก: จัดสรรที่พักและซ่อมใหญ่</div>
+    <div class="banner-sub">จัดสรรบ้านพักหรือห้องหอพักตามมติที่ประชุมและโควตา ซ่อมให้พร้อม แล้วส่งมอบให้พนักงานเข้าอยู่</div>
+  </div>
+
+  <div class="actors-row">
+    <span class="actors-label">ผู้เกี่ยวข้อง</span>
+    <span class="badge b-ext">นอกระบบ</span>
+    <span class="badge b-admin">แอดมิน</span>
+    <span class="badge b-ai">ระบบ AI</span>
+    <span class="badge b-exec">ผู้บริหาร</span>
+    <span class="badge b-hr">หัวหน้า HR</span>
+    <span class="badge b-tech">ช่าง</span>
+    <span class="badge b-res">พนักงาน</span>
+  </div>
+
+  <div class="io-label">INPUT · ข้อมูลที่ต้องใช้</div>
+  <div class="io-box">
+    <span class="chip">มติที่ประชุมเรื่องสิทธิ์เข้าพัก</span>
+    <span class="chip">Excel ทะเบียนบ้านพัก หอพัก และโมเดล</span>
+    <span class="chip">โควตาแต่ละแผนก</span>
+    <span class="chip">ข้อมูลครอบครัวผู้พัก</span>
+    <span class="chip">รายการซ่อมและราคาประเมิน</span>
+  </div>
+
+  <div class="arrow-down">▼</div>
+
+  <div class="io-label">PROCESS · ขั้นตอน</div>
+  <div class="process-box">
+    <div class="step-card external">
+      <div class="step-num num-gray">1</div>
+      <div class="step-body">
+        <div class="step-title">หัวหน้างาน / ที่ประชุม อนุมัติสิทธิ์เข้าพัก</div>
+        <div class="step-desc">ทำนอกระบบเหมือนเดิม พนักงานไม่ต้องยื่นขอซ้ำในระบบ</div>
+        <div class="step-badges"><span class="badge b-ext">นอกระบบ</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-blue">2</div>
+      <div class="step-body">
+        <div class="step-title">ตรวจบ้านพัก / ห้องหอพักที่ว่างตามโมเดลและโควตา</div>
+        <div class="step-desc">ดูจำนวนแต่ละแบบ หน่วยว่าง และคนพักจริงเทียบแผน</div>
+        <div class="step-badges"><span class="badge b-admin">แอดมิน</span></div>
+      </div>
+    </div>
+
+    <div class="step-card approval">
+      <div class="step-num num-amber">3</div>
+      <div class="step-body">
+        <div class="step-title">ถ้าโควตาเต็มแต่จำเป็น เสนอโมเดลพิเศษ <span class="tag-approval">จุดอนุมัติ</span></div>
+        <div class="step-desc">แนบเหตุผล ให้ผู้บริหารพิจารณาในระบบ</div>
+        <div class="step-badges"><span class="badge b-admin">แอดมิน</span><span class="badge b-exec">ผู้บริหาร</span></div>
+      </div>
+    </div>
+
+    <div class="step-card approval">
+      <div class="step-num num-amber">4</div>
+      <div class="step-body">
+        <div class="step-title">ระบบแนะนำที่พักที่เหมาะ แล้วอนุมัติห้อง <span class="tag-approval">จุดอนุมัติ</span></div>
+        <div class="step-desc">แอดมินเลือกจากคำแนะนำ ผู้บริหารกดอนุมัติในระบบก่อนยืนยันการจัดสรร</div>
+        <div class="step-badges"><span class="badge b-ai">ระบบ AI</span><span class="badge b-admin">แอดมิน</span><span class="badge b-exec">ผู้บริหาร</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-blue">5</div>
+      <div class="step-body">
+        <div class="step-title">ช่างตรวจสภาพบ้านและประเมินการซ่อม</div>
+        <div class="step-desc">รายการซ่อม วัสดุ ราคา ระยะเวลา วันที่คาดว่าจะส่งมอบ</div>
+        <div class="step-badges"><span class="badge b-tech">ช่าง</span><span class="badge b-admin">แอดมิน</span></div>
+      </div>
+    </div>
+
+    <div class="step-card approval">
+      <div class="step-num num-amber">6</div>
+      <div class="step-body">
+        <div class="step-title">ถ้าซ่อมเยอะ ออกใบ JR ให้อนุมัติ <span class="tag-approval">จุดอนุมัติ</span></div>
+        <div class="step-desc">เมื่อราคาประเมินเกิน X บาท (รอกำหนด) หรือช่างกดยื่น JR → หัวหน้า HR อนุมัติ | ไม่เข้าเงื่อนไข → ซ่อมได้เลย | ไม่อนุมัติ → กลับไปทบทวน</div>
+        <div class="step-badges"><span class="badge b-tech">ช่าง</span><span class="badge b-admin">แอดมิน</span><span class="badge b-hr">หัวหน้า HR</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-blue">7</div>
+      <div class="step-body">
+        <div class="step-title">ซ่อมและติดตามความคืบหน้า</div>
+        <div class="step-desc">พนักงานเห็นสถานะ: ประเมินราคา → รออนุมัติ → กำลังซ่อม และวันที่คาดว่าจะเสร็จ</div>
+        <div class="step-badges"><span class="badge b-tech">ช่าง</span><span class="badge b-admin">แอดมิน</span><span class="badge b-res">พนักงาน</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-blue">8</div>
+      <div class="step-body">
+        <div class="step-title">ตรวจรับ ส่งมอบ และบันทึกวันเข้าอยู่</div>
+        <div class="step-badges"><span class="badge b-admin">แอดมิน</span><span class="badge b-res">พนักงาน</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">▼</div>
+
+  <div class="io-label">OUTPUT · ผลลัพธ์ที่ได้</div>
+  <div class="io-box output">
+    <span class="chip">ที่พักที่ได้รับจัดสรร</span>
+    <span class="chip">ผลอนุมัติ (รวมโมเดลพิเศษ)</span>
+    <span class="chip">รายการซ่อม / ใบ JR (ถ้ามี)</span>
+    <span class="chip">แผนเวลาและวันส่งมอบ</span>
+    <span class="chip">ประวัติการเข้าอยู่</span>
+  </div>
+
+  <div class="note-bar">เมื่อเข้าอยู่แล้ว หากมีปัญหาในบ้าน → ใช้ฟังก์ชันที่ 2 แจ้งซ่อมระหว่างพัก</div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="leg-box leg-approval"></span> ขั้นที่ต้องมีผู้อนุมัติ</div>
+    <div class="legend-item"><span class="leg-box leg-ext"></span> ทำนอกระบบ (เหมือนเดิม)</div>
+    <div class="legend-item"><span class="leg-box leg-ai"></span> ระบบ AI ช่วยทำ</div>
+  </div>
+</div>
+
+<!-- PAGE 3: FUNCTION 2 -->
+<div class="page">
+  <div class="banner banner-red">
+    <div class="banner-kicker">ฟังก์ชันที่ 2</div>
+    <div class="banner-title">ระหว่างพัก: แจ้งซ่อมผ่านกลุ่ม LINE เดิม</div>
+    <div class="banner-sub">ผู้พักแจ้งซ่อมในกลุ่ม LINE เดิมได้เหมือนเดิม Bot ในกลุ่มคัดข้อความแจ้งซ่อมเข้าระบบ แล้วส่งงานให้ช่างที่ตรงกลุ่ม</div>
+  </div>
+
+  <div class="actors-row">
+    <span class="actors-label">ผู้เกี่ยวข้อง</span>
+    <span class="badge b-res">ผู้พัก</span>
+    <span class="badge b-ai">ระบบ AI</span>
+    <span class="badge b-sys">ระบบ</span>
+    <span class="badge b-tech">ช่าง</span>
+    <span class="badge b-admin">แอดมิน</span>
+    <span class="badge b-hr">หัวหน้า HR</span>
+    <span class="badge b-exec">ผู้บริหาร</span>
+  </div>
+
+  <div class="io-label">INPUT · ข้อมูลที่ต้องใช้</div>
+  <div class="io-box">
+    <span class="chip">ข้อความในกลุ่ม LINE เดิม</span>
+    <span class="chip">ผู้แจ้งและบ้าน / ห้องหอพัก</span>
+    <span class="chip">วัสดุ ราคาประเมิน ค่าใช้จ่ายจริง</span>
+    <span class="chip">ใบ JR (กรณีเกินเกณฑ์)</span>
+    <span class="chip">ผลรับงานและคะแนนดาว</span>
+  </div>
+
+  <div class="arrow-down">▼</div>
+
+  <div class="io-label">PROCESS · ขั้นตอน</div>
+  <div class="process-box">
+    <div class="step-card">
+      <div class="step-num num-red">1</div>
+      <div class="step-body">
+        <div class="step-title">ผู้พักพิมพ์แจ้งซ่อมในกลุ่ม LINE เดิม</div>
+        <div class="step-desc">ไม่ต้องเปลี่ยนช่องทาง ไม่ต้องกรอกฟอร์มใหม่</div>
+        <div class="step-badges"><span class="badge b-res">ผู้พัก</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-red">2</div>
+      <div class="step-body">
+        <div class="step-title">Bot ในกลุ่มคัดเฉพาะข้อความที่เป็นการแจ้งซ่อม</div>
+        <div class="step-desc">ข้อความคุยทั่วไปไม่เข้าระบบ — ข้อความแจ้งซ่อมเข้าทะเบียน ผูกกับผู้แจ้งและบ้าน แล้วตอบกลับเลขงาน</div>
+        <div class="step-badges"><span class="badge b-ai">ระบบ AI</span><span class="badge b-sys">ระบบ</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-red">3</div>
+      <div class="step-body">
+        <div class="step-title">AI แยกประเภทปัญหา ตำแหน่ง และความเร่งด่วน</div>
+        <div class="step-desc">มีจุดให้ตรวจแก้ถ้าระบบแยกผิด</div>
+        <div class="step-badges"><span class="badge b-ai">ระบบ AI</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-red">4</div>
+      <div class="step-body">
+        <div class="step-title">ส่งงานให้ช่างกลุ่มที่ตรง</div>
+        <div class="step-desc">ไฟฟ้า / โยธา / งานบริการ — เคสที่อาจอันตรายแจ้งแอดมินด้วย</div>
+        <div class="step-badges"><span class="badge b-sys">ระบบ</span><span class="badge b-admin">แอดมิน</span></div>
+      </div>
+    </div>
+
+    <div class="step-card approval">
+      <div class="step-num num-amber">5</div>
+      <div class="step-body">
+        <div class="step-title">ช่างประเมินงาน <span class="tag-approval">จุดอนุมัติ</span></div>
+        <div class="step-desc">งานเล็ก → ทำได้เลย | เกิน X บาท (รอกำหนด) หรืองานใหญ่ → ออกใบ JR ผ่านแอดมิน ให้หัวหน้า HR อนุมัติก่อน</div>
+        <div class="step-badges"><span class="badge b-tech">ช่าง</span><span class="badge b-admin">แอดมิน</span><span class="badge b-hr">หัวหน้า HR</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-red">6</div>
+      <div class="step-body">
+        <div class="step-title">ซ่อม บันทึกความคืบหน้าและค่าใช้จ่ายจริง</div>
+        <div class="step-desc">ซ่อมเสร็จแล้วแจ้งผลกลับผู้พัก</div>
+        <div class="step-badges"><span class="badge b-tech">ช่าง</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-red">7</div>
+      <div class="step-body">
+        <div class="step-title">ผู้พักกดยืนยันรับงานและให้ดาว</div>
+        <div class="step-desc">ยังไม่เรียบร้อย → ระบุปัญหา ส่งกลับให้ช่างแก้</div>
+        <div class="step-badges"><span class="badge b-res">ผู้พัก</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-red">8</div>
+      <div class="step-body">
+        <div class="step-title">เก็บประวัติรายบ้านและสรุปรายงาน</div>
+        <div class="step-badges"><span class="badge b-sys">ระบบ</span><span class="badge b-admin">แอดมิน</span><span class="badge b-exec">ผู้บริหาร</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">▼</div>
+
+  <div class="io-label">OUTPUT · ผลลัพธ์ที่ได้</div>
+  <div class="io-box output">
+    <span class="chip">ทะเบียนงานซ่อม</span>
+    <span class="chip">ช่างผู้รับผิดชอบ</span>
+    <span class="chip">ใบ JR (เมื่อเข้าเกณฑ์)</span>
+    <span class="chip">สถานะและค่าใช้จ่าย</span>
+    <span class="chip">ผลรับงาน คะแนน ความเห็น</span>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="leg-box leg-approval"></span> ขั้นที่ต้องมีผู้อนุมัติ</div>
+    <div class="legend-item"><span class="leg-box leg-ext"></span> ทำนอกระบบ (เหมือนเดิม)</div>
+    <div class="legend-item"><span class="leg-box leg-ai"></span> ระบบ AI ช่วยทำ</div>
+  </div>
+</div>
+
+<!-- PAGE 4: FUNCTION 3 -->
+<div class="page">
+  <div class="banner banner-green">
+    <div class="banner-kicker">ฟังก์ชันที่ 3</div>
+    <div class="banner-title">บำรุงรักษาเชิงป้องกัน (ตรวจตามรอบ)</div>
+    <div class="banner-sub">แจ้งเตือนล่วงหน้าว่าบ้านหรืออุปกรณ์ใดถึงรอบตรวจ และต่อเป็นงานซ่อมได้ทันทีเมื่อพบปัญหา</div>
+  </div>
+
+  <div class="actors-row">
+    <span class="actors-label">ผู้เกี่ยวข้อง</span>
+    <span class="badge b-admin">แอดมิน</span>
+    <span class="badge b-tech">ช่าง</span>
+    <span class="badge b-sys">ระบบ</span>
+    <span class="badge b-exec">ผู้บริหาร</span>
+  </div>
+
+  <div class="io-label">INPUT · ข้อมูลที่ต้องใช้</div>
+  <div class="io-box">
+    <span class="chip">รายการจุดตรวจ/อุปกรณ์ (แอร์ หลอดไฟ ฯลฯ)</span>
+    <span class="chip">รอบการตรวจ</span>
+    <span class="chip">วันที่ตรวจล่าสุด</span>
+    <span class="chip">ผู้รับผิดชอบ</span>
+    <span class="chip">เกณฑ์ผ่าน / ไม่ผ่าน</span>
+  </div>
+
+  <div class="arrow-down">▼</div>
+
+  <div class="io-label">PROCESS · ขั้นตอน</div>
+  <div class="process-box">
+    <div class="step-card">
+      <div class="step-num num-green">1</div>
+      <div class="step-body">
+        <div class="step-title">กำหนดรายการตรวจ รอบ และผู้รับผิดชอบ</div>
+        <div class="step-desc">ใช้ข้อมูลจริงจากทีมช่าง</div>
+        <div class="step-badges"><span class="badge b-admin">แอดมิน</span><span class="badge b-tech">ช่าง</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-green">2</div>
+      <div class="step-body">
+        <div class="step-title">ระบบคำนวณวันครบกำหนด</div>
+        <div class="step-desc">แสดงรายการที่ใกล้หรือเกินกำหนด</div>
+        <div class="step-badges"><span class="badge b-sys">ระบบ</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-green">3</div>
+      <div class="step-body">
+        <div class="step-title">แจ้งเตือนช่างที่รับผิดชอบล่วงหน้า</div>
+        <div class="step-desc">แอดมินเห็นภาพรวมทั้งหมด</div>
+        <div class="step-badges"><span class="badge b-sys">ระบบ</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-green">4</div>
+      <div class="step-body">
+        <div class="step-title">ช่างตรวจตามรอบ</div>
+        <div class="step-desc">พบความเสียหาย → เปิดงานซ่อม เข้าฟังก์ชันที่ 2 ขั้นส่งงานให้ช่าง</div>
+        <div class="step-badges"><span class="badge b-tech">ช่าง</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-green">5</div>
+      <div class="step-body">
+        <div class="step-title">บันทึกผลตรวจและวันที่เสร็จจริง</div>
+        <div class="step-desc">วัสดุ ค่าใช้จ่าย (ถ้ามี) — ถ้าเลื่อนรอบต้องระบุเหตุผล</div>
+        <div class="step-badges"><span class="badge b-tech">ช่าง</span><span class="badge b-admin">แอดมิน</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-green">6</div>
+      <div class="step-body">
+        <div class="step-title">ระบบคำนวณรอบถัดไปและสรุปผล</div>
+        <div class="step-desc">สรุปรายบ้านและภาพรวม ให้ผู้บริหารดูได้</div>
+        <div class="step-badges"><span class="badge b-sys">ระบบ</span><span class="badge b-exec">ผู้บริหาร</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">▼</div>
+
+  <div class="io-label">OUTPUT · ผลลัพธ์ที่ได้</div>
+  <div class="io-box output">
+    <span class="chip">ตารางตรวจ</span>
+    <span class="chip">รายการใกล้ / เกินกำหนด</span>
+    <span class="chip">การแจ้งเตือน</span>
+    <span class="chip">ผลตรวจ</span>
+    <span class="chip">งานซ่อมที่พบ</span>
+    <span class="chip">วันตรวจครั้งถัดไป</span>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="leg-box leg-approval"></span> ขั้นที่ต้องมีผู้อนุมัติ</div>
+    <div class="legend-item"><span class="leg-box leg-ext"></span> ทำนอกระบบ (เหมือนเดิม)</div>
+    <div class="legend-item"><span class="leg-box leg-ai"></span> ระบบ AI ช่วยทำ</div>
+  </div>
+</div>
+
+<!-- PAGE 5: FUNCTION 4 -->
+<div class="page">
+  <div class="banner banner-purple">
+    <div class="banner-kicker">ฟังก์ชันที่ 4</div>
+    <div class="banner-title">ข้อมูลผู้พักอาศัยและภาพรวมโซน</div>
+    <div class="banner-sub">เก็บข้อมูลครัวเรือนให้ครบ ตรวจเงื่อนไขตามกฎบริษัท และใช้ประกอบการจัดสรรบ้าน</div>
+  </div>
+
+  <div class="actors-row">
+    <span class="actors-label">ผู้เกี่ยวข้อง</span>
+    <span class="badge b-admin">แอดมิน</span>
+    <span class="badge b-sys">ระบบ</span>
+    <span class="badge b-exec">ผู้บริหาร</span>
+    <span class="badge b-hr">หัวหน้า HR</span>
+    <span class="badge b-res">พนักงาน</span>
+  </div>
+
+  <div class="io-label">INPUT · ข้อมูลที่ต้องใช้</div>
+  <div class="io-box">
+    <span class="chip">ข้อมูลพนักงานและกะงาน</span>
+    <span class="chip">สมาชิกครอบครัว ญาติ บุคคลภายนอก</span>
+    <span class="chip">เด็กเล็ก</span>
+    <span class="chip">สัตว์เลี้ยง (สุนัข / แมว)</span>
+    <span class="chip">ตำแหน่งบ้าน / ห้องหอพักบนผัง</span>
+  </div>
+
+  <div class="arrow-down">▼</div>
+
+  <div class="io-label">PROCESS · ขั้นตอน</div>
+  <div class="process-box">
+    <div class="step-card">
+      <div class="step-num num-purple">1</div>
+      <div class="step-body">
+        <div class="step-title">บันทึกผู้พักและสมาชิกที่ได้รับอนุญาต</div>
+        <div class="step-desc">เช่น คู่สมรส บุตร พ่อตา แม่ยาย — แยกจากผู้มาติดต่อชั่วคราว</div>
+        <div class="step-badges"><span class="badge b-admin">แอดมิน</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-purple">2</div>
+      <div class="step-body">
+        <div class="step-title">บันทึกจำนวนคนและสัตว์เลี้ยง ตรวจกับกฎบริษัท</div>
+        <div class="step-desc">ตรวจความจุต่อหลัง/ห้อง และเงื่อนไขการเลี้ยงสัตว์ (บ้านพักกับหอพักอาจใช้กฎต่างกัน)</div>
+        <div class="step-badges"><span class="badge b-admin">แอดมิน</span><span class="badge b-sys">ระบบ</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-purple">3</div>
+      <div class="step-body">
+        <div class="step-title">แสดงผังโซนที่มีเด็กเล็กหรือสัตว์เลี้ยง</div>
+        <div class="step-desc">เห็นตามสิทธิ์ ใช้ประกอบการเลือกบ้านข้างเคียง</div>
+        <div class="step-badges"><span class="badge b-sys">ระบบ</span><span class="badge b-exec">ผู้บริหาร</span><span class="badge b-hr">หัวหน้า HR</span></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num num-purple">4</div>
+      <div class="step-body">
+        <div class="step-title">อัปเดตเมื่อสมาชิก กะ หรือสัตว์เลี้ยงเปลี่ยน</div>
+        <div class="step-desc">เก็บประวัติ และส่งข้อมูลไปช่วยแนะนำการจัดสรรในฟังก์ชันที่ 1</div>
+        <div class="step-badges"><span class="badge b-admin">แอดมิน</span><span class="badge b-sys">ระบบ</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">▼</div>
+
+  <div class="io-label">OUTPUT · ผลลัพธ์ที่ได้</div>
+  <div class="io-box output">
+    <span class="chip">ทะเบียนครัวเรือน</span>
+    <span class="chip">ผลตรวจความจุและเงื่อนไขสัตว์เลี้ยง</span>
+    <span class="chip">ผังภาพรวมโซน (ตามสิทธิ์)</span>
+  </div>
+
+  <div class="note-bar">พนักงานเห็นเฉพาะข้อมูลของตัวเอง ไม่เห็นข้อมูลบ้านอื่น</div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="leg-box leg-approval"></span> ขั้นที่ต้องมีผู้อนุมัติ</div>
+    <div class="legend-item"><span class="leg-box leg-ext"></span> ทำนอกระบบ (เหมือนเดิม)</div>
+    <div class="legend-item"><span class="leg-box leg-ai"></span> ระบบ AI ช่วยทำ</div>
+  </div>
+</div>
+
+<!-- PAGE 6: SWIMLANE (FUNCTION 1 & 2) -->
+<div class="page">
+  <div class="banner banner-dark">
+    <div class="banner-kicker">แผนภาพแบ่งเลนตามบทบาท (Swimlane Diagram)</div>
+    <div class="banner-title">Swimlane ฟังก์ชันที่ 1 และ 2</div>
+    <div class="banner-sub">แสดงหน้าที่ของแต่ละบทบาทและการส่งต่องานข้ามฝ่ายในแต่ละขั้นตอน</div>
+  </div>
+
+  <!-- SWIMLANE F1 -->
+  <div class="section-label" style="color:#1e3a8a;">ฟังก์ชันที่ 1: ก่อนเข้าพัก — จัดสรรที่พักและซ่อมใหญ่</div>
+  <svg viewBox="0 0 760 275" width="100%" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:12px;">
+    <defs>
+      <marker id="sw1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+    </defs>
+    <!-- 5 Lanes (55px each) -->
+    <rect x="0" y="0" width="95" height="55" fill="#f1f5f9" stroke="#e2e8f0"/>
+    <text x="47" y="25" text-anchor="middle" font-size="9" font-weight="700" fill="#334155">นอกระบบ /</text>
+    <text x="47" y="38" text-anchor="middle" font-size="9" font-weight="700" fill="#334155">พนักงาน</text>
+    <rect x="95" y="0" width="665" height="55" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <rect x="0" y="55" width="95" height="55" fill="#dbeafe" stroke="#e2e8f0"/>
+    <text x="47" y="86" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">แอดมิน (HR)</text>
+    <rect x="95" y="55" width="665" height="55" fill="#f8fafc" stroke="#e2e8f0"/>
+
+    <rect x="0" y="110" width="95" height="55" fill="#ccfbf1" stroke="#e2e8f0"/>
+    <text x="47" y="141" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f766e">ระบบ AI</text>
+    <rect x="95" y="110" width="665" height="55" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <rect x="0" y="165" width="95" height="55" fill="#fef08a" stroke="#e2e8f0"/>
+    <text x="47" y="190" text-anchor="middle" font-size="9" font-weight="700" fill="#854d0e">ผู้บริหาร /</text>
+    <text x="47" y="203" text-anchor="middle" font-size="9" font-weight="700" fill="#854d0e">หัวหน้า HR</text>
+    <rect x="95" y="165" width="665" height="55" fill="#f8fafc" stroke="#e2e8f0"/>
+
+    <rect x="0" y="220" width="95" height="55" fill="#ffedd5" stroke="#e2e8f0"/>
+    <text x="47" y="251" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a3412">ช่าง</text>
+    <rect x="95" y="220" width="665" height="55" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <!-- Nodes -->
+    <rect x="108" y="12" width="110" height="30" rx="5" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="3 2"/>
+    <text x="163" y="30" text-anchor="middle" font-size="8.5" font-weight="600" fill="#334155">1. มติอนุมัติสิทธิ์</text>
+
+    <path d="M 163 42 L 163 66" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw1)"/>
+
+    <rect x="108" y="68" width="120" height="30" rx="5" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="168" y="86" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1e40af">2. ตรวจหน่วยว่าง/โควตา</text>
+
+    <path d="M 228 83 L 245 83 L 245 121" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw1)"/>
+
+    <rect x="200" y="123" width="110" height="30" rx="5" fill="#ccfbf1" stroke="#0f766e"/>
+    <text x="255" y="141" text-anchor="middle" font-size="8.5" font-weight="600" fill="#0f766e">4. แนะนำที่พัก</text>
+
+    <path d="M 310 138 L 330 138 L 330 176" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw1)"/>
+
+    <rect x="255" y="178" width="150" height="30" rx="5" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="330" y="191" text-anchor="middle" font-size="8.5" font-weight="700" fill="#92400e">3–4. อนุมัติห้อง /</text>
+    <text x="330" y="202" text-anchor="middle" font-size="8" fill="#b45309">โมเดลพิเศษ (ผู้บริหาร)</text>
+
+    <path d="M 405 193 L 430 193 L 430 231" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw1)"/>
+
+    <rect x="375" y="233" width="130" height="30" rx="5" fill="#ffedd5" stroke="#9a3412"/>
+    <text x="440" y="251" text-anchor="middle" font-size="8.5" font-weight="600" fill="#9a3412">5. ตรวจสภาพ &amp; ประเมิน</text>
+
+    <path d="M 505 248 L 520 248 L 520 209" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw1)"/>
+
+    <rect x="460" y="178" width="130" height="30" rx="5" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="525" y="191" text-anchor="middle" font-size="8.5" font-weight="700" fill="#92400e">6. อนุมัติใบ JR</text>
+    <text x="525" y="202" text-anchor="middle" font-size="8" fill="#b45309">(หัวหน้า HR ถ้าเกินเกณฑ์)</text>
+
+    <path d="M 590 193 L 610 193 L 610 231" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw1)"/>
+
+    <rect x="545" y="233" width="110" height="30" rx="5" fill="#ffedd5" stroke="#9a3412"/>
+    <text x="600" y="251" text-anchor="middle" font-size="8.5" font-weight="600" fill="#9a3412">7. ซ่อมตามแผน</text>
+
+    <path d="M 655 248 L 680 248 L 680 99" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw1)"/>
+
+    <rect x="615" y="68" width="130" height="30" rx="5" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="680" y="86" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1e40af">8. ตรวจรับ &amp; ส่งมอบ</text>
+
+    <path d="M 680 68 L 680 44" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw1)"/>
+
+    <rect x="615" y="12" width="130" height="30" rx="5" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="680" y="30" text-anchor="middle" font-size="8.5" font-weight="600" fill="#166534">ติดตามสถานะ &amp; เข้าอยู่</text>
+  </svg>
+
+  <!-- SWIMLANE F2 -->
+  <div class="section-label" style="color:#991b1b;">ฟังก์ชันที่ 2: ระหว่างพัก — แจ้งซ่อมผ่านกลุ่ม LINE เดิม</div>
+  <svg viewBox="0 0 760 275" width="100%" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;">
+    <defs>
+      <marker id="sw2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+    </defs>
+    <!-- 5 Lanes (55px each) -->
+    <rect x="0" y="0" width="95" height="55" fill="#dcfce7" stroke="#e2e8f0"/>
+    <text x="47" y="31" text-anchor="middle" font-size="9.5" font-weight="700" fill="#166534">ผู้พักอาศัย</text>
+    <rect x="95" y="0" width="665" height="55" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <rect x="0" y="55" width="95" height="55" fill="#ccfbf1" stroke="#e2e8f0"/>
+    <text x="47" y="86" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f766e">LINE Bot / AI</text>
+    <rect x="95" y="55" width="665" height="55" fill="#f8fafc" stroke="#e2e8f0"/>
+
+    <rect x="0" y="110" width="95" height="55" fill="#dbeafe" stroke="#e2e8f0"/>
+    <text x="47" y="141" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">แอดมิน (HR)</text>
+    <rect x="95" y="110" width="665" height="55" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <rect x="0" y="165" width="95" height="55" fill="#ffedd5" stroke="#e2e8f0"/>
+    <text x="47" y="196" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a3412">ช่าง 3 กลุ่ม</text>
+    <rect x="95" y="165" width="665" height="55" fill="#f8fafc" stroke="#e2e8f0"/>
+
+    <rect x="0" y="220" width="95" height="55" fill="#fef08a" stroke="#e2e8f0"/>
+    <text x="47" y="251" text-anchor="middle" font-size="9.5" font-weight="700" fill="#854d0e">หัวหน้า HR</text>
+    <rect x="95" y="220" width="665" height="55" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <!-- Nodes -->
+    <rect x="108" y="12" width="125" height="30" rx="5" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="170" y="30" text-anchor="middle" font-size="8.5" font-weight="600" fill="#166534">1. แจ้งซ่อมใน LINE เดิม</text>
+
+    <path d="M 170 42 L 170 66" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw2)"/>
+
+    <rect x="108" y="68" width="160" height="30" rx="5" fill="#ccfbf1" stroke="#0f766e"/>
+    <text x="188" y="81" text-anchor="middle" font-size="8.5" font-weight="600" fill="#0f766e">2–3. Bot คัดข้อความ</text>
+    <text x="188" y="92" text-anchor="middle" font-size="8" fill="#115e59">AI แยกประเภท &amp; เร่งด่วน</text>
+
+    <path d="M 268 83 L 295 83 L 295 121" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw2)"/>
+
+    <rect x="240" y="123" width="135" height="30" rx="5" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="307" y="136" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1e40af">4. ตรวจเคสอันตราย</text>
+    <text x="307" y="147" text-anchor="middle" font-size="8" fill="#475569">(หรือแก้ถ้า AI แยกผิด)</text>
+
+    <path d="M 307 153 L 307 176" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw2)"/>
+
+    <rect x="240" y="178" width="135" height="30" rx="5" fill="#ffedd5" stroke="#9a3412"/>
+    <text x="307" y="196" text-anchor="middle" font-size="8.5" font-weight="600" fill="#9a3412">5. รับงาน &amp; ประเมินราคา</text>
+
+    <path d="M 375 193 L 405 193 L 405 231" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw2)"/>
+
+    <rect x="345" y="233" width="145" height="30" rx="5" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="417" y="246" text-anchor="middle" font-size="8.5" font-weight="700" fill="#92400e">อนุมัติใบ JR (ถ้าเกินเกณฑ์)</text>
+    <text x="417" y="257" text-anchor="middle" font-size="8" fill="#b45309">งานเล็กข้ามไปซ่อมได้เลย</text>
+
+    <path d="M 490 248 L 525 248 L 525 209" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw2)"/>
+
+    <rect x="465" y="178" width="140" height="30" rx="5" fill="#ffedd5" stroke="#9a3412"/>
+    <text x="535" y="196" text-anchor="middle" font-size="8.5" font-weight="600" fill="#9a3412">6. ซ่อม &amp; ลงค่าใช้จ่ายจริง</text>
+
+    <path d="M 605 193 L 645 193 L 645 44" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw2)"/>
+
+    <rect x="570" y="12" width="165" height="30" rx="5" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="652" y="30" text-anchor="middle" font-size="8.5" font-weight="600" fill="#166534">7. กดรับงาน &amp; ให้ดาว</text>
+
+    <path d="M 735 27 L 748 27 L 748 138 L 722 138" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw2)"/>
+
+    <rect x="575" y="123" width="145" height="30" rx="5" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="647" y="141" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1e40af">8. เก็บประวัติ &amp; สรุปรายงาน</text>
+  </svg>
+</div>
+
+<!-- PAGE 9: SWIMLANE (FUNCTION 3 & 4) -->
+<div class="page">
+  <div class="banner banner-dark">
+    <div class="banner-kicker">แผนภาพแบ่งเลนตามบทบาท (Swimlane Diagram)</div>
+    <div class="banner-title">Swimlane ฟังก์ชันที่ 3 และ 4</div>
+    <div class="banner-sub">การบำรุงรักษาตามรอบ การจัดการข้อมูลครัวเรือน และการมองเห็นผังโซนตามสิทธิ์</div>
+  </div>
+
+  <!-- SWIMLANE F3 -->
+  <div class="section-label" style="color:#166534;">ฟังก์ชันที่ 3: บำรุงรักษาเชิงป้องกัน (ตรวจตามรอบ)</div>
+  <svg viewBox="0 0 760 225" width="100%" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:14px;">
+    <defs>
+      <marker id="sw3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+    </defs>
+    <!-- 4 Lanes (55px each) -->
+    <rect x="0" y="0" width="95" height="56" fill="#dbeafe" stroke="#e2e8f0"/>
+    <text x="47" y="32" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">แอดมิน</text>
+    <rect x="95" y="0" width="665" height="56" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <rect x="0" y="56" width="95" height="56" fill="#ccfbf1" stroke="#e2e8f0"/>
+    <text x="47" y="88" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f766e">ระบบอัตโนมัติ</text>
+    <rect x="95" y="56" width="665" height="56" fill="#f8fafc" stroke="#e2e8f0"/>
+
+    <rect x="0" y="112" width="95" height="56" fill="#ffedd5" stroke="#e2e8f0"/>
+    <text x="47" y="144" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a3412">ช่าง</text>
+    <rect x="95" y="112" width="665" height="56" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <rect x="0" y="168" width="95" height="56" fill="#e2e8f0" stroke="#e2e8f0"/>
+    <text x="47" y="200" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">ผู้บริหาร</text>
+    <rect x="95" y="168" width="665" height="56" fill="#f8fafc" stroke="#e2e8f0"/>
+
+    <!-- Nodes -->
+    <rect x="110" y="13" width="145" height="30" rx="5" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="182" y="31" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1e40af">1. ตั้งรายการ &amp; รอบตรวจ</text>
+
+    <path d="M 182 43 L 182 67" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw3)"/>
+
+    <rect x="110" y="69" width="165" height="30" rx="5" fill="#ccfbf1" stroke="#0f766e"/>
+    <text x="192" y="87" text-anchor="middle" font-size="8.5" font-weight="600" fill="#0f766e">2–3. คำนวณ &amp; แจ้งเตือนล่วงหน้า</text>
+
+    <path d="M 275 84 L 315 84 L 315 123" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw3)"/>
+
+    <rect x="255" y="125" width="135" height="30" rx="5" fill="#ffedd5" stroke="#9a3412"/>
+    <text x="322" y="143" text-anchor="middle" font-size="8.5" font-weight="600" fill="#9a3412">4. ช่างตรวจตามรอบ</text>
+
+    <path d="M 390 140 L 425 140" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw3)"/>
+
+    <rect x="427" y="125" width="160" height="30" rx="5" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="507" y="138" text-anchor="middle" font-size="8.5" font-weight="600" fill="#166534">5. บันทึกผลตรวจ/ค่าใช้จ่าย</text>
+    <text x="507" y="149" text-anchor="middle" font-size="7.5" fill="#15803d">(พบเสียหาย → เปิดงานซ่อมใน F2)</text>
+
+    <path d="M 587 140 L 620 140 L 620 101" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw3)"/>
+
+    <rect x="550" y="69" width="150" height="30" rx="5" fill="#ccfbf1" stroke="#0f766e"/>
+    <text x="625" y="87" text-anchor="middle" font-size="8.5" font-weight="600" fill="#0f766e">6. คำนวณรอบถัดไป &amp; สรุป</text>
+
+    <path d="M 625 99 L 625 181" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw3)"/>
+
+    <rect x="550" y="183" width="150" height="30" rx="5" fill="#f1f5f9" stroke="#64748b"/>
+    <text x="625" y="201" text-anchor="middle" font-size="8.5" font-weight="600" fill="#0f172a">ดูสรุปรายบ้านและภาพรวม</text>
+  </svg>
+
+  <!-- SWIMLANE F4 -->
+  <div class="section-label" style="color:#5b21b6;">ฟังก์ชันที่ 4: ข้อมูลผู้พักอาศัยและภาพรวมโซน</div>
+  <svg viewBox="0 0 760 225" width="100%" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;">
+    <defs>
+      <marker id="sw4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+    </defs>
+    <!-- 4 Lanes (56px each) -->
+    <rect x="0" y="0" width="95" height="56" fill="#dbeafe" stroke="#e2e8f0"/>
+    <text x="47" y="32" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">แอดมิน</text>
+    <rect x="95" y="0" width="665" height="56" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <rect x="0" y="56" width="95" height="56" fill="#ccfbf1" stroke="#e2e8f0"/>
+    <text x="47" y="88" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f766e">ระบบอัตโนมัติ</text>
+    <rect x="95" y="56" width="665" height="56" fill="#f8fafc" stroke="#e2e8f0"/>
+
+    <rect x="0" y="112" width="95" height="56" fill="#fef08a" stroke="#e2e8f0"/>
+    <text x="47" y="137" text-anchor="middle" font-size="9" font-weight="700" fill="#854d0e">ผู้บริหาร /</text>
+    <text x="47" y="150" text-anchor="middle" font-size="9" font-weight="700" fill="#854d0e">หัวหน้า HR</text>
+    <rect x="95" y="112" width="665" height="56" fill="#ffffff" stroke="#e2e8f0"/>
+
+    <rect x="0" y="168" width="95" height="56" fill="#dcfce7" stroke="#e2e8f0"/>
+    <text x="47" y="200" text-anchor="middle" font-size="9.5" font-weight="700" fill="#166534">พนักงานผู้พัก</text>
+    <rect x="95" y="168" width="665" height="56" fill="#f8fafc" stroke="#e2e8f0"/>
+
+    <!-- Nodes -->
+    <rect x="110" y="13" width="175" height="30" rx="5" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="197" y="31" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1e40af">1. บันทึกผู้พัก สมาชิก &amp; สัตว์เลี้ยง</text>
+
+    <path d="M 285 28 L 320 28 L 320 67" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw4)"/>
+
+    <rect x="245" y="69" width="180" height="30" rx="5" fill="#ccfbf1" stroke="#0f766e"/>
+    <text x="335" y="87" text-anchor="middle" font-size="8.5" font-weight="600" fill="#0f766e">2. ตรวจความจุ &amp; กฎเลี้ยงสัตว์</text>
+
+    <path d="M 425 84 L 460 84 L 460 123" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw4)"/>
+
+    <rect x="385" y="125" width="175" height="30" rx="5" fill="#f3e8ff" stroke="#7e22ce"/>
+    <text x="472" y="138" text-anchor="middle" font-size="8.5" font-weight="600" fill="#6b21a8">3. ดูผังโซนเด็กเล็ก/สัตว์เลี้ยง</text>
+    <text x="472" y="149" text-anchor="middle" font-size="7.5" fill="#581c87">(เห็นตามสิทธิ์ เพื่อเลือกบ้านข้างเคียง)</text>
+
+    <path d="M 335 99 L 335 181" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw4)"/>
+
+    <rect x="245" y="183" width="180" height="30" rx="5" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="335" y="201" text-anchor="middle" font-size="8.5" font-weight="600" fill="#166534">ดูข้อมูลเฉพาะของตัวเองเท่านั้น</text>
+
+    <path d="M 560 140 L 605 140 L 605 45" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#sw4)"/>
+
+    <rect x="545" y="13" width="190" height="30" rx="5" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="640" y="26" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1e40af">4. อัปเดตเมื่อสมาชิก/กะเปลี่ยน</text>
+    <text x="640" y="37" text-anchor="middle" font-size="7.5" fill="#475569">ส่งข้อมูลไปช่วยแนะนำบ้านใน F1</text>
+  </svg>
+</div>
+
+</body>
+</html>

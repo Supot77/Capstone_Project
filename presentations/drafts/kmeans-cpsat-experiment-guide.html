@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>คู่มือทดลอง K-Means Clustering &amp; OR-Tools CP-SAT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --stage-bg: #0b1120;
+            --slide-bg: #f8fafc;
+            --surface: #ffffff;
+            --surface-alt: #f1f5f9;
+            --surface-dark: #0f172a;
+            --border: #e2e8f0;
+
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+
+            --indigo: #4f46e5;
+            --indigo-soft: #eef2ff;
+            --teal: #0d9488;
+            --teal-soft: #f0fdfa;
+            --amber: #d97706;
+            --amber-soft: #fffbeb;
+            --danger: #dc2626;
+            --danger-soft: #fef2f2;
+
+            --font-sans: 'IBM Plex Sans Thai', 'Leelawadee UI', 'Tahoma', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+            --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+            font-family: var(--font-sans);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .deck-viewport {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        .deck-stage {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            transform-origin: 0 0;
+            background: var(--slide-bg, #fff);
+        }
+
+        .slide {
+            position: absolute;
+            inset: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            display: block;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            background: var(--slide-bg, #fff);
+            padding: 64px 80px 88px;
+        }
+
+        .slide.active,
+        .slide.visible {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 1;
+        }
+
+        img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+
+        .deck-controls {
+            position: fixed;
+            left: 50%;
+            bottom: 22px;
+            transform: translateX(-50%);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #f8fafc;
+            font-family: var(--font-sans);
+            font-size: 14px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        }
+
+        @page {
+            size: 1920px 1080px;
+            margin: 0;
+        }
+
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            html, body {
+                width: 1920px;
+                height: auto;
+                overflow: visible;
+                background: #fff;
+            }
+            .deck-viewport {
+                position: static;
+                overflow: visible;
+                background: #fff;
+            }
+            .deck-stage {
+                position: static;
+                width: auto;
+                height: auto;
+                transform: none !important;
+                background: none;
+            }
+            .slide {
+                position: relative;
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                pointer-events: auto !important;
+                width: 1920px;
+                height: 1080px;
+                break-after: page;
+                page-break-after: always;
+            }
+            .slide.cover-slide { display: flex !important; }
+            .slide .reveal { opacity: 1 !important; transform: none !important; }
+            .slide:last-child { break-after: auto; page-break-after: auto; }
+            .deck-controls, .copy-btn { display: none !important; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+        }
+
+        /* Layout & Components */
+        .slide-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding-bottom: 22px;
+            margin-bottom: 32px;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .step-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--indigo);
+            background: var(--indigo-soft);
+            padding: 8px 18px;
+            border-radius: 999px;
+            border: 1px solid #c7d2fe;
+            margin-bottom: 14px;
+        }
+
+        .step-kicker.teal {
+            color: var(--teal);
+            background: var(--teal-soft);
+            border-color: #99f6e4;
+        }
+
+        .slide-title {
+            font-size: 48px;
+            font-weight: 700;
+            line-height: 1.18;
+            color: var(--text-primary);
+        }
+
+        .slide-num {
+            font-family: var(--font-mono);
+            font-size: 22px;
+            font-weight: 600;
+            color: var(--text-muted);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 8px 18px;
+            border-radius: 12px;
+        }
+
+        .slide-footer {
+            position: absolute;
+            left: 80px;
+            right: 80px;
+            bottom: 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 18px;
+            color: var(--text-muted);
+        }
+
+        /* Cover */
+        .cover-slide {
+            background:
+                radial-gradient(circle at 86% 20%, rgba(79, 70, 229, 0.22), transparent 40%),
+                radial-gradient(circle at 14% 86%, rgba(13, 148, 136, 0.2), transparent 42%),
+                linear-gradient(135deg, #0f172a 0%, #131c36 58%, #0b1325 100%);
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 96px 110px;
+        }
+
+        .cover-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            width: fit-content;
+            padding: 12px 24px;
+            border-radius: 999px;
+            background: rgba(79, 70, 229, 0.2);
+            border: 1px solid rgba(129, 140, 248, 0.45);
+            color: #c7d2fe;
+            font-size: 22px;
+            font-weight: 600;
+            margin-bottom: 36px;
+        }
+
+        .cover-title {
+            font-size: 80px;
+            font-weight: 700;
+            line-height: 1.15;
+            margin-bottom: 28px;
+            max-width: 1500px;
+        }
+
+        .cover-title span { color: #5eead4; }
+
+        .cover-desc {
+            font-size: 31px;
+            line-height: 1.5;
+            color: #cbd5e1;
+            max-width: 1360px;
+            margin-bottom: 52px;
+        }
+
+        .cover-pills { display: flex; flex-wrap: wrap; gap: 18px; }
+
+        .pill {
+            padding: 14px 26px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            font-size: 23px;
+            font-weight: 500;
+            color: #e2e8f0;
+        }
+
+        /* Grids & Cards */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
+        .grid-2-wide { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 34px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 30px 34px;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+        }
+
+        .card-dark {
+            background: var(--surface-dark);
+            border: 1px solid #1e293b;
+            border-radius: 24px;
+            padding: 30px 34px;
+            color: #f8fafc;
+        }
+
+        .card-title {
+            font-size: 27px;
+            font-weight: 700;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            font-size: 22px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+        }
+
+        .list li { display: flex; align-items: flex-start; gap: 14px; }
+
+        .bullet {
+            flex-shrink: 0;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: var(--indigo-soft);
+            color: var(--indigo);
+            font-weight: 700;
+            font-size: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 3px;
+        }
+
+        .bullet.teal { background: var(--teal-soft); color: var(--teal); }
+        .bullet.amber { background: var(--amber-soft); color: var(--amber); }
+
+        .callout {
+            border-radius: 20px;
+            padding: 22px 28px;
+            font-size: 21px;
+            line-height: 1.5;
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        .callout-indigo { background: var(--indigo-soft); border: 1px solid #c7d2fe; color: #312e81; }
+        .callout-teal { background: var(--teal-soft); border: 1px solid #99f6e4; color: #134e4a; }
+        .callout-amber { background: var(--amber-soft); border: 1px solid #fde68a; color: #78350f; }
+
+        /* Code */
+        .code-wrap {
+            position: relative;
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 20px;
+            padding: 22px 26px;
+            color: #e2e8f0;
+            font-family: var(--font-mono);
+            font-size: 17px;
+            line-height: 1.52;
+            overflow: hidden;
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #1e293b;
+            font-family: var(--font-sans);
+            font-size: 18px;
+            font-weight: 600;
+            color: #94a3b8;
+        }
+
+        .copy-btn {
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #f8fafc;
+            font-family: var(--font-sans);
+            font-size: 15px;
+            font-weight: 600;
+            padding: 6px 14px;
+            border-radius: 10px;
+        }
+        .copy-btn:hover { background: rgba(94, 234, 212, 0.25); border-color: #5eead4; }
+
+        pre { white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono); }
+
+        code.inline {
+            font-family: var(--font-mono);
+            font-size: 0.9em;
+            background: #e2e8f0;
+            color: #0f172a;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        /* Table */
+        table.matrix {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 20px;
+            text-align: center;
+        }
+        table.matrix th, table.matrix td {
+            border: 1px solid var(--border);
+            padding: 14px 12px;
+        }
+        table.matrix th {
+            background: var(--surface-alt);
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .score-high { background: #dcfce7; color: #166534; font-weight: 700; }
+        .score-mid { background: #fef9c3; color: #854d0e; font-weight: 700; }
+        .score-low { background: #fee2e2; color: #991b1b; font-weight: 700; }
+
+        /* Controls */
+        .nav-btn {
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.12);
+            border: none;
+            color: #fff;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            font-size: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .nav-btn:hover { background: var(--indigo); }
+        .nav-counter { font-family: var(--font-mono); font-size: 14px; min-width: 60px; text-align: center; }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(16px);
+            transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
+        }
+        .slide.visible .reveal { opacity: 1; transform: translateY(0); }
+        .reveal:nth-child(2) { transition-delay: 0.06s; }
+        .reveal:nth-child(3) { transition-delay: 0.12s; }
+    </style>
+</head>
+<body>
+    <div class="deck-viewport">
+        <main class="deck-stage" id="deckStage">
+
+            <!-- SLIDE 1: COVER -->
+            <section class="slide cover-slide active">
+                <div class="cover-badge reveal">📊 Experiment Guide • Python + scikit-learn + OR-Tools</div>
+                <h1 class="cover-title reveal">คู่มือทดลอง <span>K-Means Clustering</span><br>&amp; <span>OR-Tools CP-SAT</span></h1>
+                <p class="cover-desc reveal">
+                    ขั้นตอนทดลองแบบทำตามได้ทันที ตั้งแต่การเตรียม Feature จัดกลุ่มพฤติกรรมผู้พักอาศัย
+                    ประเมิน Silhouette &amp; Seed Stability ไปจนถึงการจัดสรรหลายวัตถุประสงค์ด้วย CP-SAT
+                </p>
+                <div class="cover-pills reveal">
+                    <div class="pill">🧩 K-Means + StandardScaler</div>
+                    <div class="pill">📈 Silhouette Score &amp; ARI Stability</div>
+                    <div class="pill">🤝 Compatibility Matrix</div>
+                    <div class="pill">⚙️ CP-SAT Hard Constraints &amp; Multi-Objective</div>
+                </div>
+            </section>
+
+            <!-- SLIDE 2: OVERVIEW & SETUP -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Overview &amp; Setup</div>
+                        <h2 class="slide-title">ภาพรวมการทดลอง 2 ส่วน และคำสั่งเตรียม Environment</h2>
+                    </div>
+                    <div class="slide-num">02 / 08</div>
+                </div>
+
+                <div class="grid-2 reveal" style="margin-bottom: 28px;">
+                    <div class="card">
+                        <div class="card-title" style="color:var(--indigo);">Part 1: K-Means Clustering</div>
+                        <ul class="list">
+                            <li><span class="bullet">1</span><span>เตรียม Feature พฤติกรรมครัวเรือน + ทำ <code class="inline">StandardScaler</code></span></li>
+                            <li><span class="bullet">2</span><span>ทดลอง <code class="inline">K = 3, 4, 5, 6</code> วัดค่า <strong>Silhouette Score</strong></span></li>
+                            <li><span class="bullet">3</span><span>เช็คความนิ่ง (Seed Stability) ด้วย <strong>ARI</strong> หลาย <code class="inline">random_state</code></span></li>
+                            <li><span class="bullet">4</span><span>ตีความกลุ่ม + สร้าง <strong>Compatibility Matrix</strong></span></li>
+                        </ul>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title" style="color:var(--teal);">Part 2: OR-Tools CP-SAT Solver</div>
+                        <ul class="list">
+                            <li><span class="bullet teal">1</span><span>กำหนดตัวแปรตัดสินใจ <code class="inline">x[h, u]</code> ∈ {0, 1}</span></li>
+                            <li><span class="bullet teal">2</span><span>ใส่ <strong>Hard Constraints</strong>: ความจุ, สัตว์เลี้ยง, โควตาแผนก</span></li>
+                            <li><span class="bullet teal">3</span><span>ใส่ <strong>Multi-Objective</strong>: เพื่อนบ้าน, ความต้องการ, ระยะทาง, ลดย้าย</span></li>
+                            <li><span class="bullet teal">4</span><span>ตั้งเวลาหยุด <code class="inline">max_time_in_seconds = 5.0</code> + แอดมินยืนยัน</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="code-wrap reveal">
+                    <div class="code-header">
+                        <span>ขั้นที่ 0 — สร้าง Virtual Environment และติดตั้งแพ็กเกจ (Windows PowerShell)</span>
+                        <button class="copy-btn" onclick="copyCode(this, 'cmd-setup')">Copy</button>
+                    </div>
+<pre id="cmd-setup">python -m venv .venv-exp
+.\.venv-exp\Scripts\Activate.ps1
+pip install numpy pandas scikit-learn ortools</pre>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • K-Means &amp; CP-SAT Guide</span>
+                    <span>Step 0 / Environment Setup</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 3: PART 1 STEP 1 DATA & SCALING -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Part 1 • K-Means</div>
+                        <h2 class="slide-title">ขั้นที่ 1: เตรียม Feature Matrix และทำ StandardScaler</h2>
+                    </div>
+                    <div class="slide-num">03 / 08</div>
+                </div>
+
+                <div class="grid-2-wide reveal">
+                    <div class="card">
+                        <div class="card-title">5 Features หลักที่ใช้จัดกลุ่ม</div>
+                        <ul class="list" style="margin-bottom:24px;">
+                            <li><span class="bullet">1</span><span><code class="inline">night_shift</code> (0/1) — ทำงานกะกลางคืน</span></li>
+                            <li><span class="bullet">2</span><span><code class="inline">has_child</code> (0/1) — ครอบครัวมีเด็กเล็ก</span></li>
+                            <li><span class="bullet">3</span><span><code class="inline">has_pet</code> (0/1) — มีสัตว์เลี้ยง</span></li>
+                            <li><span class="bullet">4</span><span><code class="inline">quiet_need</code> (1–5) — ระดับความต้องการความเงียบ</span></li>
+                            <li><span class="bullet">5</span><span><code class="inline">household_size</code> (1–4) — จำนวนสมาชิกในครัวเรือน</span></li>
+                        </ul>
+                        <div class="callout callout-indigo" style="font-size:20px;">
+                            <div>📏 <strong>สำคัญ:</strong> ต้องผ่าน <code class="inline">StandardScaler</code> เสมอ เพื่อไม่ให้สเกล 1–5 มากลบค่า 0/1</div>
+                        </div>
+                    </div>
+
+                    <div class="code-wrap">
+                        <div class="code-header">
+                            <span>exp1_kmeans.py (ส่วนที่ 1: สร้างข้อมูล &amp; Scale)</span>
+                            <button class="copy-btn" onclick="copyCode(this, 'code-km1')">Copy</button>
+                        </div>
+<pre id="code-km1">import numpy as np
+import pandas as pd
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score, adjusted_rand_score
+
+rng = np.random.default_rng(42)
+n = 60
+df = pd.DataFrame({
+    "household_id": [f"H{i+1:03d}" for i in range(n)],
+    "night_shift": rng.choice([0, 1], size=n, p=[0.7, 0.3]),
+    "has_child": rng.choice([0, 1], size=n, p=[0.65, 0.35]),
+    "has_pet": rng.choice([0, 1], size=n, p=[0.8, 0.2]),
+    "quiet_need": rng.integers(1, 6, size=n),
+    "household_size": rng.integers(1, 5, size=n),
+})
+
+features = ["night_shift", "has_child", "has_pet", "quiet_need", "household_size"]
+X_scaled = StandardScaler().fit_transform(df[features])</pre>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • K-Means &amp; CP-SAT Guide</span>
+                    <span>Part 1 / Data Preparation</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 4: PART 1 STEP 2 SILHOUETTE & STABILITY -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Part 1 • K-Means</div>
+                        <h2 class="slide-title">ขั้นที่ 2: หา K ที่เหมาะสม (Silhouette) และเช็ค Seed Stability</h2>
+                    </div>
+                    <div class="slide-num">04 / 08</div>
+                </div>
+
+                <div class="grid-2-wide reveal">
+                    <div class="card">
+                        <div class="card-title">เกณฑ์การประเมินผล</div>
+                        <ul class="list" style="margin-bottom:24px;">
+                            <li><span class="bullet">1</span><span><strong>Silhouette Score:</strong> วน <code class="inline">K=3,4,5,6</code> ค่าเข้าใกล้ <code class="inline">1.0</code> แปลว่าแบ่งกลุ่มชัดเจน ไม่ซ้อนทับ</span></li>
+                            <li><span class="bullet">2</span><span><strong>Seed Stability (ARI):</strong> เปลี่ยน <code class="inline">random_state</code> 5 ค่า ถ้า <code class="inline">ARI ≈ 1.0</code> แปลว่ากลุ่มนิ่งมาก</span></li>
+                            <li><span class="bullet">3</span><span><strong>Interpretability:</strong> ดูค่าเฉลี่ย <code class="inline">groupby("cluster")</code> เพื่อตั้งชื่อกลุ่มที่คนดูแลเข้าใจง่าย และเทียบกับ Rule-based</span></li>
+                        </ul>
+                        <div class="callout callout-amber" style="font-size:20px;">
+                            <div>💡 ใช้ <code class="inline">n_init=20</code> เพื่อลดความเสี่ยงการติด Local Optimum ของ K-Means</div>
+                        </div>
+                    </div>
+
+                    <div class="code-wrap">
+                        <div class="code-header">
+                            <span>exp1_kmeans.py (ส่วนที่ 2: ประเมิน K และ Seed Stability)</span>
+                            <button class="copy-btn" onclick="copyCode(this, 'code-km2')">Copy</button>
+                        </div>
+<pre id="code-km2"># ทดลองหา K ที่เหมาะสม
+for k in [3, 4, 5, 6]:
+    km = KMeans(n_clusters=k, n_init=20, random_state=42)
+    labels = km.fit_predict(X_scaled)
+    print(f"K={k} -> Silhouette = {silhouette_score(X_scaled, labels):.4f}")
+
+# ทดสอบความคงที่เมื่อเปลี่ยนค่าเริ่มต้น (Seed Stability)
+K_BEST = 4
+seeds = [0, 7, 21, 42, 99]
+runs = [KMeans(n_clusters=K_BEST, n_init=20, random_state=s).fit_predict(X_scaled) for s in seeds]
+
+for s, labels in zip(seeds[1:], runs[1:]):
+    print(f"seed={s} vs seed=0 -> ARI = {adjusted_rand_score(runs[0], labels):.4f}")
+
+# สรุปค่าเฉลี่ยแต่ละกลุ่มเพื่อตีความ
+df["cluster"] = runs[0]
+print(df.groupby("cluster")[features].mean().round(2))</pre>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • K-Means &amp; CP-SAT Guide</span>
+                    <span>Part 1 / Evaluation &amp; Stability</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 5: BRIDGE MATRIX & CONSTRAINTS -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker teal">Bridge: K-Means → CP-SAT</div>
+                        <h2 class="slide-title">เชื่อมผลกลุ่มเข้าสู่ CP-SAT: ตารางความเข้ากันได้ &amp; ข้อจำกัด</h2>
+                    </div>
+                    <div class="slide-num">05 / 08</div>
+                </div>
+
+                <div class="grid-2 reveal" style="margin-bottom: 26px;">
+                    <div class="card">
+                        <div class="card-title">ตัวอย่าง Compatibility Matrix (เต็ม 10)</div>
+                        <table class="matrix" style="margin-bottom:18px;">
+                            <thead>
+                                <tr>
+                                    <th>กลุ่มผู้พัก</th>
+                                    <th>C0: กะกลางคืน</th>
+                                    <th>C1: ครอบครัว/เด็ก</th>
+                                    <th>C2: เลี้ยงสัตว์</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <th>C0: กะกลางคืน</th>
+                                    <td class="score-high">10</td>
+                                    <td class="score-low">2</td>
+                                    <td class="score-mid">5</td>
+                                </tr>
+                                <tr>
+                                    <th>C1: ครอบครัว/เด็ก</th>
+                                    <td class="score-low">2</td>
+                                    <td class="score-high">9</td>
+                                    <td class="score-mid">6</td>
+                                </tr>
+                                <tr>
+                                    <th>C2: เลี้ยงสัตว์</th>
+                                    <td class="score-mid">5</td>
+                                    <td class="score-mid">6</td>
+                                    <td class="score-high">10</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p style="font-size:20px; color:var(--text-secondary);">* ตารางนี้กำหนดร่วมกับผู้ดูแลหอพัก เพื่อลดโอกาสเกิดเสียงรบกวนระหว่างห้องติดกัน</p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title" style="color:var(--teal);">4 Hard Constraints ใน CP-SAT (ห้ามละเมิด)</div>
+                        <ul class="list">
+                            <li><span class="bullet teal">1</span><span><strong>1 ครัวเรือน = 1 หน่วย:</strong> <code class="inline">sum(x[h, u]) == 1</code> และ 1 ห้องรับได้ไม่เกิน 1 ครัวเรือน</span></li>
+                            <li><span class="bullet teal">2</span><span><strong>ความจุห้อง:</strong> <code class="inline">size[h] &gt; cap[u]</code> → บังคับ <code class="inline">x[h, u] == 0</code></span></li>
+                            <li><span class="bullet teal">3</span><span><strong>สัตว์เลี้ยง:</strong> <code class="inline">has_pet == 1</code> และ <code class="inline">pet_allowed == 0</code> → บังคับ <code class="inline">x[h, u] == 0</code></span></li>
+                            <li><span class="bullet teal">4</span><span><strong>โควตาแผนก:</strong> ผลรวมครัวเรือนแผนก <code class="inline">d</code> ที่ได้พักต้อง ≤ <code class="inline">dept_quota[d]</code></span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="callout callout-teal reveal">
+                    <div>⚙️ <strong>หมายเหตุ CP-SAT:</strong> Solver ของ OR-Tools ทำงานกับ <strong>จำนวนเต็ม (Integer)</strong> เท่านั้น ดังนั้นคะแนนความเข้ากันได้และน้ำหนักทุกตัวต้องตั้งเป็นจำนวนเต็ม (เช่น 0–10 คูณน้ำหนัก 2, 3, 5, 6)</div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • K-Means &amp; CP-SAT Guide</span>
+                    <span>Bridge / Matrix &amp; Hard Constraints</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 6: PART 2 CP-SAT CONSTRAINTS CODE -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker teal">Part 2 • CP-SAT</div>
+                        <h2 class="slide-title">ขั้นที่ 1: โค้ดเตรียมข้อมูลและใส่ Hard Constraints</h2>
+                    </div>
+                    <div class="slide-num">06 / 08</div>
+                </div>
+
+                <div class="code-wrap reveal" style="font-size:16.5px; line-height:1.48;">
+                    <div class="code-header">
+                        <span>exp2_cpsat.py (ส่วนที่ 1: ข้อมูลจำลอง + ตัวแปร + Hard Constraints)</span>
+                        <button class="copy-btn" onclick="copyCode(this, 'code-cp1')">Copy</button>
+                    </div>
+<pre id="code-cp1">from ortools.sat.python import cp_model
+
+households = [
+    {"id": "H01", "dept": "Production", "size": 2, "has_pet": 0, "cluster": 0, "want_ground": 1, "cur_unit": None},
+    {"id": "H02", "dept": "Production", "size": 3, "has_pet": 1, "cluster": 2, "want_ground": 0, "cur_unit": None},
+    {"id": "H03", "dept": "Maint",      "size": 1, "has_pet": 0, "cluster": 1, "want_ground": 0, "cur_unit": "U03"},
+    {"id": "H04", "dept": "Maint",      "size": 2, "has_pet": 0, "cluster": 0, "want_ground": 1, "cur_unit": None},
+]
+units = [
+    {"id": "U01", "cap": 3, "pet_allowed": 0, "is_ground": 1, "dist_score": 8,  "neighbor_cluster": 1},
+    {"id": "U02", "cap": 4, "pet_allowed": 1, "is_ground": 1, "dist_score": 6,  "neighbor_cluster": 2},
+    {"id": "U03", "cap": 2, "pet_allowed": 0, "is_ground": 0, "dist_score": 9,  "neighbor_cluster": 1},
+    {"id": "U04", "cap": 2, "pet_allowed": 1, "is_ground": 0, "dist_score": 5,  "neighbor_cluster": 0},
+    {"id": "U05", "cap": 3, "pet_allowed": 0, "is_ground": 1, "dist_score": 10, "neighbor_cluster": 0},
+]
+dept_quota = {"Production": 2, "Maint": 2}
+compat_matrix = {(0,0):10,(0,1):2,(0,2):5, (1,0):2,(1,1):9,(1,2):6, (2,0):5,(2,1):6,(2,2):10}
+
+model = cp_model.CpModel()
+H, U = len(households), len(units)
+x = {(h, u): model.NewBoolVar(f"x_{h}_{u}") for h in range(H) for u in range(U)}
+
+for h in range(H): model.Add(sum(x[h, u] for u in range(U)) == 1)
+for u in range(U): model.Add(sum(x[h, u] for h in range(H)) <= 1)
+for h in range(H):
+    for u in range(U):
+        if households[h]["size"] > units[u]["cap"]: model.Add(x[h, u] == 0)
+        if households[h]["has_pet"] == 1 and units[u]["pet_allowed"] == 0: model.Add(x[h, u] == 0)
+for dept, limit in dept_quota.items():
+    model.Add(sum(x[h, u] for h in range(H) if households[h]["dept"] == dept for u in range(U)) <= limit)</pre>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • K-Means &amp; CP-SAT Guide</span>
+                    <span>Part 2 / Model &amp; Hard Constraints</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 7: PART 2 MULTI-OBJECTIVE & SOLVE -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker teal">Part 2 • CP-SAT</div>
+                        <h2 class="slide-title">ขั้นที่ 2: กำหนด Multi-Objective Weights และรัน Solver</h2>
+                    </div>
+                    <div class="slide-num">07 / 08</div>
+                </div>
+
+                <div class="grid-2-wide reveal">
+                    <div class="card">
+                        <div class="card-title" style="color:var(--teal);">4 เป้าหมายที่ถ่วงน้ำหนักรวมกัน</div>
+                        <ul class="list" style="margin-bottom:24px;">
+                            <li><span class="bullet teal">5×</span><span><strong>ความเข้ากันได้กับเพื่อนบ้าน</strong> (<code class="inline">c_score</code>)</span></li>
+                            <li><span class="bullet teal">3×</span><span><strong>ความต้องการส่วนตัว</strong> เช่น ชั้นล่าง (<code class="inline">p_score</code>)</span></li>
+                            <li><span class="bullet teal">2×</span><span><strong>ความใกล้จุดทำงาน</strong> (<code class="inline">d_score</code>)</span></li>
+                            <li><span class="bullet teal">6×</span><span><strong>ลดการย้ายผู้พักเดิม</strong> ถ้าอยู่ห้องเดิม (<code class="inline">s_score</code>)</span></li>
+                        </ul>
+                        <div class="callout callout-indigo" style="font-size:20px;">
+                            <div>⏱️ กำหนด <code class="inline">max_time_in_seconds = 5.0</code> และตรวจสอบสถานะ <code class="inline">OPTIMAL</code> หรือ <code class="inline">FEASIBLE</code></div>
+                        </div>
+                    </div>
+
+                    <div class="code-wrap">
+                        <div class="code-header">
+                            <span>exp2_cpsat.py (ส่วนที่ 2: Objective &amp; Solve)</span>
+                            <button class="copy-btn" onclick="copyCode(this, 'code-cp2')">Copy</button>
+                        </div>
+<pre id="code-cp2">W_COMPAT, W_PREF, W_DIST, W_STAY = 5, 3, 2, 6
+objective_terms = []
+
+for h in range(H):
+    for u in range(U):
+        c_score = compat_matrix[(households[h]["cluster"], units[u]["neighbor_cluster"])]
+        p_score = 10 if (households[h]["want_ground"] == 1 and units[u]["is_ground"] == 1) else 0
+        d_score = units[u]["dist_score"]
+        s_score = 10 if households[h]["cur_unit"] == units[u]["id"] else 0
+
+        total_score = W_COMPAT*c_score + W_PREF*p_score + W_DIST*d_score + W_STAY*s_score
+        objective_terms.append(total_score * x[h, u])
+
+model.Maximize(sum(objective_terms))
+
+solver = cp_model.CpSolver()
+solver.parameters.max_time_in_seconds = 5.0
+status = solver.Solve(model)
+
+print(f"Status: {solver.StatusName(status)} | Score: {solver.ObjectiveValue():.0f}")
+if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+    for h in range(H):
+        for u in range(U):
+            if solver.Value(x[h, u]) == 1:
+                print(f"{households[h]['id']} -> {units[u]['id']}")</pre>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • K-Means &amp; CP-SAT Guide</span>
+                    <span>Part 2 / Multi-Objective Optimization</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 8: WHAT TO RECORD & RULES -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Wrap-up</div>
+                        <h2 class="slide-title">ตารางผลที่ต้องบันทึกจากการทดลอง &amp; ขอบเขตการรายงาน</h2>
+                    </div>
+                    <div class="slide-num">08 / 08</div>
+                </div>
+
+                <div class="grid-3 reveal" style="margin-bottom: 28px;">
+                    <div class="card">
+                        <div class="card-title" style="color:var(--indigo);">1. ตารางผล K-Means</div>
+                        <ul class="list" style="font-size:20px;">
+                            <li><span class="bullet">•</span><span>ค่า Silhouette Score ของ <code class="inline">K=3..6</code></span></li>
+                            <li><span class="bullet">•</span><span>ค่า ARI จากการเปลี่ยน Seed 5–10 รอบ</span></li>
+                            <li><span class="bullet">•</span><span>เทียบความตีความง่ายกับ Rule-based</span></li>
+                        </ul>
+                    </div>
+                    <div class="card">
+                        <div class="card-title" style="color:var(--teal);">2. ตารางผล CP-SAT</div>
+                        <ul class="list" style="font-size:20px;">
+                            <li><span class="bullet teal">•</span><span>Sensitivity Test: ปรับน้ำหนัก 4 ตัวแล้วผลเปลี่ยนอย่างไร</span></li>
+                            <li><span class="bullet teal">•</span><span>บันทึกเวลาแก้ปัญหา (<code class="inline">WallTime</code>) และ Status</span></li>
+                            <li><span class="bullet teal">•</span><span>ทดสอบเคสไม่ผ่านเงื่อนไข (INFEASIBLE) เพื่อดูคำอธิบาย</span></li>
+                        </ul>
+                    </div>
+                    <div class="card-dark">
+                        <div class="card-title" style="color:#5eead4;">3. กติกาใน Proposal</div>
+                        <ul class="list" style="font-size:20px; color:#cbd5e1;">
+                            <li><span class="bullet teal">✓</span><span>ระบบเสนอผลแนะนำพร้อมเหตุผล (ไม่จัดสรรอัตโนมัติ)</span></li>
+                            <li><span class="bullet teal">✓</span><span><strong>แอดมินต้องกดยืนยัน</strong> ก่อนบันทึกลง DB จริง</span></li>
+                            <li><span class="bullet teal">✓</span><span>ไม่อ้างว่าได้คำตอบที่ดีที่สุดเสมอไปในทุกขนาดข้อมูล</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="callout callout-indigo reveal">
+                    <div>🚀 <strong>ขั้นตอนถัดไป:</strong> นำโค้ดทั้ง 2 ไฟล์ไปรันทดสอบบนเครื่อง แล้วแคปหน้าจอผลลัพธ์ + ตารางเปรียบเทียบไปใส่ในรายงานและสไลด์นำเสนอได้เลยครับ</div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • K-Means &amp; CP-SAT Guide</span>
+                    <span>End of Experiment Guide</span>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <div class="deck-controls" aria-label="Slide navigation">
+        <button class="nav-btn" id="prevBtn" title="ก่อนหน้า (←)">←</button>
+        <span class="nav-counter" id="slideCounter">1 / 8</span>
+        <button class="nav-btn" id="nextBtn" title="ถัดไป (→)">→</button>
+    </div>
+
+    <script>
+        class SlidePresentation {
+            constructor() {
+                this.slides = Array.from(document.querySelectorAll('.slide'));
+                this.stage = document.getElementById('deckStage');
+                this.counter = document.getElementById('slideCounter');
+                this.current = 0;
+
+                this.scaleStage();
+                window.addEventListener('resize', () => this.scaleStage());
+                document.getElementById('prevBtn').addEventListener('click', () => this.prev());
+                document.getElementById('nextBtn').addEventListener('click', () => this.next());
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+                        e.preventDefault(); this.next();
+                    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                        e.preventDefault(); this.prev();
+                    } else if (e.key === 'Home') { this.show(0); }
+                    else if (e.key === 'End') { this.show(this.slides.length - 1); }
+                });
+
+                this.show(0);
+            }
+
+            scaleStage() {
+                const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+                const x = (window.innerWidth - 1920 * factor) / 2;
+                const y = (window.innerHeight - 1080 * factor) / 2;
+                this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+            }
+
+            show(index) {
+                const clamped = Math.max(0, Math.min(this.slides.length - 1, index));
+                this.slides.forEach((s, i) => {
+                    s.classList.toggle('active', i === clamped);
+                    s.classList.toggle('visible', i === clamped);
+                });
+                this.current = clamped;
+                this.counter.textContent = `${clamped + 1} / ${this.slides.length}`;
+            }
+
+            next() { this.show(this.current + 1); }
+            prev() { this.show(this.current - 1); }
+        }
+
+        function copyCode(btn, id) {
+            const text = document.getElementById(id).textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                const orig = btn.textContent;
+                btn.textContent = 'Copied ✓';
+                setTimeout(() => { btn.textContent = orig; }, 1600);
+            });
+        }
+
+        new SlidePresentation();
+    </script>
+</body>
+</html>

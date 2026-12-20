@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>คู่มือสร้าง Demo ระบบแจ้งซ่อมผ่าน LINE (Workshop Guide)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ===========================================
+           THEME & DESIGN TOKENS (1920×1080)
+           =========================================== */
+        :root {
+            --stage-bg: #0b1120;
+            --slide-bg: #f8fafc;
+            --surface: #ffffff;
+            --surface-alt: #f1f5f9;
+            --surface-dark: #0f172a;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+
+            --line-green: #06c755;
+            --line-green-dark: #059669;
+            --line-green-soft: #ecfdf5;
+            --gemini-blue: #2563eb;
+            --gemini-blue-soft: #eff6ff;
+            --amber: #d97706;
+            --amber-soft: #fffbeb;
+            --danger: #dc2626;
+            --danger-soft: #fef2f2;
+            --supabase-teal: #10b981;
+
+            --font-sans: 'IBM Plex Sans Thai', 'Leelawadee UI', 'Tahoma', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+
+            --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* ===========================================
+           FIXED 16:9 STAGE: MANDATORY BASE STYLES
+           =========================================== */
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+            font-family: var(--font-sans);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .deck-viewport {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        .deck-stage {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            transform-origin: 0 0;
+            background: var(--slide-bg, #fff);
+        }
+
+        .slide {
+            position: absolute;
+            inset: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            display: block;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            background: var(--slide-bg, #fff);
+            padding: 64px 80px 88px;
+        }
+
+        .slide.active,
+        .slide.visible {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 1;
+        }
+
+        img, video, canvas, svg {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .deck-controls {
+            position: fixed;
+            left: 50%;
+            bottom: 22px;
+            transform: translateX(-50%);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #f8fafc;
+            font-family: var(--font-sans);
+            font-size: 14px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+            transition: opacity 0.25s ease;
+        }
+
+        @page {
+            size: 1920px 1080px;
+            margin: 0;
+        }
+
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            html, body {
+                width: 1920px;
+                height: auto;
+                overflow: visible;
+                background: #fff;
+            }
+            .deck-viewport {
+                position: static;
+                overflow: visible;
+                background: #fff;
+            }
+            .deck-stage {
+                position: static;
+                width: auto;
+                height: auto;
+                transform: none !important;
+                background: none;
+            }
+            .slide {
+                position: relative;
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                pointer-events: auto !important;
+                width: 1920px;
+                height: 1080px;
+                break-after: page;
+                page-break-after: always;
+            }
+            .slide.cover-slide {
+                display: flex !important;
+            }
+            .slide .reveal {
+                opacity: 1 !important;
+                transform: none !important;
+            }
+            .slide:last-child {
+                break-after: auto;
+                page-break-after: auto;
+            }
+            .deck-controls,
+            .copy-btn {
+                display: none !important;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+        }
+
+        /* ===========================================
+           SLIDE LAYOUT & COMPONENTS (1920×1080)
+           =========================================== */
+        .slide-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding-bottom: 24px;
+            margin-bottom: 36px;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .step-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--line-green-dark);
+            background: var(--line-green-soft);
+            padding: 8px 18px;
+            border-radius: 999px;
+            border: 1px solid #a7f3d0;
+            margin-bottom: 14px;
+        }
+
+        .slide-title {
+            font-size: 50px;
+            font-weight: 700;
+            line-height: 1.18;
+            color: var(--text-primary);
+        }
+
+        .slide-subtitle {
+            font-size: 24px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+
+        .slide-num {
+            font-family: var(--font-mono);
+            font-size: 22px;
+            font-weight: 600;
+            color: var(--text-muted);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 8px 18px;
+            border-radius: 12px;
+        }
+
+        .slide-footer {
+            position: absolute;
+            left: 80px;
+            right: 80px;
+            bottom: 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 18px;
+            color: var(--text-muted);
+        }
+
+        /* Cover Slide */
+        .cover-slide {
+            background:
+                radial-gradient(circle at 88% 18%, rgba(6, 199, 85, 0.16), transparent 38%),
+                radial-gradient(circle at 12% 88%, rgba(37, 99, 235, 0.18), transparent 42%),
+                linear-gradient(135deg, #0f172a 0%, #111c33 55%, #0b1325 100%);
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 96px 110px;
+        }
+
+        .cover-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            width: fit-content;
+            padding: 12px 24px;
+            border-radius: 999px;
+            background: rgba(6, 199, 85, 0.15);
+            border: 1px solid rgba(6, 199, 85, 0.45);
+            color: #6ee7b7;
+            font-size: 22px;
+            font-weight: 600;
+            margin-bottom: 36px;
+        }
+
+        .cover-title {
+            font-size: 84px;
+            font-weight: 700;
+            line-height: 1.15;
+            margin-bottom: 28px;
+            max-width: 1450px;
+        }
+
+        .cover-title span {
+            color: var(--line-green);
+        }
+
+        .cover-desc {
+            font-size: 32px;
+            line-height: 1.5;
+            color: #cbd5e1;
+            max-width: 1320px;
+            margin-bottom: 56px;
+        }
+
+        .cover-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+        }
+
+        .pill {
+            padding: 14px 26px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            font-size: 23px;
+            font-weight: 500;
+            color: #e2e8f0;
+        }
+
+        /* Grids & Cards */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 36px;
+        }
+
+        .grid-2-wide {
+            display: grid;
+            grid-template-columns: 0.92fr 1.08fr;
+            gap: 36px;
+        }
+
+        .grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 28px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 32px 36px;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+        }
+
+        .card-dark {
+            background: var(--surface-dark);
+            border: 1px solid #1e293b;
+            border-radius: 24px;
+            padding: 32px 36px;
+            color: #f8fafc;
+        }
+
+        .card-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            font-size: 23px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+        }
+
+        .list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+        }
+
+        .bullet {
+            flex-shrink: 0;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: var(--line-green-soft);
+            color: var(--line-green-dark);
+            font-weight: 700;
+            font-size: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 3px;
+        }
+
+        .bullet-blue {
+            background: var(--gemini-blue-soft);
+            color: var(--gemini-blue);
+        }
+
+        .bullet-amber {
+            background: var(--amber-soft);
+            color: var(--amber);
+        }
+
+        .bullet-red {
+            background: var(--danger-soft);
+            color: var(--danger);
+        }
+
+        /* Callout / Alert boxes */
+        .callout {
+            border-radius: 20px;
+            padding: 24px 30px;
+            font-size: 22px;
+            line-height: 1.5;
+            display: flex;
+            align-items: flex-start;
+            gap: 18px;
+        }
+
+        .callout-green {
+            background: var(--line-green-soft);
+            border: 1px solid #a7f3d0;
+            color: #064e3b;
+        }
+
+        .callout-amber {
+            background: var(--amber-soft);
+            border: 1px solid #fde68a;
+            color: #78350f;
+        }
+
+        .callout-red {
+            background: var(--danger-soft);
+            border: 1px solid #fecaca;
+            color: #7f1d1d;
+        }
+
+        .callout-blue {
+            background: var(--gemini-blue-soft);
+            border: 1px solid #bfdbfe;
+            color: #1e3a8a;
+        }
+
+        /* Code Blocks */
+        .code-wrap {
+            position: relative;
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 20px;
+            padding: 24px 28px;
+            color: #e2e8f0;
+            font-family: var(--font-mono);
+            font-size: 18.5px;
+            line-height: 1.55;
+            overflow: hidden;
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #1e293b;
+            font-family: var(--font-sans);
+            font-size: 18px;
+            font-weight: 600;
+            color: #94a3b8;
+        }
+
+        .copy-btn {
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #f8fafc;
+            font-family: var(--font-sans);
+            font-size: 16px;
+            font-weight: 600;
+            padding: 6px 14px;
+            border-radius: 10px;
+            transition: background 0.15s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(6, 199, 85, 0.3);
+            border-color: var(--line-green);
+        }
+
+        pre {
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: var(--font-mono);
+        }
+
+        code.inline {
+            font-family: var(--font-mono);
+            font-size: 0.9em;
+            background: #e2e8f0;
+            color: #0f172a;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        .card-dark code.inline {
+            background: #1e293b;
+            color: #6ee7b7;
+        }
+
+        /* Pipeline Flow (Slide 2) */
+        .flow-row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 22px;
+            margin-bottom: 36px;
+        }
+
+        .flow-step {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            padding: 28px 24px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .flow-num {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: var(--surface-dark);
+            color: #fff;
+            font-family: var(--font-mono);
+            font-size: 22px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .flow-step.is-line .flow-num { background: var(--line-green); }
+        .flow-step.is-gemini .flow-num { background: var(--gemini-blue); }
+        .flow-step.is-db .flow-num { background: var(--supabase-teal); }
+
+        .flow-step h3 {
+            font-size: 25px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .flow-step p {
+            font-size: 20px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+        }
+
+        /* Setting Table */
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-radius: 14px;
+            background: var(--surface-alt);
+            font-size: 22px;
+        }
+
+        .setting-badge {
+            font-family: var(--font-mono);
+            font-size: 19px;
+            font-weight: 700;
+            padding: 6px 14px;
+            border-radius: 10px;
+        }
+
+        .badge-on { background: #dcfce7; color: #166534; }
+        .badge-off { background: #fee2e2; color: #991b1b; }
+        .badge-bot { background: #dbeafe; color: #1e40af; }
+
+        /* Controls */
+        .nav-btn {
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.12);
+            border: none;
+            color: #fff;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            font-size: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .nav-btn:hover { background: var(--line-green); }
+        .nav-counter { font-family: var(--font-mono); font-size: 14px; min-width: 60px; text-align: center; }
+
+        /* Reveal animation */
+        .reveal {
+            opacity: 0;
+            transform: translateY(18px);
+            transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
+        }
+        .slide.visible .reveal {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .reveal:nth-child(2) { transition-delay: 0.06s; }
+        .reveal:nth-child(3) { transition-delay: 0.12s; }
+        .reveal:nth-child(4) { transition-delay: 0.18s; }
+    </style>
+</head>
+<body>
+    <div class="deck-viewport">
+        <main class="deck-stage" id="deckStage">
+
+            <!-- SLIDE 1: COVER -->
+            <section class="slide cover-slide active">
+                <div class="cover-badge reveal">🛠️ Workshop Guide • Free &amp; Production-Like Stack</div>
+                <h1 class="cover-title reveal">คู่มือสร้าง Demo<br><span>ระบบแจ้งซ่อมผ่านกลุ่ม LINE</span></h1>
+                <p class="cover-desc reveal">
+                    ขั้นตอนเซ็ตอัพแบบทำจริงทุกส่วน ตั้งแต่สร้างกลุ่ม LINE เชื่อม Webhook สกัดข้อมูลภาษาไทยด้วย
+                    Gemini API ฟรี ไปจนถึงบันทึกลง Database จริง (Supabase PostgreSQL)
+                </p>
+                <div class="cover-pills reveal">
+                    <div class="pill">💬 LINE Messaging API (Group Chat)</div>
+                    <div class="pill">✨ Gemini 2.5 Flash (Free Tier)</div>
+                    <div class="pill">🗄️ Supabase PostgreSQL (Free)</div>
+                    <div class="pill">🔒 PII Masking + 4-Field Confirm</div>
+                </div>
+            </section>
+
+            <!-- SLIDE 2: ARCHITECTURE -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Overview</div>
+                        <h2 class="slide-title">ภาพรวมการทำงานตั้งแต่พิมพ์ใน LINE จนลง Database</h2>
+                    </div>
+                    <div class="slide-num">02 / 10</div>
+                </div>
+
+                <div class="flow-row reveal">
+                    <div class="flow-step is-line">
+                        <div class="flow-num">1</div>
+                        <h3>พิมพ์ในกลุ่ม LINE</h3>
+                        <p>พนักงานพิมพ์ขึ้นต้นด้วย <code class="inline">#แจ้งซ่อม</code> ตามด้วยอาการและตำแหน่ง</p>
+                    </div>
+                    <div class="flow-step">
+                        <div class="flow-num">2</div>
+                        <h3>Webhook เข้า Backend</h3>
+                        <p>LINE ส่ง Event (HTTPS POST) พร้อม Signature มาที่ Server เรา</p>
+                    </div>
+                    <div class="flow-step is-gemini">
+                        <div class="flow-num">3</div>
+                        <h3>ตัด PII + Gemini API</h3>
+                        <p>ซ่อนเบอร์โทรก่อนส่ง Gemini สกัด JSON 4 ช่อง + ธงเคสอันตราย</p>
+                    </div>
+                    <div class="flow-step is-db">
+                        <div class="flow-num">4</div>
+                        <h3>บันทึก DRAFT + การ์ด</h3>
+                        <p>เซฟสถานะ <code class="inline">DRAFT</code> ลง DB แล้วส่ง Flex Message ให้ตรวจ</p>
+                    </div>
+                    <div class="flow-step is-line">
+                        <div class="flow-num">5</div>
+                        <h3>กดยืนยัน → OPEN</h3>
+                        <p>พนักงานกดปุ่ม "ยืนยัน" → อัปเดต DB เป็น <code class="inline">OPEN</code> ขึ้นเว็บทันที</p>
+                    </div>
+                </div>
+
+                <div class="grid-2 reveal">
+                    <div class="callout callout-green">
+                        <div style="font-size:32px;">💡</div>
+                        <div>
+                            <strong>ทำไมต้องบันทึกเป็น <code class="inline">DRAFT</code> ก่อน?</strong><br>
+                            ปุ่ม Postback ของ LINE จำกัดข้อมูลไม่เกิน 300 ตัวอักษร การเซฟ Draft ลง Supabase ก่อนแล้วส่งแค่ <code class="inline">id</code> มากับปุ่มช่วยให้ระบบเสถียรและไม่เสียข้อมูล
+                        </div>
+                    </div>
+                    <div class="callout callout-blue">
+                        <div style="font-size:32px;">🛡️</div>
+                        <div>
+                            <strong>ตรงตามแนวทางโปรเจกต์ (Human-in-the-loop):</strong><br>
+                            AI ช่วยสกัด 4 ช่อง (ประเภท / ตำแหน่ง / ความเร่งด่วน / สรุปอาการ) แต่ผู้แจ้งต้องตรวจสอบและกดยืนยันก่อนบันทึกคำร้องจริงเสมอ
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • LINE Repair Demo</span>
+                    <span>ใช้ลูกศร ← → หรือคลิกปุ่มด้านล่างเพื่อเปลี่ยนหน้า</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 3: FREE TECH STACK -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Prerequisites</div>
+                        <h2 class="slide-title">สิ่งที่ต้องเตรียมก่อนเริ่ม (ใช้ฟรีทั้งหมด 100%)</h2>
+                    </div>
+                    <div class="slide-num">03 / 10</div>
+                </div>
+
+                <div class="grid-4 reveal" style="margin-bottom: 36px;">
+                    <div class="card">
+                        <div class="card-title" style="color: var(--line-green-dark);">1. LINE Developers</div>
+                        <ul class="list">
+                            <li><span class="bullet">✓</span><span>สร้าง Messaging API Channel ฟรี</span></li>
+                            <li><span class="bullet">✓</span><span>ตอบกลับด้วย <code class="inline">replyToken</code> ฟรีไม่จำกัด</span></li>
+                            <li><span class="bullet">✓</span><span>เชิญบอทเข้ากลุ่ม LINE ทดลองจริงได้</span></li>
+                        </ul>
+                    </div>
+                    <div class="card">
+                        <div class="card-title" style="color: var(--gemini-blue);">2. Google AI Studio</div>
+                        <ul class="list">
+                            <li><span class="bullet bullet-blue">✓</span><span>ขอ <code class="inline">GEMINI_API_KEY</code> ฟรี</span></li>
+                            <li><span class="bullet bullet-blue">✓</span><span>ใช้รุ่น <code class="inline">gemini-2.5-flash</code></span></li>
+                            <li><span class="bullet bullet-blue">✓</span><span>รองรับ JSON Schema ภาษาไทยแม่น</span></li>
+                        </ul>
+                    </div>
+                    <div class="card">
+                        <div class="card-title" style="color: var(--supabase-teal);">3. Supabase</div>
+                        <ul class="list">
+                            <li><span class="bullet">✓</span><span>PostgreSQL จริง ฟรี 500 MB</span></li>
+                            <li><span class="bullet">✓</span><span>มี Table Editor ดูข้อมูลสดๆ ได้เลย</span></li>
+                            <li><span class="bullet">✓</span><span>ต่อยอดเชื่อมกับหน้าเว็บ React ได้ทันที</span></li>
+                        </ul>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">4. Backend + Tunnel</div>
+                        <ul class="list">
+                            <li><span class="bullet bullet-amber">✓</span><span>Node.js (Express) หรือ Python (FastAPI)</span></li>
+                            <li><span class="bullet bullet-amber">✓</span><span><code class="inline">ngrok</code> หรือ <code class="inline">cloudflared</code> เปิด HTTPS</span></li>
+                            <li><span class="bullet bullet-amber">✓</span><span>หรือ Deploy ฟรีขึ้น Render / Railway</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="callout callout-amber reveal">
+                    <div style="font-size:32px;">⚠️</div>
+                    <div>
+                        <strong>ข้อควรระวังเรื่องความปลอดภัย:</strong> นำ Key ทั้งหมด (<code class="inline">LINE_CHANNEL_SECRET</code>, <code class="inline">LINE_CHANNEL_ACCESS_TOKEN</code>, <code class="inline">GEMINI_API_KEY</code>, <code class="inline">SUPABASE_SERVICE_ROLE_KEY</code>) ใส่ไว้ในไฟล์ <code class="inline">.env</code> ของ Backend เท่านั้น และห้าม Push ขึ้น Git
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • LINE Repair Demo</span>
+                    <span>Step 0 / Prerequisites</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 4: STEP 1 LINE OA & GROUP -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Step 1</div>
+                        <h2 class="slide-title">สร้าง LINE Official Account และเปิดสิทธิ์เข้ากลุ่ม</h2>
+                    </div>
+                    <div class="slide-num">04 / 10</div>
+                </div>
+
+                <div class="grid-2 reveal">
+                    <div class="card">
+                        <div class="card-title">ใน LINE Developers Console</div>
+                        <ul class="list">
+                            <li><span class="bullet">1</span><span>เข้า <strong>developers.line.biz</strong> → สร้าง Provider (เช่น <code class="inline">SCG-Housing-Demo</code>)</span></li>
+                            <li><span class="bullet">2</span><span>สร้าง Channel แบบ <strong>Messaging API</strong></span></li>
+                            <li><span class="bullet">3</span><span>แท็บ <strong>Basic settings</strong> → คัดลอก <code class="inline">Channel secret</code></span></li>
+                            <li><span class="bullet">4</span><span>แท็บ <strong>Messaging API</strong> → กด Issue เพื่อเอา <code class="inline">Channel access token</code></span></li>
+                            <li><span class="bullet">5</span><span>เก็บ QR Code ของบอทไว้สำหรับสแกนแอดเพื่อนและเชิญเข้ากลุ่ม</span></li>
+                        </ul>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title" style="color: var(--danger);">ใน LINE OA Manager (จุดที่คนมักพลาด!)</div>
+                        <div style="display:flex; flex-direction:column; gap:14px; margin-bottom:22px;">
+                            <div class="setting-row">
+                                <span>Response mode</span>
+                                <span class="setting-badge badge-bot">Bot</span>
+                            </div>
+                            <div class="setting-row">
+                                <span>Auto-response messages</span>
+                                <span class="setting-badge badge-off">Disabled</span>
+                            </div>
+                            <div class="setting-row">
+                                <span>Webhooks</span>
+                                <span class="setting-badge badge-on">Enabled</span>
+                            </div>
+                            <div class="setting-row" style="border: 2px solid var(--line-green);">
+                                <span><strong>Allow bot to join group chats</strong></span>
+                                <span class="setting-badge badge-on">Enabled (ต้องเปิด!)</span>
+                            </div>
+                        </div>
+                        <div class="callout callout-green" style="padding:18px 22px; font-size:20px;">
+                            <div>💬 <strong>กติกาในกลุ่ม:</strong> บอทจะเห็นทุกข้อความที่คนคุยกัน จึงควรตั้ง Trigger ให้ทำงานเฉพาะข้อความที่ขึ้นต้นด้วย <code class="inline">#แจ้งซ่อม</code></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • LINE Repair Demo</span>
+                    <span>Step 1 / LINE Developers &amp; OA Manager</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 5: STEP 2 SUPABASE -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Step 2</div>
+                        <h2 class="slide-title">สร้าง Database จริงบน Supabase (PostgreSQL)</h2>
+                    </div>
+                    <div class="slide-num">05 / 10</div>
+                </div>
+
+                <div class="grid-2-wide reveal">
+                    <div class="card">
+                        <div class="card-title">ขั้นตอนตั้งค่า Supabase</div>
+                        <ul class="list" style="margin-bottom: 26px;">
+                            <li><span class="bullet">1</span><span>สมัครฟรีที่ <strong>supabase.com</strong> → กด <strong>New Project</strong></span></li>
+                            <li><span class="bullet">2</span><span>เลือก Region เป็น <strong>Singapore</strong> เพื่อความเร็วในไทย</span></li>
+                            <li><span class="bullet">3</span><span>เปิดเมนู <strong>SQL Editor</strong> → วางสคริปต์ฝั่งขวาแล้วกด <strong>Run</strong></span></li>
+                            <li><span class="bullet">4</span><span>ไปที่ <strong>Project Settings → API</strong> คัดลอก <code class="inline">Project URL</code> และ <code class="inline">service_role</code> key ใส่ใน <code class="inline">.env</code></span></li>
+                        </ul>
+                        <div class="callout callout-blue" style="font-size:20px;">
+                            <div>🔍 หลังรันเสร็จ เปิดดูผลลัพธ์สดๆ ได้ที่เมนู <strong>Table Editor → repairs</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="code-wrap">
+                        <div class="code-header">
+                            <span>SQL Editor — สร้างตาราง repairs</span>
+                            <button class="copy-btn" onclick="copyCode(this, 'sql-schema')">Copy SQL</button>
+                        </div>
+<pre id="sql-schema">CREATE TABLE repairs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ticket_code TEXT UNIQUE NOT NULL,      -- เช่น REP-20261207-001
+  line_group_id TEXT,                    -- ID กลุ่ม LINE
+  line_user_id TEXT NOT NULL,            -- ID ผู้แจ้ง
+  masked_text TEXT NOT NULL,             -- ข้อความที่ตัด PII แล้ว
+  category TEXT NOT NULL,                -- ไฟฟ้า / ประปา / โครงสร้าง / แอร์ / อื่นๆ
+  location TEXT NOT NULL,                -- บ้านพัก / หอพัก / ห้อง
+  urgency TEXT NOT NULL,                 -- ปกติ / ด่วน / อันตรายเร่งด่วน
+  summary TEXT NOT NULL,                 -- สรุปอาการ
+  is_dangerous BOOLEAN DEFAULT FALSE,    -- ธงเคสอันตราย
+  status TEXT NOT NULL DEFAULT 'DRAFT',  -- DRAFT -> OPEN -> IN_PROGRESS -> DONE
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  confirmed_at TIMESTAMPTZ
+);</pre>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • LINE Repair Demo</span>
+                    <span>Step 2 / Supabase PostgreSQL</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 6: STEP 3 GEMINI & PII -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Step 3</div>
+                        <h2 class="slide-title">ขอ Gemini API ฟรี + ตัดข้อมูลส่วนบุคคล (PII Masking)</h2>
+                    </div>
+                    <div class="slide-num">06 / 10</div>
+                </div>
+
+                <div class="grid-2 reveal">
+                    <div class="card">
+                        <div class="card-title" style="color: var(--gemini-blue);">1. ขอ Key และตัด PII ก่อนส่ง LLM</div>
+                        <ul class="list" style="margin-bottom: 24px;">
+                            <li><span class="bullet bullet-blue">1</span><span>เข้า <strong>aistudio.google.com</strong> → กด <strong>Get API key → Create API key</strong></span></li>
+                            <li><span class="bullet bullet-blue">2</span><span>เขียนฟังก์ชัน <code class="inline">maskPII(text)</code> แทนที่เบอร์โทร (<code class="inline">0\d{8,9}</code>) และเลขบัตร 13 หลัก ด้วย <code class="inline">[REDACTED]</code> ก่อนส่งให้ Gemini</span></li>
+                            <li><span class="bullet bullet-blue">3</span><span>เตรียม Fallback: หาก Gemini API ล่ม ให้บอทแจ้งผู้ใช้กรอกแบบฟอร์มเอง</span></li>
+                        </ul>
+                        <div class="code-wrap" style="padding:18px 22px; font-size:17px;">
+                            <div class="code-header" style="margin-bottom:8px; padding-bottom:8px;">
+                                <span>ตัวอย่าง PII Masking</span>
+                            </div>
+<pre>Input : "#แจ้งซ่อม บ้าน 12/3 ปลั๊กไหม้ โทร 081-234-5678"
+Masked: "#แจ้งซ่อม บ้าน 12/3 ปลั๊กไหม้ โทร [REDACTED]"</pre>
+                        </div>
+                    </div>
+
+                    <div class="code-wrap">
+                        <div class="code-header">
+                            <span>Gemini Structured Output (JSON Schema)</span>
+                            <button class="copy-btn" onclick="copyCode(this, 'gemini-json')">Copy JSON</button>
+                        </div>
+<pre id="gemini-json">{
+  "type": "object",
+  "properties": {
+    "category": {
+      "type": "string",
+      "enum": ["ไฟฟ้า", "ประปา", "โครงสร้าง", "แอร์", "อื่นๆ"]
+    },
+    "location": { "type": "string" },
+    "urgency": {
+      "type": "string",
+      "enum": ["ปกติ", "ด่วน", "อันตรายเร่งด่วน"]
+    },
+    "summary": { "type": "string" },
+    "is_dangerous": { "type": "boolean" }
+  },
+  "required": ["category", "location", "urgency", "summary", "is_dangerous"]
+}</pre>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • LINE Repair Demo</span>
+                    <span>Step 3 / Gemini 2.5 Flash &amp; PDPA Safety</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 7: STEP 4 BACKEND WEBHOOK -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Step 4</div>
+                        <h2 class="slide-title">Logic หลักของ Backend Webhook (<code class="inline" style="font-size:40px;">POST /webhook</code>)</h2>
+                    </div>
+                    <div class="slide-num">07 / 10</div>
+                </div>
+
+                <div class="grid-2 reveal" style="margin-bottom: 24px;">
+                    <div class="card">
+                        <div class="card-title" style="color: var(--line-green-dark);">A. เมื่อได้รับ Event: <code class="inline">message</code></div>
+                        <ul class="list" style="font-size:21px;">
+                            <li><span class="bullet">1</span><span>ตรวจ <code class="inline">x-line-signature</code> ป้องกัน Request ปลอม</span></li>
+                            <li><span class="bullet">2</span><span>เช็คว่าขึ้นต้นด้วย <code class="inline">#แจ้งซ่อม</code> หรือไม่ (ถ้าไม่ใช่ ข้ามเลย)</span></li>
+                            <li><span class="bullet">3</span><span>ตัด PII → ส่งเข้า Gemini → ได้ JSON 4 ช่อง</span></li>
+                            <li><span class="bullet">4</span><span>Insert ลง Supabase ด้วย <code class="inline">status = 'DRAFT'</code></span></li>
+                            <li><span class="bullet">5</span><span>Reply ด้วย <strong>Flex Message</strong> (หัวแดงถ้า <code class="inline">is_dangerous</code>) พร้อมปุ่มยืนยัน <code class="inline">action=confirm&amp;id=...</code></span></li>
+                        </ul>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title" style="color: var(--gemini-blue);">B. เมื่อได้รับ Event: <code class="inline">postback</code></div>
+                        <ul class="list" style="font-size:21px;">
+                            <li><span class="bullet bullet-blue">1</span><span>อ่านค่า <code class="inline">event.postback.data</code> แยก <code class="inline">action</code> และ <code class="inline">id</code></span></li>
+                            <li><span class="bullet bullet-blue">2</span><span>ถ้า <code class="inline">confirm</code>: Update DB เป็น <code class="inline">status = 'OPEN'</code>, <code class="inline">confirmed_at = NOW()</code></span></li>
+                            <li><span class="bullet bullet-blue">3</span><span>ถ้า <code class="inline">cancel</code>: ลบแถว Draft ออก แล้วบอกให้พิมพ์ใหม่</span></li>
+                            <li><span class="bullet bullet-blue">4</span><span>Reply ยืนยันเลขใบแจ้งซ่อม <code class="inline">REP-YYYYMMDD-XXX</code> กลับเข้ากลุ่ม LINE</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="code-wrap reveal" style="padding: 20px 28px;">
+                    <div class="code-header" style="margin-bottom: 10px; padding-bottom: 8px;">
+                        <span>ไฟล์ .env ของ Backend</span>
+                        <button class="copy-btn" onclick="copyCode(this, 'env-sample')">Copy .env</button>
+                    </div>
+<pre id="env-sample">PORT=3000
+LINE_CHANNEL_SECRET=your_channel_secret
+LINE_CHANNEL_ACCESS_TOKEN=your_long_lived_token
+GEMINI_API_KEY=your_gemini_api_key
+SUPABASE_URL=https://xxxx.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your_service_role_key</pre>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • LINE Repair Demo</span>
+                    <span>Step 4 / Backend Webhook</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 8: STEP 5 HTTPS TUNNEL -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Step 5</div>
+                        <h2 class="slide-title">เปิด HTTPS Tunnel เชื่อมเครื่องเราเข้ากับ LINE Webhook</h2>
+                    </div>
+                    <div class="slide-num">08 / 10</div>
+                </div>
+
+                <div class="grid-2 reveal" style="margin-bottom: 32px;">
+                    <div class="code-wrap">
+                        <div class="code-header">
+                            <span>ตัวเลือกที่ 1: Cloudflare Tunnel (ไม่ต้องสมัคร)</span>
+                            <button class="copy-btn" onclick="copyCode(this, 'cmd-cf')">Copy</button>
+                        </div>
+<pre id="cmd-cf"># รัน Backend ที่ port 3000 ไว้ก่อน แล้วเปิดอีก Terminal:
+cloudflared tunnel --url http://localhost:3000</pre>
+                    </div>
+
+                    <div class="code-wrap">
+                        <div class="code-header">
+                            <span>ตัวเลือกที่ 2: ngrok</span>
+                            <button class="copy-btn" onclick="copyCode(this, 'cmd-ngrok')">Copy</button>
+                        </div>
+<pre id="cmd-ngrok"># รัน Backend ที่ port 3000 ไว้ก่อน แล้วเปิดอีก Terminal:
+ngrok http 3000</pre>
+                    </div>
+                </div>
+
+                <div class="grid-2 reveal">
+                    <div class="card">
+                        <div class="card-title">วิธีผูก Webhook ใน LINE Developers</div>
+                        <ul class="list">
+                            <li><span class="bullet">1</span><span>คัดลอก HTTPS URL ที่ได้ (เช่น <code class="inline">https://abc.trycloudflare.com</code>)</span></li>
+                            <li><span class="bullet">2</span><span>วางในช่อง <strong>Webhook URL</strong> แล้วเติม <code class="inline">/webhook</code> ต่อท้าย</span></li>
+                            <li><span class="bullet">3</span><span>กดปุ่ม <strong>Verify</strong> → ต้องขึ้นคำว่า <strong style="color:var(--line-green-dark);">Success</strong></span></li>
+                            <li><span class="bullet">4</span><span>เปิดสวิตช์ <strong>Use webhook</strong> ให้เป็นสีเขียว</span></li>
+                        </ul>
+                    </div>
+
+                    <div class="callout callout-amber" style="height:100%; align-items:center;">
+                        <div style="font-size:40px;">🔄</div>
+                        <div>
+                            <strong>จำไว้เมื่อรันบนเครื่องตัวเอง:</strong><br>
+                            ทุกครั้งที่ปิดแล้วเปิด Tunnel ใหม่ URL จะเปลี่ยน ต้องเอา URL ใหม่ไปอัปเดตใน LINE Developers และกด Verify ใหม่เสมอ (ถ้าอยากได้ URL ถาวร ให้ Deploy Backend ขึ้น <strong>Render</strong> หรือ <strong>Railway</strong> ฟรี)
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • LINE Repair Demo</span>
+                    <span>Step 5 / HTTPS Tunnel &amp; Verify</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 9: STEP 6 TEST IN LINE GROUP -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Step 6</div>
+                        <h2 class="slide-title">สร้างกลุ่ม LINE และทดสอบเคสจริง</h2>
+                    </div>
+                    <div class="slide-num">09 / 10</div>
+                </div>
+
+                <div class="grid-2 reveal" style="margin-bottom: 28px;">
+                    <div class="card">
+                        <div class="card-title">เตรียมกลุ่ม LINE ทดลอง</div>
+                        <ul class="list">
+                            <li><span class="bullet">1</span><span>สแกน QR Code ของบอทเพื่อแอดเป็นเพื่อน</span></li>
+                            <li><span class="bullet">2</span><span>สร้าง <strong>กลุ่ม LINE ใหม่</strong> → เชิญเพื่อนร่วมทีม และ <strong>เชิญบอทเข้ากลุ่ม</strong></span></li>
+                            <li><span class="bullet">3</span><span>ลองพิมพ์คุยปกติ (ไม่ใส่ <code class="inline">#แจ้งซ่อม</code>) เพื่อเช็คว่าบอทไม่รบกวน</span></li>
+                            <li><span class="bullet">4</span><span>ลองพิมพ์ 2 เคสด้านขวา แล้วตรวจดูใน <strong>Supabase Table Editor</strong></span></li>
+                        </ul>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:20px;">
+                        <div class="code-wrap" style="padding:20px 24px;">
+                            <div class="code-header" style="margin-bottom:10px; padding-bottom:8px;">
+                                <span style="color:#6ee7b7;">🟢 เคสทดสอบ 1: แจ้งซ่อมปกติ + มีเบอร์โทร (ทดสอบตัด PII)</span>
+                                <button class="copy-btn" onclick="copyCode(this, 'test-1')">Copy</button>
+                            </div>
+<pre id="test-1">#แจ้งซ่อม บ้าน 15/2 ก๊อกน้ำอ่างล้างจานซึมตลอดเวลา ติดต่อ 081-234-5678</pre>
+                        </div>
+
+                        <div class="code-wrap" style="padding:20px 24px; border-color:#7f1d1d;">
+                            <div class="code-header" style="margin-bottom:10px; padding-bottom:8px;">
+                                <span style="color:#fca5a5;">🔴 เคสทดสอบ 2: เคสอันตราย (ต้องขึ้นการ์ดสีแดง)</span>
+                                <button class="copy-btn" onclick="copyCode(this, 'test-2')">Copy</button>
+                            </div>
+<pre id="test-2">#แจ้งซ่อม หอพักชาย ห้อง 204 ปลั๊กไฟมีเสียงเปรี๊ยะๆ กับกลิ่นไหม้</pre>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="callout callout-green reveal">
+                    <div style="font-size:32px;">✅</div>
+                    <div>
+                        <strong>ผลลัพธ์ที่ต้องเห็น:</strong> บอทส่ง Flex Message สรุป 4 ช่องกลับมาในกลุ่ม → พอกด <strong>"ยืนยันส่งซ่อม"</strong> แถวข้อมูลใน Supabase ต้องเปลี่ยนจาก <code class="inline">DRAFT</code> เป็น <code class="inline">OPEN</code> และในช่อง <code class="inline">masked_text</code> เบอร์โทรต้องกลายเป็น <code class="inline">[REDACTED]</code>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • LINE Repair Demo</span>
+                    <span>Step 6 / Live Group Testing</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 10: CHECKLIST & NEXT STEPS -->
+            <section class="slide">
+                <div class="slide-header reveal">
+                    <div>
+                        <div class="step-kicker">Wrap-up</div>
+                        <h2 class="slide-title">Checklist ก่อนเทส &amp; แนวทางต่อยอดเข้าเว็บหลัก</h2>
+                    </div>
+                    <div class="slide-num">10 / 10</div>
+                </div>
+
+                <div class="grid-2 reveal">
+                    <div class="card">
+                        <div class="card-title">✅ Checklist 6 ข้อสำหรับเพื่อนๆ</div>
+                        <ul class="list">
+                            <li><span class="bullet">1</span><span>เปิด <strong>Allow bot to join group chats</strong> ใน LINE OA Manager แล้ว</span></li>
+                            <li><span class="bullet">2</span><span>ปิด Auto-response และเปิด Webhook แล้ว</span></li>
+                            <li><span class="bullet">3</span><span>รัน SQL สร้างตาราง <code class="inline">repairs</code> ใน Supabase สำเร็จ</span></li>
+                            <li><span class="bullet">4</span><span>ใส่ Key ครบทั้ง 4 ตัวใน <code class="inline">.env</code> และไม่ Push ขึ้น Git</span></li>
+                            <li><span class="bullet">5</span><span>เปิด Tunnel + กด <strong>Verify</strong> Webhook ใน LINE Developers ผ่าน</span></li>
+                            <li><span class="bullet">6</span><span>เทสทั้งเคสปกติและเคสอันตรายในกลุ่ม LINE แล้วข้อมูลเข้า DB จริง</span></li>
+                        </ul>
+                    </div>
+
+                    <div class="card-dark" style="display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <div class="card-title" style="color:#6ee7b7;">🚀 ต่อยอดเข้าเว็บ Prototype ของโปรเจกต์</div>
+                            <ul class="list" style="color:#cbd5e1;">
+                                <li><span class="bullet">1</span><span>เชื่อมหน้าเว็บ <code class="inline">apps/housing-mockup</code> ให้ดึงรายการซ่อมจาก Supabase แทน Mock JSON</span></li>
+                                <li><span class="bullet">2</span><span>เมื่อพนักงานกดยืนยันในกลุ่ม LINE รายการจะเด้งขึ้นคิว <strong>Admin Dashboard</strong> และ <strong>Heatmap</strong> ทันที</span></li>
+                                <li><span class="bullet">3</span><span>เมื่อแอดมินอัปเดตสถานะบนเว็บ สามารถส่ง Push Notification แจ้งกลับผู้แจ้งได้</span></li>
+                            </ul>
+                        </div>
+                        <div class="callout callout-green" style="margin-top:24px; font-size:20px;">
+                            <div>🖨️ <strong>แชร์สไลด์นี้ให้เพื่อน:</strong> ส่งไฟล์ HTML นี้ให้เพื่อนเปิดใน Browser ได้เลย หรือกด <code class="inline">Ctrl + P</code> เพื่อ Save เป็น PDF</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>SCG Thung Song Workforce Housing • LINE Repair Demo</span>
+                    <span>End of Guide</span>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <div class="deck-controls" aria-label="Slide navigation">
+        <button class="nav-btn" id="prevBtn" title="ก่อนหน้า (←)">←</button>
+        <span class="nav-counter" id="slideCounter">1 / 10</span>
+        <button class="nav-btn" id="nextBtn" title="ถัดไป (→)">→</button>
+    </div>
+
+    <script>
+        class SlidePresentation {
+            constructor() {
+                this.slides = Array.from(document.querySelectorAll('.slide'));
+                this.stage = document.getElementById('deckStage');
+                this.counter = document.getElementById('slideCounter');
+                this.current = 0;
+
+                this.scaleStage();
+                window.addEventListener('resize', () => this.scaleStage());
+
+                document.getElementById('prevBtn').addEventListener('click', () => this.prev());
+                document.getElementById('nextBtn').addEventListener('click', () => this.next());
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+                        e.preventDefault();
+                        this.next();
+                    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                        e.preventDefault();
+                        this.prev();
+                    } else if (e.key === 'Home') {
+                        this.show(0);
+                    } else if (e.key === 'End') {
+                        this.show(this.slides.length - 1);
+                    }
+                });
+
+                let touchStartX = 0;
+                document.addEventListener('touchstart', (e) => {
+                    touchStartX = e.changedTouches[0].screenX;
+                }, { passive: true });
+                document.addEventListener('touchend', (e) => {
+                    const diff = e.changedTouches[0].screenX - touchStartX;
+                    if (Math.abs(diff) > 50) {
+                        diff < 0 ? this.next() : this.prev();
+                    }
+                }, { passive: true });
+
+                this.show(0);
+            }
+
+            scaleStage() {
+                const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+                const x = (window.innerWidth - 1920 * factor) / 2;
+                const y = (window.innerHeight - 1080 * factor) / 2;
+                this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+            }
+
+            show(index) {
+                const clamped = Math.max(0, Math.min(this.slides.length - 1, index));
+                this.slides.forEach((s, i) => {
+                    s.classList.toggle('active', i === clamped);
+                    s.classList.toggle('visible', i === clamped);
+                });
+                this.current = clamped;
+                this.counter.textContent = `${clamped + 1} / ${this.slides.length}`;
+            }
+
+            next() { this.show(this.current + 1); }
+            prev() { this.show(this.current - 1); }
+        }
+
+        function copyCode(btn, id) {
+            const text = document.getElementById(id).textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                const orig = btn.textContent;
+                btn.textContent = 'Copied ✓';
+                setTimeout(() => { btn.textContent = orig; }, 1600);
+            });
+        }
+
+        new SlidePresentation();
+    </script>
+</body>
+</html>
