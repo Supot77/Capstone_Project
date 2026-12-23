@@ -31,6 +31,7 @@ import {
 
 const PORT = Number(process.env.PORT || 3000);
 const PENDING_TTL_MS = 30 * 60 * 1000;
+const IRRELEVANT_MESSAGE_TEXT = "ไม่เกี่ยวข้อง ไม่สามารถดำเนินการได้";
 
 const lineConfig = {
   channelSecret: process.env.LINE_CHANNEL_SECRET || "",
@@ -244,7 +245,6 @@ async function handleTextMessage(event) {
         maskedText: pendingText,
         resident,
         isGroup,
-        isExplicit: true,
         introNote: `จำที่พัก "${resident.default_location}" ไว้ให้เรียบร้อยแล้วครับ ครั้งหน้าพิมพ์ #แจ้งซ่อม ตามด้วยอาการได้เลย`,
       });
       return;
@@ -259,12 +259,12 @@ async function handleTextMessage(event) {
     }
   }
 
-  // 3) Require #แจ้งซ่อม trigger for new repair reports
-  if (!isRepairTrigger(maskedText)) {
+  // 3) Require #แจ้งซ่อม trigger in groups/rooms; allow natural text in 1-on-1 chats
+  if (isGroup && !isRepairTrigger(maskedText)) {
     return;
   }
 
-  if (!cmd.body) {
+  if (cmd.kind === "explicit_repair" && !cmd.body) {
     await replyText(
       event.replyToken,
       "พิมพ์อาการเสียต่อท้าย #แจ้งซ่อม ได้เลยครับ เช่น:\n#แจ้งซ่อม แอร์ไม่เย็นเลย\n#แจ้งซ่อม บ้าน 15/2 ก๊อกน้ำซึม"
@@ -272,14 +272,15 @@ async function handleTextMessage(event) {
     return;
   }
 
+  const textToAnalyze = cmd.kind === "explicit_repair" ? cmd.body : maskedText;
+
   await createAndReplyDraft({
     replyToken: event.replyToken,
     lineGroupId,
     lineUserId,
-    maskedText: cmd.body,
+    maskedText: textToAnalyze,
     resident,
     isGroup,
-    isExplicit: true,
   });
 }
 
@@ -290,7 +291,6 @@ async function createAndReplyDraft({
   maskedText,
   resident,
   isGroup = false,
-  isExplicit = false,
   introNote = "",
 }) {
   let extracted;
@@ -305,14 +305,9 @@ async function createAndReplyDraft({
     return;
   }
 
-  // If Gemini thinks a natural group message is just casual talk, stay silent
-  if (!extracted.is_repair_report && !isExplicit) {
-    if (!isGroup) {
-      await replyText(
-        replyToken,
-        "สวัสดีครับ หากต้องการแจ้งซ่อม พิมพ์อาการที่พบได้เลย เช่น แอร์ไม่เย็น หรือ ก๊อกน้ำรั่ว ครับ"
-      );
-    }
+  // Reject irrelevant / non-repair messages (including #แจ้งซ่อม with non-repair content)
+  if (!extracted.is_repair_report) {
+    await replyText(replyToken, IRRELEVANT_MESSAGE_TEXT);
     return;
   }
 
