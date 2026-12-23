@@ -2,9 +2,11 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, FileText, Wrench } from 'lucide-react';
 import { RESIDENT_DEMO_UNIT_ID, formatRenewalDueLabel, getRenewalDueStatus, sortRepairsByPriority } from '../domain/housingRules';
-import { DEPT_LABELS, SHIFT_LABELS, formatThaiFullDate } from '../domain/formatters';
+import { findResidentPrepCase } from '../domain/onboardingWorkflow';
+import { DEPT_LABELS, SHIFT_LABELS, formatThaiDate, formatThaiFullDate } from '../domain/formatters';
 import { useHousing } from '../context/HousingContext';
-import { ProgressRing } from '../components/ProgressIndicators';
+import { ProgressBar, ProgressRing } from '../components/ProgressIndicators';
+import { CaseStraightTimeline } from '../components/CaseProgressTracker';
 import {
   MaintenanceBadge,
   OccupancyBadge,
@@ -24,6 +26,7 @@ export const ResidentHomePage: React.FC<{ mode: 'home' | 'housing' }> = ({ mode 
   const myOpen = myRepairs.filter((r) => r.status !== 'COMPLETED');
   const renewalMeta = getRenewalDueStatus(hh?.nextRenewalDate, referenceDate);
   const myHousingReqs = (data.housingRequests ?? []).filter((r) => hh && r.employeeId === hh.employeeId);
+  const prepCase = hh ? findResidentPrepCase(data, hh.employeeId) : null;
 
   if (mode === 'housing') {
     if (!unit || !hh) {
@@ -116,6 +119,36 @@ export const ResidentHomePage: React.FC<{ mode: 'home' | 'housing' }> = ({ mode 
           </button>
         </div>
       </section>
+
+      {prepCase && (
+        <section className="app-card p-5 space-y-3 border-l-4 border-l-sky-600">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold text-slate-900">
+                เตรียมส่งมอบบ้าน {prepCase.proposedUnitId}
+              </h2>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-950 border border-sky-300">
+                กำลังซ่อม
+              </span>
+            </div>
+            <div className="text-sm font-bold text-slate-900">
+              คาดเสร็จ {formatThaiDate(prepCase.repair?.expectedHandoverDate)}
+            </div>
+          </div>
+          <CaseStraightTimeline item={prepCase} role="RESIDENT" showEvents={false} />
+          <ProgressBar
+            value={prepCase.repair?.progressPct ?? 0}
+            max={100}
+            label="ความคืบหน้า"
+            valueLabel={`${prepCase.repair?.progressPct ?? 0}%`}
+            tone="brand"
+            showHeader
+          />
+          {prepCase.repair?.latestNote && (
+            <div className="text-xs text-slate-700">{prepCase.repair.latestNote}</div>
+          )}
+        </section>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <button type="button" onClick={() => navigate('/resident/housing')} className="kpi-card-btn">

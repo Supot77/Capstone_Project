@@ -38,11 +38,11 @@ import {
 import {
   HEATMAP_TIERS,
   HEATMAP_TIME_RANGE_OPTIONS,
-  buildAllocationOptions,
   computeBuildingRepairSummary,
   computeUnitRepairFrequencies
 } from '../domain/housingRules';
 import { computeExecutiveCostAnalytics } from '../domain/executiveAnalytics';
+import { computeRoleInboxCounts, ensureOnboardingCases } from '../domain/onboardingWorkflow';
 import { REPAIR_CATEGORIES } from '../domain/nlpSimulator';
 import type { HeatmapTierLevel, HeatmapTimeRange, Household, HousingUnit } from '../domain/types';
 import { useHousing } from '../context/HousingContext';
@@ -131,9 +131,20 @@ export const MapPage: React.FC<{
   readOnly?: boolean;
   showResidentNames?: boolean;
   executivePortal?: boolean;
-}> = ({ readOnly = false, showResidentNames, executivePortal = false }) => {
+  hrHeadPortal?: boolean;
+  techPortal?: boolean;
+  adminPortal?: boolean;
+}> = ({
+  readOnly = false,
+  showResidentNames,
+  executivePortal = false,
+  hrHeadPortal = false,
+  techPortal = false,
+  adminPortal = false
+}) => {
   const canSeeNames = showResidentNames ?? !readOnly;
-  const { data, referenceDate, setUnitMaintenanceStatus, confirmAllocation, showToast } = useHousing();
+  const isClean3DLanding = executivePortal || hrHeadPortal || techPortal || adminPortal;
+  const { data, referenceDate, setUnitMaintenanceStatus, hrDecideRoomProposal, showToast } = useHousing();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -162,7 +173,7 @@ export const MapPage: React.FC<{
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const [sitePopoverOpen, setSitePopoverOpen] = useState(false);
   const [legendOpenMobile, setLegendOpenMobile] = useState(false);
-  const [satelliteOpacity, setSatelliteOpacity] = useState(executivePortal ? 0 : 0.68);
+  const [satelliteOpacity, setSatelliteOpacity] = useState(isClean3DLanding ? 0 : 0.68);
   const [explodedFloors, setExplodedFloors] = useState(false);
   const [smartLodLabels, setSmartLodLabels] = useState(true);
   const [alertTourIdx, setAlertTourIdx] = useState(-1);
@@ -441,23 +452,12 @@ export const MapPage: React.FC<{
   }, [executiveCostSummary]);
 
   const activeApprovalCandidateIds = useMemo<Set<string>>(() => {
-    if (!data || !executivePortal || !approvalDrawerOpen) return new Set();
-    const req =
-      data.pendingRequests.find((r) => r.id === activeApprovalReqId) ??
-      data.pendingRequests[0] ??
-      null;
-    if (!req) return new Set();
-    const res = buildAllocationOptions({
-      request: req,
-      units: data.units,
-      households: data.households,
-      quotas: data.departments,
-      clusters: data.clusters,
-      compatibilityMatrix: data.compatibilityMatrix,
-      allPendingRequests: data.pendingRequests
-    });
-    return new Set(res.options.slice(0, 3).map((o) => o.unitId));
-  }, [data, executivePortal, approvalDrawerOpen, activeApprovalReqId]);
+    if (!data || !hrHeadPortal || !approvalDrawerOpen) return new Set();
+    const cases = ensureOnboardingCases(data.onboardingCases).filter(
+      (c) => c.stage === 'STEP4_PENDING_ROOM_APPROVAL' && Boolean(c.proposedUnitId)
+    );
+    return new Set(cases.map((c) => c.proposedUnitId!));
+  }, [data, hrHeadPortal, approvalDrawerOpen]);
 
   const alertBeaconsByUnit = useMemo<Record<string, UnitAlertBeacon>>(() => {
     if (!data) return {};
@@ -489,11 +489,11 @@ export const MapPage: React.FC<{
     return entries.map(([id]) => id);
   }, [alertBeaconsByUnit]);
 
-  const pendingApprovalsTotal = useMemo(() => {
-    if (!data) return 0;
-    const reviewCount = data.housingRequests.filter((r) => r.status === 'PENDING_REVIEW').length;
-    return data.pendingRequests.length + reviewCount;
+  const roleInboxCounts = useMemo(() => {
+    if (!data) return { adminTotal: 0, hrRoom: 0, hrTotal: 0, techTotal: 0 };
+    return computeRoleInboxCounts(ensureOnboardingCases(data.onboardingCases));
   }, [data]);
+  const pendingApprovalsTotal = roleInboxCounts.hrRoom;
 
   const matchedIds = useMemo(() => new Set(matchedUnits.map((u) => u.id)), [matchedUnits]);
 
@@ -792,13 +792,13 @@ export const MapPage: React.FC<{
     }
   };
 
-  const handleQuickApproveOnMap = (requestId: string, unitId: string, applicantName: string) => {
-    const res = confirmAllocation(requestId, unitId, false);
+  const handleQuickApproveOnMap = (caseId: string, unitId: string, applicantName: string) => {
+    const res = hrDecideRoomProposal(caseId, 'APPROVE', '');
     if (!res.ok) {
-      showToast(res.reason, 'error');
+      showToast(res.error, 'error');
       return;
     }
-    showToast(`อนุมัติจัดสรร ${unitId} ให้ ${applicantName} เรียบร้อยแล้ว`, 'success');
+    showToast(`อนุมัติห้อง ${unitId} (${applicantName}) ส่งต่อให้ทีมช่างแล้ว`, 'success');
     setSelectedId(unitId);
     if (viewMode === '3D') {
       map3DRef.current?.focusSelected(unitId);
@@ -918,11 +918,15 @@ export const MapPage: React.FC<{
       }`}
     >
       <h1 className="sr-only">
-        {executivePortal
-          ? 'แผนผัง 3 มิติสำหรับผู้บริหาร'
-          : layerMode === 'HEATMAP'
-            ? 'แผนที่ความถี่งานซ่อม (Heatmap)'
-            : 'แผนผังที่พักอาศัย SCG ทุ่งสง'}
+        {hrHeadPortal
+          ? 'แผนผัง 3 มิติสำหรับหัวหน้า HR'
+          : techPortal
+            ? 'แผนผัง 3 มิติสำหรับทีมช่าง'
+            : executivePortal
+              ? 'แผนผัง 3 มิติสำหรับผู้บริหาร'
+              : layerMode === 'HEATMAP'
+                ? 'แผนที่ความถี่งานซ่อม (Heatmap)'
+                : 'แผนผังที่พักอาศัย SCG ทุ่งสง'}
       </h1>
 
       {/* ============================================================
@@ -1671,9 +1675,9 @@ export const MapPage: React.FC<{
             </div>
           </div>
 
-          {/* Right: Executive Approval Quick Drawer + 3-Way View Switcher */}
+          {/* Right: HR Head Approval Drawer (ONLY HR_HEAD) OR Executive Workflow Shortcut + 3-Way View Switcher */}
           <div className="pointer-events-auto flex flex-wrap items-center gap-2 shrink-0">
-            {executivePortal && (
+            {hrHeadPortal && (
               <button
                 type="button"
                 onClick={() => {
@@ -1687,12 +1691,52 @@ export const MapPage: React.FC<{
                 }`}
               >
                 <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
-                <span>อนุมัติคำร้อง</span>
+                <span>อนุมัติห้อง</span>
                 {pendingApprovalsTotal > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white text-[#c8102e] tabular-nums">
                     {pendingApprovalsTotal}
                   </span>
                 )}
+              </button>
+            )}
+            {adminPortal && !readOnly && !returnReq && (
+              <button
+                type="button"
+                onClick={() => navigate('/admin/onboarding')}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg border border-slate-200 bg-white text-slate-900 hover:border-[#c8102e] cursor-pointer transition-colors"
+              >
+                <ClipboardCheck className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
+                <span>เตรียมเข้าพัก</span>
+                {roleInboxCounts.adminTotal > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-950 border border-amber-300 tabular-nums">
+                    {roleInboxCounts.adminTotal}
+                  </span>
+                )}
+              </button>
+            )}
+            {techPortal && (
+              <button
+                type="button"
+                onClick={() => navigate('/tech/queue')}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg border border-slate-200 bg-white text-slate-900 hover:border-[#c8102e] cursor-pointer transition-colors"
+              >
+                <Wrench className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
+                <span>คิวงานช่าง</span>
+                {roleInboxCounts.techTotal > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#c8102e] text-white tabular-nums">
+                    {roleInboxCounts.techTotal}
+                  </span>
+                )}
+              </button>
+            )}
+            {executivePortal && !hrHeadPortal && (
+              <button
+                type="button"
+                onClick={() => navigate('/executive/cases')}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg border border-slate-200 bg-white text-slate-900 hover:border-[#c8102e] cursor-pointer transition-colors"
+              >
+                <ClipboardCheck className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
+                <span>ติดตามคำขอ</span>
               </button>
             )}
             {returnReq && !readOnly && (
@@ -2586,7 +2630,7 @@ export const MapPage: React.FC<{
         </div>
 
         {/* Re-open cue when Side Modal is closed on desktop (Admin mode) */}
-        {!panelOpen && !executivePortal && (
+        {!panelOpen && !isClean3DLanding && (
           <button
             type="button"
             onClick={() => setPanelOpen(true)}
@@ -2725,28 +2769,26 @@ export const MapPage: React.FC<{
         </div>
       )}
 
-      {/* Executive Live 3D Housing Approval Drawer */}
-      {executivePortal && (
+      {/* HR Head Live 3D Housing Approval Drawer (ONLY for HR_HEAD — NEVER shown to read-only Executive) */}
+      {hrHeadPortal && (
         <ExecutiveMapApprovalDrawer
           open={approvalDrawerOpen}
           data={data}
-          activeReqId={activeApprovalReqId}
+          activeCaseId={activeApprovalReqId}
           onClose={() => setApprovalDrawerOpen(false)}
-          onSelectRequest={(req, topUnitId) => {
-            setActiveApprovalReqId(req.id);
-            if (topUnitId) {
-              setSelectedId(topUnitId);
-              if (viewMode === '3D') map3DRef.current?.focusSelected(topUnitId);
+          onSelectCase={(item) => {
+            setActiveApprovalReqId(item.id);
+            if (item.proposedUnitId) {
+              setSelectedId(item.proposedUnitId);
+              if (viewMode === '3D') map3DRef.current?.focusSelected(item.proposedUnitId);
             }
           }}
           onFocusUnit={(unitId) => {
             setSelectedId(unitId);
             if (viewMode === '3D') map3DRef.current?.focusSelected(unitId);
           }}
-          onApproveAllocation={handleQuickApproveOnMap}
-          onOpenFullApprovals={(reqId) =>
-            navigate(reqId ? `/executive/approvals?req=${encodeURIComponent(reqId)}` : '/executive/approvals')
-          }
+          onApproveCase={handleQuickApproveOnMap}
+          onOpenFullApprovals={() => navigate('/hr-head/approvals')}
         />
       )}
 

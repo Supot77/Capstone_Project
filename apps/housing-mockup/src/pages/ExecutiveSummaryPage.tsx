@@ -17,6 +17,11 @@ import {
   sortRepairsByPriority
 } from '../domain/housingRules';
 import {
+  computeRoleInboxCounts,
+  deriveSpecialModelsForAnalytics,
+  ensureOnboardingCases
+} from '../domain/onboardingWorkflow';
+import {
   computeExecutiveCostAnalytics,
   computeExecutiveHousingModels,
   computePreMoveInHandoverOverview,
@@ -50,10 +55,16 @@ const EXEC_TABS: Array<{ id: ExecutiveFocusTab; label: string; icon: React.Compo
   { id: 'preventive', label: 'เชิงรุก & Heatmap', icon: CalendarClock }
 ];
 
-export const ExecutiveSummaryPage: React.FC = () => {
+export const ExecutiveSummaryPage: React.FC<{ portalBase?: '/executive' | '/hr-head' }> = ({
+  portalBase = '/executive'
+}) => {
   const { data, referenceDate } = useHousing();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const isHrHeadPortal = portalBase === '/hr-head';
+  const mapRoute = isHrHeadPortal ? '/hr-head' : '/executive';
+  const workflowRoute = isHrHeadPortal ? '/hr-head/approvals' : '/executive/cases';
+  const maintRoute = isHrHeadPortal ? '/hr-head/approvals' : '/executive/maintenance';
 
   const rawTab = searchParams.get('tab');
   const activeTab: ExecutiveFocusTab =
@@ -68,7 +79,13 @@ export const ExecutiveSummaryPage: React.FC = () => {
 
   const analytics = useMemo(() => {
     if (!data) return null;
-    const housingModel = computeExecutiveHousingModels(data.units, data.households, data.departments);
+    const cases = ensureOnboardingCases(data.onboardingCases);
+    const housingModel = computeExecutiveHousingModels(
+      data.units,
+      data.households,
+      data.departments,
+      deriveSpecialModelsForAnalytics(cases)
+    );
     const cost = computeExecutiveCostAnalytics(data.repairs, data.units);
     const handover = computePreMoveInHandoverOverview(data.units, referenceDate);
     const satisfaction = computeSatisfactionAnalytics(data.repairs);
@@ -154,12 +171,12 @@ export const ExecutiveSummaryPage: React.FC = () => {
   ];
 
   const handleInspectUnitOnMap = (unitId: string) => {
-    navigate(`/executive?layer=heatmap&unit=${encodeURIComponent(unitId)}`);
+    navigate(`${mapRoute}?layer=heatmap&unit=${encodeURIComponent(unitId)}`);
   };
 
-  const pendingApprovalsTotal =
-    data.pendingRequests.length +
-    data.housingRequests.filter((r) => r.status === 'PENDING_REVIEW').length;
+  const pendingApprovalsTotal = computeRoleInboxCounts(
+    ensureOnboardingCases(data.onboardingCases)
+  ).hrTotal;
 
   return (
     <div className="space-y-5">
@@ -168,17 +185,21 @@ export const ExecutiveSummaryPage: React.FC = () => {
         <h1 className="text-2xl font-bold text-slate-900">รายงานภาพรวมผู้บริหาร</h1>
 
         <div className="flex flex-wrap items-center gap-2 no-print">
-          <button type="button" onClick={() => navigate('/executive')} className="btn-primary text-sm">
+          <button type="button" onClick={() => navigate(mapRoute)} className="btn-primary text-sm">
             <Box className="w-4 h-4" aria-hidden="true" />
             <span>แผนผัง 3 มิติ</span>
           </button>
           <button
             type="button"
-            onClick={() => navigate('/executive/approvals')}
+            onClick={() => navigate(workflowRoute)}
             className="btn-secondary text-sm"
           >
             <ClipboardCheck className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
-            <span>อนุมัติคำร้อง ({pendingApprovalsTotal})</span>
+            <span>
+              {isHrHeadPortal
+                ? `รออนุมัติ (${pendingApprovalsTotal})`
+                : `ติดตามคำขอ (${pendingApprovalsTotal})`}
+            </span>
           </button>
           <button
             type="button"
@@ -341,7 +362,7 @@ export const ExecutiveSummaryPage: React.FC = () => {
             <div className="xl:col-span-7">
               <ZoneContextVisual
                 summary={zoneContext}
-                onOpenMap={() => navigate('/executive')}
+                onOpenMap={() => navigate(mapRoute)}
               />
             </div>
             <section className="xl:col-span-5 app-card p-5 space-y-3.5">
@@ -420,7 +441,7 @@ export const ExecutiveSummaryPage: React.FC = () => {
 
           <ZoneContextVisual
             summary={zoneContext}
-            onOpenMap={() => navigate('/executive')}
+            onOpenMap={() => navigate(mapRoute)}
           />
         </div>
       )}
@@ -449,10 +470,10 @@ export const ExecutiveSummaryPage: React.FC = () => {
             units={data.units}
             readOnly
             onInspectCategory={(cat, yr) =>
-              navigate(buildRepairInspectUrl('/executive/maintenance', { category: cat, year: yr }))
+              navigate(buildRepairInspectUrl(maintRoute, { category: cat, year: yr }))
             }
             onInspectMonth={(yr, monthKey) =>
-              navigate(buildRepairInspectUrl('/executive/maintenance', { year: yr, monthKey }))
+              navigate(buildRepairInspectUrl(maintRoute, { year: yr, monthKey }))
             }
           />
         </div>
@@ -467,7 +488,7 @@ export const ExecutiveSummaryPage: React.FC = () => {
             <div className="lg:col-span-7">
               <PreventiveLifecycleVisual
                 preventive={preventive}
-                onViewMaintenance={() => navigate('/executive/maintenance')}
+                onViewMaintenance={() => navigate(maintRoute)}
               />
             </div>
             <section className="lg:col-span-5 app-card p-5 space-y-4">
@@ -508,7 +529,7 @@ export const ExecutiveSummaryPage: React.FC = () => {
               </h2>
               <button
                 type="button"
-                onClick={() => navigate('/executive?layer=heatmap')}
+                onClick={() => navigate(`${mapRoute}?layer=heatmap`)}
                 className="btn-primary text-sm no-print shrink-0"
               >
                 <Flame className="w-4 h-4" aria-hidden="true" />

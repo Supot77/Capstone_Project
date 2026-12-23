@@ -61,8 +61,22 @@ export const GlobalSearch: React.FC = () => {
 
     const role = currentUser.role;
     const isExec = role === ROLES.VIEWER;
-    const mapBase = isExec ? '/executive' : '/admin/map';
-    const repairBase = isExec ? '/executive/maintenance' : '/admin/repairs';
+    const isHrHead = role === ROLES.HR_HEAD;
+    const isTech = role === ROLES.TECH;
+    const mapBase = isHrHead
+      ? '/hr-head'
+      : isTech
+        ? '/tech'
+        : isExec
+          ? '/executive'
+          : '/admin';
+    const repairBase = isHrHead
+      ? '/hr-head/approvals'
+      : isTech
+        ? '/tech/queue'
+        : isExec
+          ? '/executive/maintenance'
+          : '/admin/repairs';
     const list: SearchResultItem[] = [];
 
     data.units
@@ -77,7 +91,7 @@ export const GlobalSearch: React.FC = () => {
         });
       });
 
-    if (role === ROLES.ADMIN || role === ROLES.VIEWER) {
+    if (role === ROLES.ADMIN || role === ROLES.HR_HEAD || role === ROLES.VIEWER) {
       data.households
         .filter((h) => h.residentName.toLowerCase().includes(q) || h.employeeId.toLowerCase().includes(q))
         .slice(0, 3)
@@ -117,10 +131,7 @@ export const GlobalSearch: React.FC = () => {
 
   if (!currentUser || currentUser.role === ROLES.RESIDENT) return null;
 
-  const placeholder =
-    currentUser.role === ROLES.ADMIN
-      ? 'ค้นหาห้อง, ใบซ่อม, ชื่อพนักงาน...'
-      : 'ค้นหารหัสห้อง หรือใบแจ้งซ่อม...';
+  const placeholder = 'ค้นหาห้อง, ใบซ่อม, ชื่อ...';
 
   const selectResult = (res: SearchResultItem) => {
     setOpen(false);

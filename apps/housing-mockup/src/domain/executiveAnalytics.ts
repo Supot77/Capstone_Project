@@ -125,35 +125,60 @@ export interface ExecutiveHousingModelSummary {
 export function computeExecutiveHousingModels(
   units: HousingUnit[],
   households: Household[],
-  departments: DepartmentQuota[]
+  departments: DepartmentQuota[],
+  specialModelsOverride?: Array<{
+    id: string;
+    departmentCode: string;
+    departmentName: string;
+    housingModelLabel: string;
+    unitId: string;
+    extraSlots: number;
+    reason: string;
+    effectivePeriod: string;
+    status: 'PENDING_HR_APPROVAL' | 'APPROVED' | 'REVISION_REQUIRED';
+  }>
 ): ExecutiveHousingModelSummary {
   const usageMap = computeDepartmentUsage(units, households, departments);
 
-  // Sample special over-quota models (PDPA-safe: role/dept only, zero employee names)
-  const specialModels: SpecialModelItem[] = [
-    {
-      id: 'SPM-2026-01',
-      departmentCode: 'MAINT',
-      departmentName: 'ฝ่ายซ่อมบำรุง',
-      housingModelLabel: 'บ้านพักเดี่ยว (ประเภท E — โมเดลพิเศษ)',
-      unitId: 'B-103',
-      extraSlots: 1,
-      reason: 'วิศวกรซ่อมเตาเผาหลักจำเป็นต้องสแตนด์บายกะฉุกเฉินใกล้โรงงาน',
-      effectivePeriod: 'ธ.ค. 2569 – พ.ย. 2570',
-      status: 'ACTIVE'
-    },
-    {
-      id: 'SPM-2026-02',
-      departmentCode: 'PROD',
-      departmentName: 'ฝ่ายผลิต',
-      housingModelLabel: 'บ้านพักครอบครัว (โควตาเสริมเฉพาะกิจ)',
-      unitId: 'A-105',
-      extraSlots: 1,
-      reason: 'หัวหน้ากะผลิตหมุนเวียนย้ายมาจากโรงงานสาขาอื่น (รอพิจารณาในที่ประชุม)',
-      effectivePeriod: 'ม.ค. 2570 – ธ.ค. 2570',
-      status: 'PENDING_REVIEW'
-    }
-  ];
+  // Use live persisted special models from approvalWorkflow when provided; otherwise fallback to demo baseline
+  const specialModels: SpecialModelItem[] = specialModelsOverride
+    ? specialModelsOverride
+        .filter((s) => s.status !== 'REVISION_REQUIRED')
+        .map((s) => ({
+          id: s.id,
+          departmentCode: s.departmentCode,
+          departmentName: s.departmentName,
+          housingModelLabel: s.housingModelLabel,
+          unitId: s.unitId,
+          extraSlots: s.extraSlots,
+          reason: s.reason,
+          effectivePeriod: s.effectivePeriod,
+          status: s.status === 'APPROVED' ? 'ACTIVE' : 'PENDING_REVIEW'
+        }))
+    : [
+        {
+          id: 'SPM-2026-01',
+          departmentCode: 'MAINT',
+          departmentName: 'ฝ่ายซ่อมบำรุง',
+          housingModelLabel: 'บ้านพักเดี่ยว (ประเภท E — โมเดลพิเศษ)',
+          unitId: 'B-103',
+          extraSlots: 1,
+          reason: 'วิศวกรซ่อมเตาเผาหลักจำเป็นต้องสแตนด์บายกะฉุกเฉินใกล้โรงงาน',
+          effectivePeriod: 'ธ.ค. 2569 – พ.ย. 2570',
+          status: 'ACTIVE'
+        },
+        {
+          id: 'SPM-2026-02',
+          departmentCode: 'PROD',
+          departmentName: 'ฝ่ายผลิต',
+          housingModelLabel: 'บ้านพักครอบครัว (โควตาเสริมเฉพาะกิจ)',
+          unitId: 'A-105',
+          extraSlots: 1,
+          reason: 'หัวหน้ากะผลิตหมุนเวียนย้ายมาจากโรงงานสาขาอื่น (รอพิจารณาในที่ประชุม)',
+          effectivePeriod: 'ม.ค. 2570 – ธ.ค. 2570',
+          status: 'PENDING_REVIEW'
+        }
+      ];
 
   const specialByDept = new Map<string, number>();
   for (const sp of specialModels) {

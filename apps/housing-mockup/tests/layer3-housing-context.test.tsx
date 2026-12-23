@@ -13,7 +13,7 @@ import {
 import type { HousingDataset } from '../src/domain/types';
 import { mockDataFetchError, setMockFetchOverride } from './setup';
 
-const DATA_STORAGE_KEY = 'scg_housing_portal_data_v3';
+const DATA_STORAGE_KEY = 'scg_housing_portal_data_v5';
 const SESSION_STORAGE_KEY = 'scg_housing_portal_session_v2';
 const DATA_DIR = resolve(process.cwd(), 'public', 'data');
 
@@ -217,15 +217,81 @@ describe('Layer 3: HousingContext Hydration, Persistence, Role Gates & Atomicity
 
     expect(window.localStorage.getItem(DATA_STORAGE_KEY)).toBe(snapshotBefore);
 
-    // Executive (VIEWER) is explicitly permitted to approve housing allocation requests
+    // VIEWER (Executive) is strictly read-only and CANNOT approve allocations, special models, or JR forms
     act(() => {
       getCtx().loginAsRole(ROLES.VIEWER);
     });
-    let execAlloc!: ReturnType<ReturnType<typeof useHousing>['confirmAllocation']>;
+    expect(getCtx().confirmAllocation('REQ-01', 'D1-102').ok).toBe(false);
+    expect(getCtx().hrDecideSpecialModel('CASE-02', 'APPROVE', 'test').ok).toBe(false);
+    expect(getCtx().hrDecideRoomProposal('CASE-03', 'APPROVE', 'test').ok).toBe(false);
+    expect(getCtx().hrDecideJrBudget('CASE-06', 'APPROVE', 'test').ok).toBe(false);
+    expect(getCtx().completeHandoverCheckIn('CASE-08', '2026-11-24', 'test').ok).toBe(false);
+
+    // HR_HEAD approves Step 3 (Special Model), Step 4 (Room -> RESERVED -> TECH Step 5), and Step 6 (JR Return -> Approve)
     act(() => {
-      execAlloc = getCtx().confirmAllocation('REQ-01', 'D1-102');
+      getCtx().loginAsRole(ROLES.HR_HEAD);
     });
-    expect(execAlloc.ok).toBe(true);
+    let spRes!: { ok: boolean };
+    act(() => {
+      spRes = getCtx().hrDecideSpecialModel('CASE-02', 'APPROVE', 'อนุมัติเพิ่มสิทธิ์');
+    });
+    expect(spRes.ok).toBe(true);
+    expect(getCtx().data?.onboardingCases?.find((c) => c.id === 'CASE-02')?.stage).toBe('STEP2_QUOTA_CHECK');
+
+    // Step 4 approval locks unit as RESERVED and routes directly to TECH Step 5
+    let rmRes!: { ok: boolean };
+    act(() => {
+      rmRes = getCtx().hrDecideRoomProposal('CASE-03', 'APPROVE', 'อนุมัติห้อง');
+    });
+    expect(rmRes.ok).toBe(true);
+    expect(getCtx().data?.units.find((u) => u.id === 'D1-202')?.occupancyStatus).toBe('RESERVED');
+    expect(getCtx().data?.onboardingCases?.find((c) => c.id === 'CASE-03')?.stage).toBe('STEP5_TECH_ASSESSING');
+
+    // Step 6 JR return routes back to TECH revision
+    let jrRetRes!: { ok: boolean };
+    act(() => {
+      jrRetRes = getCtx().hrDecideJrBudget('CASE-06', 'RETURN', 'ขอปรับลดราคาสี');
+    });
+    expect(jrRetRes.ok).toBe(true);
+    expect(getCtx().data?.onboardingCases?.find((c) => c.id === 'CASE-06')?.stage).toBe('STEP5_TECH_REVISION');
+
+    // TECH cannot run HR/Admin actions, CAN run Step 5 (<= 5,000 skips to Step 7; > 5,000 goes to Step 6) & Step 7 -> Step 8
+    act(() => {
+      getCtx().loginAsRole(ROLES.TECH);
+    });
+    expect(getCtx().hrDecideJrBudget('CASE-06', 'APPROVE', 'unauthorized').ok).toBe(false);
+    expect(getCtx().completeHandoverCheckIn('CASE-08', '2026-11-24', 'unauthorized').ok).toBe(false);
+
+    // CASE-03 assessed at 3,200 THB skips JR directly to Step 7
+    let assessRes!: ReturnType<ReturnType<typeof useHousing>['techSubmitAssessment']>;
+    act(() => {
+      assessRes = getCtx().techSubmitAssessment('CASE-03', {
+        items: [{ id: 't1', description: 'ล้างแอร์', material: 'น้ำยา', costThb: 3200 }],
+        durationDays: 2,
+        expectedHandoverDate: '2026-11-26',
+        forceJr: false
+      });
+    });
+    expect(assessRes).toEqual({ ok: true, routedTo: 'REPAIR', totalCostThb: 3200 });
+    expect(getCtx().data?.onboardingCases?.find((c) => c.id === 'CASE-03')?.stage).toBe('STEP7_IN_REPAIR');
+
+    // CASE-03 mark ready -> Step 8 -> ADMIN handover sets D1-202 to OCCUPIED
+    act(() => {
+      getCtx().techMarkReadyForHandover('CASE-03', 3000, 'เสร็จเรียบร้อย');
+    });
+    expect(getCtx().data?.onboardingCases?.find((c) => c.id === 'CASE-03')?.stage).toBe('STEP8_READY_HANDOVER');
+
+    act(() => {
+      getCtx().loginAsRole(ROLES.ADMIN);
+    });
+    let hoRes!: { ok: boolean };
+    act(() => {
+      hoRes = getCtx().completeHandoverCheckIn('CASE-03', '2026-11-27', 'ตรวจรับผ่าน');
+    });
+    expect(hoRes.ok).toBe(true);
+    expect(getCtx().data?.onboardingCases?.find((c) => c.id === 'CASE-03')?.stage).toBe('COMPLETED_OCCUPIED');
+    expect(getCtx().data?.units.find((u) => u.id === 'D1-202')?.occupancyStatus).toBe('OCCUPIED');
+    expect(getCtx().data?.households.some((h) => h.employeeId === 'SCG-TS-1601')).toBe(true);
   });
 
   it('enforces self-service policy, duplicate check, and admin-only autoSendToQueue on submitHousingRequest', async () => {

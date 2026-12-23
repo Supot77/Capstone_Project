@@ -7,7 +7,8 @@ import {
   Lock,
   ShieldCheck,
   UserCheck,
-  Users
+  Users,
+  Wrench
 } from 'lucide-react';
 import { USER_ACCOUNTS, authenticateAccount } from '../domain/housingRules';
 import type { Role } from '../domain/types';
@@ -56,9 +57,30 @@ export const LoginPage: React.FC = () => {
     {
       role: 'ADMIN',
       label: 'ผู้ดูแลบ้านพัก',
-      badge: 'เจ้าหน้าที่',
+      badge: 'แอดมิน HR',
       icon: <ShieldCheck className="w-5 h-5 text-[#c8102e]" aria-hidden="true" />,
       accent: 'hover:border-[#c8102e] hover:bg-red-50/40'
+    },
+    {
+      role: 'HR_HEAD',
+      label: 'หัวหน้า HR',
+      badge: 'อนุมัติในระบบ',
+      icon: <UserCheck className="w-5 h-5 text-amber-700" aria-hidden="true" />,
+      accent: 'hover:border-amber-600 hover:bg-amber-50/40'
+    },
+    {
+      role: 'TECH',
+      label: 'ทีมช่างซ่อมบำรุง',
+      badge: 'ประเมิน & ซ่อม',
+      icon: <Wrench className="w-5 h-5 text-sky-700" aria-hidden="true" />,
+      accent: 'hover:border-sky-600 hover:bg-sky-50/40'
+    },
+    {
+      role: 'VIEWER',
+      label: 'ผู้บริหาร',
+      badge: 'ดูอย่างเดียว',
+      icon: <Users className="w-5 h-5 text-slate-700" aria-hidden="true" />,
+      accent: 'hover:border-slate-600 hover:bg-slate-50'
     },
     {
       role: 'RESIDENT',
@@ -66,13 +88,6 @@ export const LoginPage: React.FC = () => {
       badge: 'ห้อง D1-203',
       icon: <UserCheck className="w-5 h-5 text-emerald-700" aria-hidden="true" />,
       accent: 'hover:border-emerald-600 hover:bg-emerald-50/40'
-    },
-    {
-      role: 'VIEWER',
-      label: 'ผู้บริหาร',
-      badge: 'อ่านอย่างเดียว',
-      icon: <Users className="w-5 h-5 text-slate-700" aria-hidden="true" />,
-      accent: 'hover:border-slate-600 hover:bg-slate-50'
     }
   ];
 
@@ -202,7 +217,7 @@ export const LoginPage: React.FC = () => {
                 <span className="text-slate-600">รหัสผ่าน: scg2026</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {quickAccounts.map((item) => {
                   const acc = USER_ACCOUNTS[item.role];
                   return (
@@ -219,7 +234,7 @@ export const LoginPage: React.FC = () => {
                       </div>
                       <div>
                         <div className="font-bold text-sm text-slate-900">{item.label}</div>
-                        <div className="text-xs text-slate-600 mt-0.5">{acc.shortName}</div>
+                        <div className="text-xs text-slate-600 mt-0.5">{acc.shortName} • {item.badge}</div>
                         <div className="text-[11px] font-semibold text-slate-700 mt-1 tabular-nums">
                           {acc.employeeId}
                         </div>

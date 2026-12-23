@@ -31,6 +31,8 @@ import type {
 
 export const ROLES: Record<Role, Role> = Object.freeze({
   ADMIN: 'ADMIN',
+  HR_HEAD: 'HR_HEAD',
+  TECH: 'TECH',
   RESIDENT: 'RESIDENT',
   VIEWER: 'VIEWER'
 });
@@ -47,10 +49,34 @@ export const USER_ACCOUNTS: Record<Role, UserAccount> = Object.freeze({
     fullName: 'คุณสุภาพร นาคพันธ์',
     shortName: 'สุภาพร นาคพันธ์',
     initials: 'สพ',
-    positionTitle: 'เจ้าหน้าที่สวัสดิการบ้านพักอาศัย',
+    positionTitle: 'เจ้าหน้าที่สวัสดิการบ้านพักอาศัย (แอดมิน HR)',
     departmentLabel: 'ส่วนสวัสดิการและบริหารชุมชน',
-    portalLabel: 'ระบบงานเจ้าหน้าที่ดูแลบ้านพัก',
+    portalLabel: 'ระบบงานเจ้าหน้าที่ดูแลบ้านพัก (แอดมิน HR)',
     portalHomePath: '/admin'
+  },
+  HR_HEAD: {
+    role: 'HR_HEAD',
+    employeeId: 'SCG-TS-0015',
+    demoPassword: 'scg2026',
+    fullName: 'คุณสมศรี วัฒนกุล',
+    shortName: 'สมศรี วัฒนกุล',
+    initials: 'สศ',
+    positionTitle: 'หัวหน้าฝ่ายทรัพยากรบุคคล',
+    departmentLabel: 'ฝ่ายทรัพยากรบุคคล ทุ่งสง',
+    portalLabel: 'ศูนย์อนุมัติหัวหน้า HR',
+    portalHomePath: '/hr-head'
+  },
+  TECH: {
+    role: 'TECH',
+    employeeId: 'SCG-TS-0208',
+    demoPassword: 'scg2026',
+    fullName: 'นายวิศิษฏ์ ช่างทอง',
+    shortName: 'วิศิษฏ์ ช่างทอง',
+    initials: 'วท',
+    positionTitle: 'หัวหน้าช่างซ่อมบำรุงบ้านพัก',
+    departmentLabel: 'ทีมช่างซ่อมบำรุง ทุ่งสง',
+    portalLabel: 'ระบบงานทีมช่างซ่อมบำรุง',
+    portalHomePath: '/tech'
   },
   RESIDENT: {
     role: 'RESIDENT',
@@ -72,8 +98,8 @@ export const USER_ACCOUNTS: Record<Role, UserAccount> = Object.freeze({
     fullName: 'คุณวิชัย สุขสม',
     shortName: 'วิชัย สุขสม',
     initials: 'วช',
-    positionTitle: 'หัวหน้าส่วนสวัสดิการ (กำกับดูแล)',
-    departmentLabel: 'ฝ่ายบริหารงานบุคคล ทุ่งสง',
+    positionTitle: 'ผู้บริหาร (ติดตามภาพรวม • ดูอย่างเดียว)',
+    departmentLabel: 'คณะกรรมการบ้านพัก ทุ่งสง',
     portalLabel: 'หน้ารายงานสำหรับผู้บริหาร',
     portalHomePath: '/executive'
   }
@@ -103,6 +129,8 @@ export function authenticateAccount(
 
 const ROLE_PORTAL_PREFIXES: Record<Role, string> = {
   ADMIN: '/admin',
+  HR_HEAD: '/hr-head',
+  TECH: '/tech',
   RESIDENT: '/resident',
   VIEWER: '/executive'
 };
@@ -118,8 +146,19 @@ export function canMutate(role: Role): boolean {
   return role === ROLES.ADMIN;
 }
 
+/** Operational technician portal actions (Steps 5 and 7). */
+export function canTechOperate(role: Role): boolean {
+  return role === ROLES.TECH;
+}
+
+/** In-system approvals for Steps 3 (Special Model), 4 (Room Selection), and 6 (JR Budget) belong strictly to HR_HEAD (separated from read-only Executive VIEWER). */
+export function canHrHeadApprove(role: Role): boolean {
+  return role === ROLES.HR_HEAD;
+}
+
+/** Final allocation commit is performed when HR_HEAD approves Step 4 (or ADMIN in operational fallback). VIEWER (Executive) cannot mutate allocations. */
 export function canApproveHousingRequests(role: Role): boolean {
-  return role === ROLES.ADMIN || role === ROLES.VIEWER;
+  return role === ROLES.ADMIN || role === ROLES.HR_HEAD;
 }
 
 export function deriveClusterId({

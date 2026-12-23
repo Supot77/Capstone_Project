@@ -188,11 +188,8 @@ export const RepairAnalyticsPanel: React.FC<RepairAnalyticsPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
-              สถิติความถี่งานซ่อมตามช่วงเวลาและประเภทงานซ่อม
+              สถิติความถี่งานซ่อม ({repairs.length})
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              สรุปเชิงสถิติจากประวัติใบแจ้งซ่อมจริงทั้งหมด ({repairs.length} รายการ รวมงานที่ซ่อมเสร็จแล้ว)
-            </p>
           </div>
 
           {/* Granularity Toggle: Monthly / Yearly */}

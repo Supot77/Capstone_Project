@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { getInspectionDueStatus } from '../domain/housingRules';
+import { computeRoleInboxCounts, ensureOnboardingCases } from '../domain/onboardingWorkflow';
 import { formatThaiFullDate } from '../domain/formatters';
 import { useHousing } from '../context/HousingContext';
 import { ScgLogo } from '../components/ScgLogo';
@@ -46,9 +47,11 @@ interface AdminNavSection {
 }
 
 const ROUTE_TITLES: Record<string, string[]> = {
-  '/admin': ['ภาพรวม'],
+  '/admin': ['แผนผังบ้านและห้องพัก'],
+  '/admin/overview': ['ภาพรวม'],
   '/admin/map': ['บ้านพัก', 'แผนผังบ้านและห้องพัก'],
   '/admin/allocation': ['บ้านพัก', 'คำร้องและจัดห้องพัก'],
+  '/admin/onboarding': ['บ้านพัก', 'เตรียมเข้าพักและส่งมอบ'],
   '/admin/registry': ['บ้านพัก', 'ทะเบียนและสิทธิ์แผนก'],
   '/admin/repairs/new': ['งานซ่อม', 'ช่วยพนักงานแจ้งซ่อม'],
   '/admin/repairs': ['งานซ่อม', 'รายการแจ้งซ่อม'],
@@ -95,6 +98,9 @@ export const AdminLayout: React.FC = () => {
 
   const pendingAllocCount = data?.pendingRequests.length ?? 0;
   const pendingReviewCount = (data?.housingRequests ?? []).filter((r) => r.status === 'PENDING_REVIEW').length;
+  const onboardingCount = data
+    ? computeRoleInboxCounts(ensureOnboardingCases(data.onboardingCases)).adminTotal
+    : 0;
   const openRepairs = (data?.repairs ?? []).filter((r) => r.status !== 'COMPLETED');
   const hazardCount = openRepairs.filter((r) => r.urgency === 'HAZARDOUS').length;
   const dueInspections = (data?.inspections ?? []).filter(
@@ -104,44 +110,52 @@ export const AdminLayout: React.FC = () => {
   const navSections: AdminNavSection[] = [
     {
       title: 'ภาพรวม',
-      items: [{ id: 'overview', to: '/admin', end: true, label: 'หน้าแรกภาพรวม', icon: LayoutDashboard }]
+      items: [{ id: 'overview', to: '/admin/overview', end: true, label: 'หน้าแรกภาพรวม', icon: LayoutDashboard }]
     },
     {
       title: 'บ้านพักและจัดสรรห้อง',
       items: [
         {
           id: 'map',
-          to: '/admin/map',
+          to: '/admin',
           label: 'แผนผังบ้านและห้องพัก',
           icon: MapIcon,
           subItems: [
             {
-              to: '/admin/map?view=3D',
+              to: '/admin?view=3D',
               label: 'แผนผังแบบ 3 มิติ',
               isMatch: (p, s) =>
-                p === '/admin/map' &&
+                (p === '/admin' || p === '/admin/map') &&
                 !s.includes('layer=heatmap') &&
                 !s.includes('view=2D') &&
                 !s.includes('view=LIST')
             },
             {
-              to: '/admin/map?view=2D',
+              to: '/admin?view=2D',
               label: 'แผนผัง 2 มิติ (แยกชั้น)',
               isMatch: (p, s) =>
-                p === '/admin/map' && !s.includes('layer=heatmap') && s.includes('view=2D')
+                (p === '/admin' || p === '/admin/map') && !s.includes('layer=heatmap') && s.includes('view=2D')
             },
             {
-              to: '/admin/map?view=LIST',
+              to: '/admin?view=LIST',
               label: 'ดูแบบตารางรายห้อง',
               isMatch: (p, s) =>
-                p === '/admin/map' && !s.includes('layer=heatmap') && s.includes('view=LIST')
+                (p === '/admin' || p === '/admin/map') && !s.includes('layer=heatmap') && s.includes('view=LIST')
             },
             {
-              to: '/admin/map?layer=heatmap',
+              to: '/admin?layer=heatmap',
               label: 'Heatmap ความถี่งานซ่อม',
-              isMatch: (p, s) => p === '/admin/map' && s.includes('layer=heatmap')
+              isMatch: (p, s) => (p === '/admin' || p === '/admin/map') && s.includes('layer=heatmap')
             }
           ]
+        },
+        {
+          id: 'onboarding',
+          to: '/admin/onboarding',
+          label: 'เตรียมเข้าพักและส่งมอบ',
+          icon: ClipboardCheck,
+          badge: onboardingCount,
+          badgeTone: 'bg-amber-100 text-amber-950'
         },
         {
           id: 'allocation',
@@ -368,7 +382,7 @@ export const AdminLayout: React.FC = () => {
     </div>
   );
 
-  const isMapRoute = location.pathname === '/admin/map';
+  const isMapRoute = location.pathname === '/admin' || location.pathname === '/admin/map';
 
   return (
     <div className={`flex flex-col bg-[#f6f7f9] ${isMapRoute ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
@@ -380,8 +394,8 @@ export const AdminLayout: React.FC = () => {
       </a>
 
       <header className="bg-white border-b border-slate-200 border-t-4 border-t-[#c8102e] sticky top-0 z-30 shrink-0">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-4">
-          <div className="flex items-center gap-2.5 min-w-0 order-1">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-3">
+          <div className="flex items-center gap-2.5 shrink-0 order-1">
             <button
               type="button"
               onClick={() => setDrawerOpen((v) => !v)}
@@ -392,19 +406,65 @@ export const AdminLayout: React.FC = () => {
               <Menu className="w-5 h-5 sm:w-4 sm:h-4" aria-hidden="true" />
               <span>เมนู</span>
             </button>
-            <NavLink to="/admin" className="rounded-lg min-h-[44px] inline-flex items-center min-w-0">
+            <NavLink to="/admin" className="rounded-lg min-h-[44px] inline-flex items-center shrink-0">
               <ScgLogo
+                size="sm"
                 title="ระบบบริหารจัดการที่พักอาศัย"
                 subtitle="บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด"
               />
             </NavLink>
           </div>
 
-          <div className="w-full min-w-0 lg:flex-1 lg:max-w-md order-3 lg:order-2">
+          <nav aria-label="ทางลัดหน้าหลักแอดมิน" className="hidden lg:flex items-center gap-1 shrink-0 order-2">
+            <NavLink
+              to="/admin"
+              className={() =>
+                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  isMapRoute ? 'bg-red-50 text-[#c8102e]' : 'text-slate-700 hover:bg-slate-100'
+                }`
+              }
+            >
+              <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>ผัง 3 มิติ</span>
+            </NavLink>
+            <NavLink
+              to="/admin/onboarding"
+              className={() =>
+                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  location.pathname === '/admin/onboarding'
+                    ? 'bg-red-50 text-[#c8102e]'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`
+              }
+            >
+              <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>เตรียมเข้าพัก</span>
+              {onboardingCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-950 border border-amber-300 tabular-nums">
+                  {onboardingCount}
+                </span>
+              )}
+            </NavLink>
+            <NavLink
+              to="/admin/overview"
+              className={() =>
+                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  location.pathname === '/admin/overview'
+                    ? 'bg-red-50 text-[#c8102e]'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`
+              }
+            >
+              <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>ภาพรวม</span>
+            </NavLink>
+          </nav>
+
+          <div className="w-full min-w-0 lg:w-52 xl:w-64 lg:shrink-0 order-4 lg:order-3">
             <GlobalSearch />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-2 lg:order-3">
+          <div className="flex items-center gap-2 shrink-0 order-3 lg:order-4">
             <NotificationBell />
             <AccountMenu />
           </div>
@@ -434,12 +494,12 @@ export const AdminLayout: React.FC = () => {
               <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-0.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-700">
                 <nav aria-label="ตำแหน่งหน้าปัจจุบัน" className="flex items-center gap-1.5 flex-wrap">
                   <NavLink
-                    to="/admin"
+                    to="/admin/overview"
                     className="inline-flex items-center min-h-[44px] font-semibold text-[#c8102e] hover:underline pl-0 pr-2.5 rounded-lg hover:bg-red-50/70"
                   >
                     หน้าหลัก
                   </NavLink>
-                  {location.pathname !== '/admin' &&
+                  {location.pathname !== '/admin/overview' &&
                     crumbs.map((part, i) => (
                       <React.Fragment key={part}>
                         <span className="text-slate-500" aria-hidden="true">

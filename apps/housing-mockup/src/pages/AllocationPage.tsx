@@ -12,7 +12,6 @@ import {
   Plus,
   Scale,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
   Users,
   XCircle
@@ -52,7 +51,7 @@ export const AllocationPage: React.FC = () => {
     sendHousingRequestToAllocation,
     approveRenewalRequest,
     rejectHousingRequest,
-    confirmAllocation,
+    submitRoomProposal,
     showToast
   } = useHousing();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -82,12 +81,7 @@ export const AllocationPage: React.FC = () => {
   const [intakeTypeFilter, setIntakeTypeFilter] = useState<'ALL' | HousingRequestType>('ALL');
   const [intakeStatusFilter, setIntakeStatusFilter] = useState<'ALL' | HousingRequestStatus>('ALL');
 
-  // Confirm Allocation Modal
-  const [confirmOption, setConfirmOption] = useState<AllocationOption | null>(null);
-  const [simulateConflict, setSimulateConflict] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-
-  // Reject Housing Request Modal
+  // Confirm Allocation Modal removed from UI — Step 4 routes through HR Head approval
   const [rejectTarget, setRejectTarget] = useState<HousingRequest | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectError, setRejectError] = useState('');
@@ -344,23 +338,20 @@ export const AllocationPage: React.FC = () => {
     }
   };
 
-  const openConfirmModal = (opt: AllocationOption) => {
-    setConfirmOption(opt);
-    setSimulateConflict(false);
-    setConfirmError(null);
-  };
-
-  const handleExecuteConfirm = () => {
-    if (!selectedReq || !confirmOption) return;
-    const res = confirmAllocation(selectedReq.id, confirmOption.unitId, simulateConflict);
+  const handleSendRoomToHr = (opt: AllocationOption) => {
+    if (!selectedReq) return;
+    const res = submitRoomProposal({
+      requestId: selectedReq.id,
+      unitId: opt.unitId,
+      aiScorePct: opt.overallScore,
+      aiReason: opt.explanations[0] || `AI แนะนำอันดับ ${opt.optionRank} (${opt.overallScore}%)`
+    });
     if (!res.ok) {
-      setConfirmError(res.reason);
+      showToast(res.error, 'error');
       return;
     }
-    const doneInfo = { unitId: confirmOption.unitId, applicantName: selectedReq.applicantName };
-    setConfirmOption(null);
-    setLastAllocated(doneInfo);
-    showToast(`จัดสรร ${doneInfo.unitId} ให้ ${doneInfo.applicantName} แล้ว`, 'success');
+    setLastAllocated({ unitId: opt.unitId, applicantName: selectedReq.applicantName });
+    showToast(`ส่งห้อง ${opt.unitId} ให้หัวหน้า HR อนุมัติแล้ว (${res.caseId})`, 'success');
   };
 
   const openCreateModal = () => {
@@ -549,7 +540,7 @@ export const AllocationPage: React.FC = () => {
           <div className="flex items-center gap-2 font-semibold">
             <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" aria-hidden="true" />
             <span>
-              บันทึกจัดสรรห้อง <strong>{lastAllocated.unitId}</strong> ให้ {lastAllocated.applicantName} เรียบร้อย
+              ส่งห้อง <strong>{lastAllocated.unitId}</strong> ให้หัวหน้า HR อนุมัติสำหรับ {lastAllocated.applicantName} แล้ว
             </span>
           </div>
           <button
@@ -1372,14 +1363,16 @@ export const AllocationPage: React.FC = () => {
                               <MapPin className="w-4 h-4" aria-hidden="true" />
                               <span>ดู {opt.unitId} บนแผนผัง</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => openConfirmModal(opt)}
-                              className={isTop ? 'btn-primary text-sm' : 'btn-dark text-sm'}
-                            >
-                              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                              <span>เลือกและยืนยันจัดสรร {opt.unitId}</span>
-                            </button>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleSendRoomToHr(opt)}
+                                className={isTop ? 'btn-primary text-sm' : 'btn-dark text-sm'}
+                              >
+                                <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+                                <span>ส่งขออนุมัติห้องจากหัวหน้า HR</span>
+                              </button>
+                            </div>
                           </div>
                         </article>
                       );
@@ -1423,69 +1416,7 @@ export const AllocationPage: React.FC = () => {
         </div>
       )}
 
-      {/* Confirmation Transaction Modal (Concurrency Lock Check preserved) */}
-      <AccessibleModal
-        open={Boolean(confirmOption && selectedReq)}
-        onClose={() => setConfirmOption(null)}
-        title={`ยืนยันจัดสรร — ${confirmOption?.unitId || ''}`}
-        footer={
-          <>
-            <button type="button" onClick={() => setConfirmOption(null)} className="btn-secondary text-sm">
-              ยกเลิก
-            </button>
-            <button type="button" onClick={handleExecuteConfirm} className="btn-primary text-sm">
-              ยืนยันบันทึกการจัดสรร
-            </button>
-          </>
-        }
-      >
-        {confirmOption && selectedReq && (
-          <div className="space-y-4 text-sm">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-              <div>
-                <span className="text-slate-600">ผู้เข้าพัก:</span>{' '}
-                <strong className="text-slate-900">
-                  {selectedReq.applicantName} ({selectedReq.employeeId})
-                </strong>
-              </div>
-              <div>
-                <span className="text-slate-600">หน่วยที่เลือก:</span>{' '}
-                <strong className="text-[#c8102e]">
-                  {confirmOption.unitId} — {confirmOption.zone}
-                </strong>
-              </div>
-              <div>
-                <span className="text-slate-600">โควตาต้นทาง:</span>{' '}
-                <strong className="text-slate-900">{DEPT_LABELS[selectedReq.originDepartment]}</strong>
-              </div>
-            </div>
-
-            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer min-h-[44px]">
-              <input
-                type="checkbox"
-                checked={simulateConflict}
-                onChange={(e) => {
-                  setSimulateConflict(e.target.checked);
-                  setConfirmError(null);
-                }}
-                className="w-4 h-4 accent-[#c8102e]"
-              />
-              <span className="text-xs sm:text-sm font-medium text-slate-800">
-                จำลองเหตุการณ์กดจองห้องชนกันพร้อมกันหลายคน
-              </span>
-            </label>
-
-            {confirmError && (
-              <div
-                role="alert"
-                className="p-3.5 rounded-xl bg-orange-50 border border-orange-300 text-orange-950 font-medium"
-              >
-                {confirmError}
-              </div>
-            )}
-          </div>
-        )}
-      </AccessibleModal>
+      {/* Step 4 routes through HR Head approval */}
 
       {/* Reject Housing Request Modal */}
       <AccessibleModal

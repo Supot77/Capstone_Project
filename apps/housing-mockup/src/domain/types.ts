@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'RESIDENT' | 'VIEWER';
+export type Role = 'ADMIN' | 'HR_HEAD' | 'TECH' | 'RESIDENT' | 'VIEWER';
 
 export type UnitType = 'HOUSE' | 'DORM';
 export type GenderPolicy = 'ALL' | 'MALE' | 'FEMALE';
@@ -221,6 +221,117 @@ export interface SystemPolicies {
   allowResidentSelfServiceRequests: boolean;
 }
 
+export type WorkflowApprovalDecision = 'PENDING_HR_APPROVAL' | 'APPROVED' | 'REVISION_REQUIRED';
+
+export type OnboardingCaseStage =
+  | 'STEP2_QUOTA_CHECK'
+  | 'STEP3_PENDING_SPECIAL_MODEL'
+  | 'STEP4_PENDING_ROOM_APPROVAL'
+  | 'STEP5_TECH_ASSESSING'
+  | 'STEP5_TECH_REVISION'
+  | 'STEP6_PENDING_JR_APPROVAL'
+  | 'STEP7_IN_REPAIR'
+  | 'STEP8_READY_HANDOVER'
+  | 'COMPLETED_OCCUPIED';
+
+export interface RepairEstimateItem {
+  id: string;
+  description: string;
+  material: string;
+  costThb: number;
+}
+
+export interface CaseAuditEntry {
+  at: string;
+  by: string;
+  role: Role | 'OFFLINE';
+  action: string;
+  note?: string;
+}
+
+export type StepEventStatus = 'DONE' | 'ACTIVE' | 'RETURNED';
+
+export interface OnboardingStepEvent {
+  step: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  status: StepEventStatus;
+  at: string;
+  by: string;
+  note?: string;
+}
+
+export interface OnboardingCase {
+  id: string;
+  pendingRequestId?: string;
+  applicantName: string;
+  employeeId: string;
+  gender: Gender;
+  positionLevel: PositionLevel;
+  departmentCode: string;
+  departmentName: string;
+  shift: ShiftType;
+  householdSize: number;
+  hasYoungChildren: boolean;
+  hasPets: boolean;
+  requestedType: UnitType;
+  stage: OnboardingCaseStage;
+  offlineApprovalRef?: string;
+  offlineApprovedDate?: string;
+  proposedUnitId?: string;
+  aiScorePct?: number;
+  aiReason?: string;
+  specialModel?: {
+    housingModelLabel: string;
+    extraSlots: number;
+    reason: string;
+    effectivePeriod: string;
+    proposedBy: string;
+    proposedAt: string;
+    decisionStatus: WorkflowApprovalDecision;
+    decisionBy?: string;
+    decisionAt?: string;
+    decisionNote?: string;
+  };
+  roomApproval?: {
+    decisionStatus: WorkflowApprovalDecision;
+    decisionBy?: string;
+    decisionAt?: string;
+    decisionNote?: string;
+  };
+  assessment?: {
+    items: RepairEstimateItem[];
+    totalCostThb: number;
+    durationDays: number;
+    expectedHandoverDate: string;
+    jrRequested: boolean;
+    jrCode?: string;
+    assessedBy: string;
+    assessedAt: string;
+  };
+  jrApproval?: {
+    decisionStatus: WorkflowApprovalDecision;
+    decisionBy?: string;
+    decisionAt?: string;
+    decisionNote?: string;
+  };
+  repair?: {
+    progressPct: number;
+    startedAt: string;
+    originalTargetDate: string;
+    expectedHandoverDate: string;
+    actualCostThb: number;
+    latestNote?: string;
+    completedAt?: string;
+  };
+  handover?: {
+    moveInDate: string;
+    checkedBy: string;
+    note?: string;
+  };
+  updatedAt: string;
+  stepHistory?: OnboardingStepEvent[];
+  auditLog: CaseAuditEntry[];
+}
+
 export interface HousingDataset {
   units: HousingUnit[];
   clusters: LifestyleCluster[];
@@ -234,6 +345,7 @@ export interface HousingDataset {
   emails: EmailLog[];
   unitLogs: Record<string, OccupancyLogEntry[]>;
   policies: SystemPolicies;
+  onboardingCases?: OnboardingCase[];
 }
 
 export interface UserAccount {

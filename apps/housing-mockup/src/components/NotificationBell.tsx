@@ -9,6 +9,7 @@ import {
   getRenewalDueStatus,
   sortRepairsByPriority
 } from '../domain/housingRules';
+import { computeRoleInboxCounts, ensureOnboardingCases } from '../domain/onboardingWorkflow';
 import {
   HOUSING_REQ_STATUS_META,
   HOUSING_REQ_TYPE_META,
@@ -115,19 +116,105 @@ export const NotificationBell: React.FC = () => {
     }
 
     const items: NotifItem[] = [];
+    if (role === ROLES.HR_HEAD) {
+      const counts = computeRoleInboxCounts(ensureOnboardingCases(data.onboardingCases));
+      if (counts.hrSpecial > 0) {
+        items.push({
+          id: 'HR-SPECIAL',
+          title: `รออนุมัติโมเดลพิเศษ (${counts.hrSpecial})`,
+          detail: 'รายการเสนอเพิ่มสิทธิ์ชั่วคราว',
+          to: '/hr-head/approvals',
+          tone: 'urgent',
+          channel: 'IN_APP_CONFIRM_SCG',
+          icon: 'request'
+        });
+      }
+      if (counts.hrRoom > 0) {
+        items.push({
+          id: 'HR-ROOM',
+          title: `รออนุมัติห้องพัก (${counts.hrRoom})`,
+          detail: 'ตรวจสอบและยืนยันจองห้อง',
+          to: '/hr-head/approvals',
+          tone: 'urgent',
+          channel: 'IN_APP_CONFIRM_SCG',
+          icon: 'request'
+        });
+      }
+      if (counts.hrJr > 0) {
+        items.push({
+          id: 'HR-JR',
+          title: `รออนุมัติใบ JR (${counts.hrJr})`,
+          detail: 'พิจารณาอนุมัติงบซ่อมก่อนเข้าพัก',
+          to: '/hr-head/approvals',
+          tone: 'hazard',
+          channel: 'IN_APP_AND_EMAIL',
+          icon: 'hazard'
+        });
+      }
+      return items;
+    }
+
+    if (role === ROLES.TECH) {
+      const counts = computeRoleInboxCounts(ensureOnboardingCases(data.onboardingCases));
+      if (counts.techAssess > 0) {
+        items.push({
+          id: 'TECH-ASSESS',
+          title: `รอประเมินสภาพบ้าน (${counts.techAssess})`,
+          detail: 'บันทึกงบซ่อมและระยะเวลา',
+          to: '/tech/queue',
+          tone: 'info',
+          channel: 'IN_APP',
+          icon: 'request'
+        });
+      }
+      if (counts.techRevision > 0) {
+        items.push({
+          id: 'TECH-REV',
+          title: `ใบ JR ถูกส่งกลับ (${counts.techRevision})`,
+          detail: 'ปรับรายการและยื่นใหม่',
+          to: '/tech/queue',
+          tone: 'urgent',
+          channel: 'IN_APP',
+          icon: 'hazard'
+        });
+      }
+      if (counts.techRepair > 0) {
+        items.push({
+          id: 'TECH-REPAIR',
+          title: `กำลังซ่อมเตรียมส่งมอบ (${counts.techRepair})`,
+          detail: 'อัปเดตความคืบหน้าและวันคาดเสร็จ',
+          to: '/tech/queue',
+          tone: 'info',
+          channel: 'IN_APP',
+          icon: 'calendar'
+        });
+      }
+      return items;
+    }
+
+    const counts = computeRoleInboxCounts(ensureOnboardingCases(data.onboardingCases));
+    if (role === ROLES.ADMIN && counts.adminHandover > 0) {
+      items.push({
+        id: 'ADMIN-HANDOVER',
+        title: `รอตรวจรับส่งมอบ (${counts.adminHandover})`,
+        detail: 'บันทึกวันเข้าอยู่จริง',
+        to: '/admin/onboarding',
+        tone: 'success',
+        channel: 'IN_APP',
+        icon: 'done'
+      });
+    }
+
     const pendingHousing = (data.housingRequests ?? []).filter((r) => r.status === 'PENDING_REVIEW');
-    if (pendingHousing.length > 0) {
+    if (pendingHousing.length > 0 && role === ROLES.ADMIN) {
       items.push({
         id: 'ADMIN-PENDING-HOUSING',
-        title: `มีคำร้องเข้าพัก/ย้าย/พักต่อรอตรวจสิทธิ์ (${pendingHousing.length} รายการ)`,
-        detail:
-          role === ROLES.ADMIN
-            ? pendingHousing
-                .slice(0, 2)
-                .map((r) => `${r.id} ${r.applicantName}`)
-                .join(' • ')
-            : 'ยอดคำร้องที่พักรอผู้ดูแลบ้านพักพิจารณา (ซ่อนข้อมูลส่วนบุคคล)',
-        to: role === ROLES.ADMIN ? '/admin/allocation?tab=intake' : '/executive',
+        title: `คำร้องรอตรวจสิทธิ์ (${pendingHousing.length})`,
+        detail: pendingHousing
+          .slice(0, 2)
+          .map((r) => `${r.id} ${r.applicantName}`)
+          .join(' • '),
+        to: '/admin/allocation?tab=intake',
         tone: 'urgent',
         channel: 'IN_APP_AND_EMAIL',
         icon: 'request'
@@ -197,8 +284,12 @@ export const NotificationBell: React.FC = () => {
             </div>
             <div className="text-xs text-slate-600 mt-0.5">
               {currentUser.role === ROLES.RESIDENT
-                ? 'รวมผลคำร้องที่พัก เตือนรอบพักต่อ และสถานะ/ปิดงานซ่อม'
-                : 'รวมคำร้องที่พักรอตรวจ งานซ่อมอันตราย/ด่วน และรอบตรวจอาคาร'}
+                ? 'คำร้องและงานซ่อม'
+                : currentUser.role === ROLES.HR_HEAD
+                  ? 'รายการรออนุมัติ'
+                  : currentUser.role === ROLES.TECH
+                    ? 'คิวประเมินและงานซ่อม'
+                    : 'เหตุการณ์ล่าสุด'}
             </div>
           </div>
 

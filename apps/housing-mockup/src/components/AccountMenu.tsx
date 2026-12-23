@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Lock, LogOut, RefreshCw, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, Lock, LogOut, RefreshCw, ShieldCheck, UserCheck, Users, Wrench } from 'lucide-react';
 import { USER_ACCOUNTS } from '../domain/housingRules';
 import type { Role } from '../domain/types';
 import { useHousing } from '../context/HousingContext';
@@ -77,30 +77,46 @@ export const AccountMenu: React.FC = () => {
   const roleList: { role: Role; title: string; sub: string; icon: React.ReactNode }[] = [
     {
       role: 'ADMIN',
-      title: 'เจ้าหน้าที่ดูแลบ้านพัก',
-      sub: 'คุณสุภาพร นาคพันธ์ • จัดการครบทุกส่วน',
+      title: 'เจ้าหน้าที่ดูแลบ้านพัก (แอดมิน HR)',
+      sub: 'คุณสุภาพร นาคพันธ์ • จัดการผัง คำร้อง และส่งมอบ',
       icon: <ShieldCheck className="w-4 h-4 text-[#c8102e] shrink-0" aria-hidden="true" />
+    },
+    {
+      role: 'HR_HEAD',
+      title: 'หัวหน้า HR',
+      sub: 'คุณสมศรี วัฒนกุล • อนุมัติโมเดลพิเศษ ห้อง และใบ JR',
+      icon: <UserCheck className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+    },
+    {
+      role: 'TECH',
+      title: 'ทีมช่างซ่อมบำรุง',
+      sub: 'นายวิศิษฏ์ ช่างทอง • ประเมินซ่อมและอัปเดตงาน',
+      icon: <Wrench className="w-4 h-4 text-sky-700 shrink-0" aria-hidden="true" />
+    },
+    {
+      role: 'VIEWER',
+      title: 'ผู้บริหาร (ดูอย่างเดียว)',
+      sub: 'คุณวิชัย สุขสม • ผัง 3D ติดตามคำขอ และภาพรวม',
+      icon: <Users className="w-4 h-4 text-slate-700 shrink-0" aria-hidden="true" />
     },
     {
       role: 'RESIDENT',
       title: 'พนักงานผู้พักอาศัย',
       sub: 'นายสมชาย ใจดี • ห้อง D1-203',
       icon: <UserCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-    },
-    {
-      role: 'VIEWER',
-      title: 'ผู้บริหาร / ผู้กำกับดูแล',
-      sub: 'คุณวิชัย สุขสม • อ่านอย่างเดียวและซ่อนข้อมูลส่วนตัว',
-      icon: <Users className="w-4 h-4 text-slate-700 shrink-0" aria-hidden="true" />
     }
   ];
 
   const avatarTone =
     currentUser.role === 'ADMIN'
       ? 'bg-[#c8102e] text-white'
-      : currentUser.role === 'RESIDENT'
-        ? 'bg-emerald-700 text-white'
-        : 'bg-slate-800 text-white';
+      : currentUser.role === 'HR_HEAD'
+        ? 'bg-amber-700 text-white'
+        : currentUser.role === 'TECH'
+          ? 'bg-sky-700 text-white'
+          : currentUser.role === 'RESIDENT'
+            ? 'bg-emerald-700 text-white'
+            : 'bg-slate-800 text-white';
 
   const currentPolicy = data?.policies.allowResidentSelfServiceRequests ?? true;
 
@@ -153,7 +169,7 @@ export const AccountMenu: React.FC = () => {
                 onClick={() => setRolesMenuOpen((v) => !v)}
                 className="w-full px-3 py-2.5 bg-slate-50 hover:bg-slate-100 text-left min-h-[44px] flex items-center justify-between gap-2 cursor-pointer"
               >
-                <span className="text-xs font-bold text-slate-900">สลับบทบาททันที (3 บทบาท)</span>
+                <span className="text-xs font-bold text-slate-900">สลับบทบาท (5 บทบาท)</span>
                 {rolesMenuOpen ? (
                   <ChevronDown className="w-4 h-4 text-slate-600" aria-hidden="true" />
                 ) : (

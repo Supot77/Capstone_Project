@@ -6,7 +6,9 @@ import {
   USER_ACCOUNTS,
   canAccessPortalPath,
   canApproveHousingRequests,
-  canMutate
+  canHrHeadApprove,
+  canMutate,
+  canTechOperate
 } from '../src/domain/housingRules';
 import type { Role } from '../src/domain/types';
 import { mockDataFetchError } from './setup';
@@ -41,15 +43,42 @@ describe('Layer 2: Role Route Guards & Access Boundaries', () => {
     expect(canMutate(ROLES.RESIDENT)).toBe(false);
 
     expect(canAccessPortalPath(ROLES.VIEWER, '/executive')).toBe(true);
+    expect(canAccessPortalPath(ROLES.VIEWER, '/executive/cases')).toBe(true);
     expect(canAccessPortalPath(ROLES.VIEWER, '/executive/summary')).toBe(true);
-    expect(canAccessPortalPath(ROLES.VIEWER, '/executive/approvals')).toBe(true);
     expect(canAccessPortalPath(ROLES.VIEWER, '/executive/maintenance')).toBe(true);
+    expect(canAccessPortalPath(ROLES.VIEWER, '/hr-head')).toBe(false);
+    expect(canAccessPortalPath(ROLES.VIEWER, '/tech')).toBe(false);
     expect(canAccessPortalPath(ROLES.VIEWER, '/admin/registry')).toBe(false);
     expect(canAccessPortalPath(ROLES.VIEWER, '/resident/housing')).toBe(false);
     expect(canMutate(ROLES.VIEWER)).toBe(false);
-    expect(canApproveHousingRequests(ROLES.VIEWER)).toBe(true);
+    expect(canHrHeadApprove(ROLES.VIEWER)).toBe(false);
+    expect(canTechOperate(ROLES.VIEWER)).toBe(false);
+    expect(canApproveHousingRequests(ROLES.VIEWER)).toBe(false);
+
+    expect(canAccessPortalPath(ROLES.HR_HEAD, '/hr-head')).toBe(true);
+    expect(canAccessPortalPath(ROLES.HR_HEAD, '/hr-head/map')).toBe(true);
+    expect(canAccessPortalPath(ROLES.HR_HEAD, '/hr-head/summary')).toBe(true);
+    expect(canAccessPortalPath(ROLES.HR_HEAD, '/executive')).toBe(false);
+    expect(canAccessPortalPath(ROLES.HR_HEAD, '/tech')).toBe(false);
+    expect(canAccessPortalPath(ROLES.HR_HEAD, '/admin/registry')).toBe(false);
+    expect(canMutate(ROLES.HR_HEAD)).toBe(false);
+    expect(canHrHeadApprove(ROLES.HR_HEAD)).toBe(true);
+    expect(canApproveHousingRequests(ROLES.HR_HEAD)).toBe(true);
+
+    expect(canAccessPortalPath(ROLES.TECH, '/tech')).toBe(true);
+    expect(canAccessPortalPath(ROLES.TECH, '/tech/map')).toBe(true);
+    expect(canAccessPortalPath(ROLES.TECH, '/hr-head')).toBe(false);
+    expect(canAccessPortalPath(ROLES.TECH, '/admin')).toBe(false);
+    expect(canAccessPortalPath(ROLES.TECH, '/executive')).toBe(false);
+    expect(canTechOperate(ROLES.TECH)).toBe(true);
+    expect(canHrHeadApprove(ROLES.TECH)).toBe(false);
+    expect(canMutate(ROLES.TECH)).toBe(false);
+
     expect(canApproveHousingRequests(ROLES.ADMIN)).toBe(true);
+    expect(canHrHeadApprove(ROLES.ADMIN)).toBe(false);
+    expect(canTechOperate(ROLES.ADMIN)).toBe(false);
     expect(canApproveHousingRequests(ROLES.RESIDENT)).toBe(false);
+    expect(canHrHeadApprove(ROLES.RESIDENT)).toBe(false);
   });
 
   it('redirects unauthenticated users requesting protected routes to /login', async () => {
@@ -104,15 +133,59 @@ describe('Layer 2: Role Route Guards & Access Boundaries', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('allows authenticated VIEWER to navigate to /executive/summary', async () => {
+  it('allows authenticated VIEWER to navigate to /executive/cases (redirecting legacy /executive/workflow)', async () => {
     seedSessionRole(ROLES.VIEWER);
-    window.location.hash = '#/executive/summary';
+    window.location.hash = '#/executive/workflow';
     render(<App />);
 
     expect(
-      await screen.findByRole('heading', { name: 'รายงานภาพรวมผู้บริหาร' })
+      await screen.findByRole('heading', { name: 'ติดตามคำขอเข้าพัก' })
     ).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/executive/summary');
+    expect(window.location.hash).toBe('#/executive/cases');
+  });
+
+  it('isolates HR_HEAD from /admin/* and /executive/* routes and lands on /hr-head 3D map', async () => {
+    seedSessionRole(ROLES.HR_HEAD);
+    window.location.hash = '#/executive';
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'แผนผัง 3 มิติสำหรับหัวหน้า HR' })
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/hr-head');
+  });
+
+  it('allows authenticated HR_HEAD access to /hr-head/approvals', async () => {
+    seedSessionRole(ROLES.HR_HEAD);
+    window.location.hash = '#/hr-head/approvals';
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'รายการรออนุมัติ (หัวหน้า HR)' })
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/hr-head/approvals');
+  });
+
+  it('isolates TECH from /admin/* and /hr-head/* routes and lands on /tech 3D map', async () => {
+    seedSessionRole(ROLES.TECH);
+    window.location.hash = '#/hr-head';
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'แผนผัง 3 มิติสำหรับทีมช่าง' })
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/tech');
+  });
+
+  it('allows authenticated TECH access to /tech/queue', async () => {
+    seedSessionRole(ROLES.TECH);
+    window.location.hash = '#/tech/queue';
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'คิวงานทีมช่าง' })
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/tech/queue');
   });
 
   it('allows authenticated ADMIN access to /admin/allocation', async () => {

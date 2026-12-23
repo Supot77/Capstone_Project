@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useHousing } from '../context/HousingContext';
+import { computeRoleInboxCounts, ensureOnboardingCases } from '../domain/onboardingWorkflow';
 import { ScgLogo } from '../components/ScgLogo';
 import { GlobalSearch } from '../components/GlobalSearch';
 import { NotificationBell } from '../components/NotificationBell';
@@ -39,9 +40,9 @@ export const ExecutiveLayout: React.FC = () => {
   const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
   const navRef = useRef<HTMLDivElement>(null);
 
-  const pendingApprovalsCount =
-    (data?.pendingRequests.length ?? 0) +
-    (data?.housingRequests.filter((r) => r.status === 'PENDING_REVIEW').length ?? 0);
+  const pendingApprovalsCount = data
+    ? computeRoleInboxCounts(ensureOnboardingCases(data.onboardingCases)).hrTotal
+    : 0;
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -105,9 +106,9 @@ export const ExecutiveLayout: React.FC = () => {
       ]
     },
     {
-      id: 'approvals',
-      to: '/executive/approvals',
-      label: 'อนุมัติคำร้องขอที่พัก',
+      id: 'cases',
+      to: '/executive/cases',
+      label: 'ติดตามคำขอเข้าพัก',
       icon: ClipboardCheck
     },
     {
@@ -176,8 +177,8 @@ export const ExecutiveLayout: React.FC = () => {
       </a>
 
       <header className="bg-white border-b border-slate-200 border-t-4 border-t-[#c8102e] sticky top-0 z-30 shrink-0">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-4">
-          <div className="flex items-center gap-2.5 min-w-0 order-1">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-3">
+          <div className="flex items-center gap-2.5 shrink-0 order-1">
             <button
               type="button"
               onClick={() => setMobileNavOpen((v) => !v)}
@@ -188,7 +189,7 @@ export const ExecutiveLayout: React.FC = () => {
               {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
               <span>เมนู</span>
             </button>
-            <NavLink to="/executive" className="min-h-[44px] inline-flex items-center min-w-0">
+            <NavLink to="/executive" className="min-h-[44px] inline-flex items-center shrink-0">
               <ScgLogo
                 size="sm"
                 title="พอร์ทัลผู้บริหาร"
@@ -197,55 +198,59 @@ export const ExecutiveLayout: React.FC = () => {
             </NavLink>
           </div>
 
-          <nav aria-label="ทางลัดหน้าหลักผู้บริหาร" className="hidden lg:flex items-center gap-1 order-2">
+          <nav aria-label="ทางลัดหน้าหลักผู้บริหาร" className="hidden lg:flex items-center gap-1 shrink-0 order-2">
             <NavLink
               to="/executive"
               end
-              className={({ isActive }) =>
-                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
-                  isActive || location.pathname === '/executive/map'
+              className={() =>
+                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  location.pathname === '/executive' || location.pathname === '/executive/map'
                     ? 'bg-red-50 text-[#c8102e]'
                     : 'text-slate-700 hover:bg-slate-100'
                 }`
               }
             >
-              <Box className="w-4 h-4" aria-hidden="true" />
-              <span>แผนผัง 3 มิติ</span>
+              <Box className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>ผัง 3 มิติ</span>
             </NavLink>
             <NavLink
-              to="/executive/approvals"
-              className={({ isActive }) =>
-                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
-                  isActive ? 'bg-red-50 text-[#c8102e]' : 'text-slate-700 hover:bg-slate-100'
+              to="/executive/cases"
+              className={() =>
+                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  location.pathname === '/executive/cases'
+                    ? 'bg-red-50 text-[#c8102e]'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`
               }
             >
-              <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
-              <span>อนุมัติคำร้อง</span>
+              <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>ติดตามคำขอ</span>
               {pendingApprovalsCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#c8102e] text-white tabular-nums">
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-950 border border-amber-300 tabular-nums">
                   {pendingApprovalsCount}
                 </span>
               )}
             </NavLink>
             <NavLink
               to="/executive/summary"
-              className={({ isActive }) =>
-                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
-                  isActive ? 'bg-red-50 text-[#c8102e]' : 'text-slate-700 hover:bg-slate-100'
+              className={() =>
+                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  location.pathname === '/executive/summary'
+                    ? 'bg-red-50 text-[#c8102e]'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`
               }
             >
-              <BarChart3 className="w-4 h-4" aria-hidden="true" />
-              <span>รายงานภาพรวม</span>
+              <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>ภาพรวม</span>
             </NavLink>
           </nav>
 
-          <div className="w-full min-w-0 lg:flex-1 lg:max-w-sm order-4 lg:order-3">
+          <div className="w-full min-w-0 lg:w-52 xl:w-64 lg:shrink-0 order-4 lg:order-3">
             <GlobalSearch />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-3 lg:order-4" ref={navRef}>
+          <div className="flex items-center gap-2 shrink-0 order-3 lg:order-4" ref={navRef}>
             <NotificationBell />
             <AccountMenu />
           </div>
@@ -342,7 +347,7 @@ export const ExecutiveLayout: React.FC = () => {
 
             <div className="p-4 border-t border-slate-200 bg-slate-50 text-xs text-slate-600 space-y-1">
               <div className="font-semibold text-slate-900">พอร์ทัลผู้บริหาร SCG ทุ่งสง</div>
-              <div>ผัง 3 มิติ • อนุมัติคำร้อง • รายงานภาพรวม</div>
+              <div>ผัง 3 มิติ • ติดตามคำขอ • ภาพรวม</div>
             </div>
           </aside>
         </>
