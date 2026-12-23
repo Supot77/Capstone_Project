@@ -3,10 +3,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
+  Banknote,
   Box,
   Building2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   ClipboardList,
   Compass,
   Crosshair,
@@ -16,6 +18,7 @@ import {
   List,
   Map as MapIcon,
   Minus,
+  Navigation,
   Plus,
   RotateCcw,
   Search,
@@ -35,9 +38,11 @@ import {
 import {
   HEATMAP_TIERS,
   HEATMAP_TIME_RANGE_OPTIONS,
+  buildAllocationOptions,
   computeBuildingRepairSummary,
   computeUnitRepairFrequencies
 } from '../domain/housingRules';
+import { computeExecutiveCostAnalytics } from '../domain/executiveAnalytics';
 import { REPAIR_CATEGORIES } from '../domain/nlpSimulator';
 import type { HeatmapTierLevel, HeatmapTimeRange, Household, HousingUnit } from '../domain/types';
 import { useHousing } from '../context/HousingContext';
@@ -48,12 +53,16 @@ import {
   UrgencyBadge
 } from '../components/StatusBadges';
 import { AccessibleModal } from '../components/AccessibleModal';
-import type {
-  FloorCameraPreset,
-  MapLayerMode,
-  SiteHudState,
-  VillageMap3DHandle
+import {
+  DEPT_3D_PALETTE,
+  type FloorCameraPreset,
+  type MapLayerMode,
+  type SiteHudState,
+  type UnitAlertBeacon,
+  type UnitCost3DSummary,
+  type VillageMap3DHandle
 } from '../components/VillageMap3D';
+import { ExecutiveMapApprovalDrawer } from '../components/ExecutiveMapApprovalDrawer';
 import { SITE_WORLD } from '../domain/siteLayout';
 import { FilterChipsBar, type ActiveFilterChip } from '../components/FilterChipsBar';
 import { Spinner } from '../components/ProgressIndicators';
@@ -118,8 +127,13 @@ function getSvgStyle(u: HousingUnit): { fill: string; stroke: string; text: stri
   };
 }
 
-export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
-  const { data, referenceDate, setUnitMaintenanceStatus, showToast } = useHousing();
+export const MapPage: React.FC<{
+  readOnly?: boolean;
+  showResidentNames?: boolean;
+  executivePortal?: boolean;
+}> = ({ readOnly = false, showResidentNames, executivePortal = false }) => {
+  const canSeeNames = showResidentNames ?? !readOnly;
+  const { data, referenceDate, setUnitMaintenanceStatus, confirmAllocation, showToast } = useHousing();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -148,7 +162,12 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const [sitePopoverOpen, setSitePopoverOpen] = useState(false);
   const [legendOpenMobile, setLegendOpenMobile] = useState(false);
-  const [satelliteOpacity, setSatelliteOpacity] = useState(0.68);
+  const [satelliteOpacity, setSatelliteOpacity] = useState(executivePortal ? 0 : 0.68);
+  const [explodedFloors, setExplodedFloors] = useState(false);
+  const [smartLodLabels, setSmartLodLabels] = useState(true);
+  const [alertTourIdx, setAlertTourIdx] = useState(-1);
+  const [approvalDrawerOpen, setApprovalDrawerOpen] = useState(false);
+  const [activeApprovalReqId, setActiveApprovalReqId] = useState<string | null>(returnReq || null);
   const [showTrees, setShowTrees] = useState(true);
   const [showContextBuildings, setShowContextBuildings] = useState(true);
   const [showBoundaryGrid, setShowBoundaryGrid] = useState(true);
@@ -371,7 +390,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           u.zone.toLowerCase().includes(q) ||
           u.typeLabel.toLowerCase().includes(q);
         const matchHh =
-          !readOnly &&
+          canSeeNames &&
           occs.some(
             (hh) => hh.residentName.toLowerCase().includes(q) || hh.employeeId.toLowerCase().includes(q)
           );
@@ -394,8 +413,87 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     clusterFilter,
     searchText,
     occupantsByUnit,
-    readOnly
+    canSeeNames
   ]);
+
+  const executiveCostSummary = useMemo(() => {
+    if (!data) return null;
+    return computeExecutiveCostAnalytics(data.repairs, data.units);
+  }, [data]);
+
+  const costByUnit = useMemo<Record<string, UnitCost3DSummary>>(() => {
+    if (!executiveCostSummary) return {};
+    const map: Record<string, UnitCost3DSummary> = {};
+    for (const item of executiveCostSummary.items) {
+      const cur = map[item.unitId] || {
+        estimatedTotal: 0,
+        actualTotal: 0,
+        jrPendingCount: 0,
+        jrApprovedCount: 0
+      };
+      cur.estimatedTotal += item.estimatedCost;
+      cur.actualTotal += item.actualCost ?? 0;
+      if (item.jrState === 'JR_PENDING') cur.jrPendingCount += 1;
+      if (item.jrState === 'JR_APPROVED') cur.jrApprovedCount += 1;
+      map[item.unitId] = cur;
+    }
+    return map;
+  }, [executiveCostSummary]);
+
+  const activeApprovalCandidateIds = useMemo<Set<string>>(() => {
+    if (!data || !executivePortal || !approvalDrawerOpen) return new Set();
+    const req =
+      data.pendingRequests.find((r) => r.id === activeApprovalReqId) ??
+      data.pendingRequests[0] ??
+      null;
+    if (!req) return new Set();
+    const res = buildAllocationOptions({
+      request: req,
+      units: data.units,
+      households: data.households,
+      quotas: data.departments,
+      clusters: data.clusters,
+      compatibilityMatrix: data.compatibilityMatrix,
+      allPendingRequests: data.pendingRequests
+    });
+    return new Set(res.options.slice(0, 3).map((o) => o.unitId));
+  }, [data, executivePortal, approvalDrawerOpen, activeApprovalReqId]);
+
+  const alertBeaconsByUnit = useMemo<Record<string, UnitAlertBeacon>>(() => {
+    if (!data) return {};
+    const map: Record<string, UnitAlertBeacon> = {};
+    for (const u of data.units) {
+      if (u.maintenanceStatus === 'HAZARDOUS') {
+        map[u.id] = { label: `${u.id} อันตราย`, colorHex: '#c2410c', severity: 'critical' };
+      } else if (u.maintenanceStatus === 'MAJOR_REPAIR') {
+        map[u.id] = { label: `${u.id} ซ่อมใหญ่`, colorHex: '#c8102e', severity: 'critical' };
+      } else if ((costByUnit[u.id]?.jrPendingCount ?? 0) > 0) {
+        map[u.id] = { label: `${u.id} รอใบ JR`, colorHex: '#d97706', severity: 'warning' };
+      }
+    }
+    for (const candId of activeApprovalCandidateIds) {
+      if (!map[candId]) {
+        map[candId] = { label: `${candId} แนะนำจัดสรร`, colorHex: '#059669', severity: 'approval' };
+      }
+    }
+    return map;
+  }, [data, costByUnit, activeApprovalCandidateIds]);
+
+  const alertTourUnits = useMemo<string[]>(() => {
+    const entries = Object.entries(alertBeaconsByUnit);
+    entries.sort((a, b) => {
+      const rank = (s: UnitAlertBeacon['severity']) =>
+        s === 'critical' ? 0 : s === 'warning' ? 1 : 2;
+      return rank(a[1].severity) - rank(b[1].severity);
+    });
+    return entries.map(([id]) => id);
+  }, [alertBeaconsByUnit]);
+
+  const pendingApprovalsTotal = useMemo(() => {
+    if (!data) return 0;
+    const reviewCount = data.housingRequests.filter((r) => r.status === 'PENDING_REVIEW').length;
+    return data.pendingRequests.length + reviewCount;
+  }, [data]);
 
   const matchedIds = useMemo(() => new Set(matchedUnits.map((u) => u.id)), [matchedUnits]);
 
@@ -682,6 +780,31 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     }
   };
 
+  const handleNextAlertTour = () => {
+    if (alertTourUnits.length === 0) return;
+    const nextIdx = (alertTourIdx + 1) % alertTourUnits.length;
+    const targetId = alertTourUnits[nextIdx];
+    setAlertTourIdx(nextIdx);
+    setApprovalDrawerOpen(false);
+    handleSelectUnit(targetId);
+    if (viewMode === '3D') {
+      map3DRef.current?.focusSelected(targetId);
+    }
+  };
+
+  const handleQuickApproveOnMap = (requestId: string, unitId: string, applicantName: string) => {
+    const res = confirmAllocation(requestId, unitId, false);
+    if (!res.ok) {
+      showToast(res.reason, 'error');
+      return;
+    }
+    showToast(`อนุมัติจัดสรร ${unitId} ให้ ${applicantName} เรียบร้อยแล้ว`, 'success');
+    setSelectedId(unitId);
+    if (viewMode === '3D') {
+      map3DRef.current?.focusSelected(unitId);
+    }
+  };
+
   const repairBase = readOnly ? '/executive/maintenance' : '/admin/repairs';
 
   const legendContent =
@@ -708,6 +831,53 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
             </span>
           );
         })}
+      </div>
+    ) : layerMode === 'DEPARTMENT' ? (
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {Object.entries(DEPT_3D_PALETTE).map(([code, meta]) => (
+          <span key={code} className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+            <span
+              className="w-3 h-3 rounded"
+              style={{ backgroundColor: meta.border }}
+              aria-hidden="true"
+            />
+            {meta.label.replace('ฝ่าย', '')}
+          </span>
+        ))}
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded border border-[#15803d] bg-[#ecfdf5]" aria-hidden="true" />
+          ว่าง
+        </span>
+      </div>
+    ) : layerMode === 'COST' ? (
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded bg-[#c8102e]" aria-hidden="true" />
+          สูง / ใบ JR
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded bg-[#d97706]" aria-hidden="true" />
+          ปานกลาง (12k–30k)
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded bg-[#059669]" aria-hidden="true" />
+          ต่ำ (&lt;12k)
+        </span>
+      </div>
+    ) : layerMode === 'CONTEXT' ? (
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded bg-[#d97706]" aria-hidden="true" />
+          เด็กเล็ก
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded bg-[#059669]" aria-hidden="true" />
+          สัตว์เลี้ยง
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <span className="w-3 h-3 rounded bg-[#0284c7]" aria-hidden="true" />
+          ทั้งสองอย่าง
+        </span>
       </div>
     ) : (
       <div className="flex flex-wrap items-center gap-2.5 text-xs">
@@ -748,7 +918,11 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
       }`}
     >
       <h1 className="sr-only">
-        {layerMode === 'HEATMAP' ? 'แผนที่ความถี่งานซ่อม (Heatmap)' : 'แผนผังที่พักอาศัย SCG ทุ่งสง'}
+        {executivePortal
+          ? 'แผนผัง 3 มิติสำหรับผู้บริหาร'
+          : layerMode === 'HEATMAP'
+            ? 'แผนที่ความถี่งานซ่อม (Heatmap)'
+            : 'แผนผังที่พักอาศัย SCG ทุ่งสง'}
       </h1>
 
       {/* ============================================================
@@ -771,10 +945,16 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
               matchedUnitIds={matchedIds}
               selectedUnitId={panelOpen ? selectedUnit.id : null}
               highlightUnitId={highlightUnit}
+              candidateUnitIds={activeApprovalCandidateIds}
               cameraPreset={floorFilter}
               readOnly={readOnly}
+              showResidentNames={canSeeNames}
               layerMode={layerMode}
               heatmapStatsByUnit={heatmapStatsByUnit}
+              costByUnit={costByUnit}
+              alertBeaconsByUnit={alertBeaconsByUnit}
+              explodedFloors={explodedFloors}
+              smartLodLabels={smartLodLabels}
               fullViewport
               showEmbeddedControls={false}
               sidePanelOffset={panelOpen}
@@ -1157,9 +1337,9 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                             </div>
                             {hh && (
                               <div className="text-xs text-slate-700 mt-2">
-                                {readOnly
-                                  ? `${DEPT_LABELS[hh.originDepartment] || hh.originDepartment} • ${SHIFT_LABELS[hh.shift]}`
-                                  : `${hh.residentName} • ${DEPT_LABELS[hh.originDepartment] || hh.originDepartment}`}
+                                {canSeeNames
+                                  ? `${hh.residentName} • ${DEPT_LABELS[hh.originDepartment] || hh.originDepartment}`
+                                  : `${DEPT_LABELS[hh.originDepartment] || hh.originDepartment} • ${SHIFT_LABELS[hh.shift]}`}
                               </div>
                             )}
                           </>
@@ -1199,7 +1379,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           {/* Left: Search Pill + Zone Pills */}
           <div className="flex flex-wrap sm:flex-nowrap items-start gap-2 min-w-0 w-full lg:w-auto lg:flex-1">
             {/* Search & Advanced Filter Popover Trigger */}
-            <div ref={filterPopoverRef} className="pointer-events-auto relative w-full sm:w-[270px] xl:w-[348px] shrink-0">
+            <div ref={filterPopoverRef} className="pointer-events-auto relative w-full sm:w-[240px] xl:w-[270px] shrink-0">
               <div className="flex items-center gap-1 rounded-2xl bg-white shadow-lg border border-slate-200 pl-3 pr-1.5 py-0.5 focus-within:border-[#c8102e] focus-within:ring-2 focus-within:ring-red-100">
                 <Search className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
                 <label htmlFor="map-filter-search" className="sr-only">
@@ -1211,7 +1391,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                   autoComplete="off"
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
-                  placeholder={readOnly ? 'ค้นหารหัสห้องหรือโซน (เช่น D1-103)...' : 'ค้นหาห้อง, โซน หรือชื่อผู้พัก...'}
+                  placeholder={canSeeNames ? 'ค้นหาห้อง, โซน หรือชื่อผู้พัก...' : 'ค้นหารหัสห้องหรือโซน (เช่น D1-103)...'}
                   className="flex-1 min-w-0 min-h-[44px] bg-transparent text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none"
                 />
                 {searchText.trim() && (
@@ -1491,8 +1671,30 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
             </div>
           </div>
 
-          {/* Right: 3-Way View Switcher & Back-to-Allocation */}
+          {/* Right: Executive Approval Quick Drawer + 3-Way View Switcher */}
           <div className="pointer-events-auto flex flex-wrap items-center gap-2 shrink-0">
+            {executivePortal && (
+              <button
+                type="button"
+                onClick={() => {
+                  setApprovalDrawerOpen((v) => !v);
+                  if (!approvalDrawerOpen) setPanelOpen(false);
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg border cursor-pointer transition-colors ${
+                  approvalDrawerOpen
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-[#c8102e] text-white border-[#c8102e] hover:bg-[#a50d26]'
+                }`}
+              >
+                <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+                <span>อนุมัติคำร้อง</span>
+                {pendingApprovalsTotal > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white text-[#c8102e] tabular-nums">
+                    {pendingApprovalsTotal}
+                  </span>
+                )}
+              </button>
+            )}
             {returnReq && !readOnly && (
               <button
                 type="button"
@@ -2005,7 +2207,7 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                             <div className="text-xs text-slate-800">{r.summary}</div>
                             <div className="text-[11px] text-slate-600">
                               จุดที่ซ่อม: {r.locationInUnit}
-                              {!readOnly && r.reporterName ? ` • ผู้แจ้ง: ${r.reporterName}` : ''}
+                              {canSeeNames && r.reporterName ? ` • ผู้แจ้ง: ${r.reporterName}` : ''}
                             </div>
                           </button>
                         ))}
@@ -2032,9 +2234,9 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                         return (
                           <div key={occ.id} className="space-y-0.5 pb-1.5 last:pb-0 border-b last:border-b-0 border-slate-200">
                             <div className="font-bold text-slate-900">
-                              {readOnly
-                                ? `รหัสครัวเรือน ${occ.id} (สงวนชื่อ)`
-                                : `${occ.residentName} (${occ.employeeId})`}
+                              {canSeeNames
+                                ? `${occ.residentName} (${occ.employeeId})`
+                                : `รหัสครัวเรือน ${occ.id} (สงวนชื่อ)`}
                             </div>
                             <div className="text-xs text-slate-700">
                               โควตา: <strong>{DEPT_LABELS[occ.originDepartment]}</strong>
@@ -2081,9 +2283,9 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                               </div>
                               <div className="text-xs text-slate-700 truncate">
                                 {nh
-                                  ? readOnly
-                                    ? `${nc?.name || 'ผู้พักอาศัย'} • ${SHIFT_LABELS[nh.shift]}`
-                                    : `${nh.residentName} • ${nc?.name || ''}`
+                                  ? canSeeNames
+                                    ? `${nh.residentName} • ${nc?.name || ''}`
+                                    : `${nc?.name || 'ผู้พักอาศัย'} • ${SHIFT_LABELS[nh.shift]}`
                                   : nu?.occupancyStatus === 'RESERVED'
                                     ? 'จองรอเข้าพัก'
                                     : 'ว่างพร้อมอยู่'}
@@ -2112,72 +2314,132 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           panelOpen ? 'md:left-[414px]' : 'md:left-3'
         }`}
       >
-        {/* Square Card Layer Switcher (Google Maps 'เลเยอร์' style) */}
-        <button
-          type="button"
-          aria-pressed={layerMode === 'HEATMAP'}
-          onClick={() => handleLayerChange(layerMode === 'HEATMAP' ? 'STATUS' : 'HEATMAP')}
-          className={`pointer-events-auto flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-2xl shadow-lg border-2 cursor-pointer transition-colors ${
-            layerMode === 'HEATMAP'
-              ? 'bg-[#991b1b] text-white border-white'
-              : 'bg-white text-slate-900 border-slate-200 hover:border-[#c8102e]'
-          }`}
-        >
-          <span
-            className="w-8 h-8 rounded-xl border border-slate-300 grid grid-cols-2 grid-rows-2 overflow-hidden shrink-0"
-            aria-hidden="true"
+        {/* 5-Lens 3D Switcher Pill (or 2-way in 2D/List) */}
+        {viewMode === '3D' ? (
+          <div
+            role="group"
+            aria-label="เลือกชั้นข้อมูล 3 มิติ"
+            className="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-2xl bg-white/95 backdrop-blur border border-slate-200 shadow-lg overflow-x-auto max-w-full"
           >
-            {layerMode === 'HEATMAP' ? (
-              <>
-                <span className="bg-[#dcfce7]" />
-                <span className="bg-[#cbd5e1]" />
-                <span className="bg-[#ede9fe]" />
-                <span className="bg-[#fee2e2]" />
-              </>
-            ) : (
-              <>
-                <span className="bg-[#f8fafc]" />
-                <span className="bg-[#fef08a]" />
-                <span className="bg-[#fdba74]" />
-                <span className="bg-[#991b1b]" />
-              </>
-            )}
-          </span>
-          <span className="text-left leading-tight">
-            <span className="block text-[11px] opacity-85 font-medium inline-flex items-center gap-1">
-              <Layers className="w-3 h-3" aria-hidden="true" />
-              <span>สลับชั้นข้อมูล</span>
-            </span>
-            <span className="block text-xs font-bold whitespace-nowrap">
+            {(
+              [
+                { id: 'STATUS', label: 'สถานะ', icon: Layers },
+                { id: 'HEATMAP', label: 'Heatmap', icon: Flame },
+                { id: 'DEPARTMENT', label: 'แผนก', icon: Building2 },
+                { id: 'COST', label: 'งบ/JR', icon: Banknote },
+                { id: 'CONTEXT', label: 'เด็ก/สัตว์', icon: Users }
+              ] as const
+            ).map((lens) => {
+              const Icon = lens.icon;
+              const active = layerMode === lens.id;
+              return (
+                <button
+                  key={lens.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleLayerChange(lens.id)}
+                  className={`inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    active
+                      ? lens.id === 'HEATMAP' || lens.id === 'COST'
+                        ? 'bg-[#c8102e] text-white'
+                        : 'bg-slate-900 text-white'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{lens.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-pressed={layerMode === 'HEATMAP'}
+            onClick={() => handleLayerChange(layerMode === 'HEATMAP' ? 'STATUS' : 'HEATMAP')}
+            className={`pointer-events-auto flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-2xl shadow-lg border-2 cursor-pointer transition-colors ${
+              layerMode === 'HEATMAP'
+                ? 'bg-[#991b1b] text-white border-white'
+                : 'bg-white text-slate-900 border-slate-200 hover:border-[#c8102e]'
+            }`}
+          >
+            <span className="text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5">
+              <Layers className="w-4 h-4" aria-hidden="true" />
               {layerMode === 'HEATMAP' ? 'ดูสถานะห้องพัก' : 'Heatmap ความถี่ซ่อม'}
             </span>
-          </span>
-        </button>
+          </button>
+        )}
+
+        {/* Exploded Dorm Floor Cutaway + Alert Tour (3D Mode) */}
+        {viewMode === '3D' && (
+          <>
+            <button
+              type="button"
+              aria-pressed={explodedFloors}
+              onClick={() => setExplodedFloors((v) => !v)}
+              className={`pointer-events-auto min-h-[44px] px-3 rounded-2xl border shadow-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                explodedFloors
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white/95 text-slate-800 border-slate-200 hover:border-[#c8102e]'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="whitespace-nowrap">แยกชั้นหอพัก</span>
+            </button>
+
+            {alertTourUnits.length > 0 && (
+              <button
+                type="button"
+                onClick={handleNextAlertTour}
+                className="pointer-events-auto min-h-[44px] px-3 rounded-2xl border border-red-200 bg-red-50/95 hover:bg-red-100 text-[#991b1b] shadow-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="whitespace-nowrap">
+                  ทัวร์จุดเสี่ยง ({alertTourIdx >= 0 ? `${alertTourIdx + 1}/` : ''}
+                  {alertTourUnits.length})
+                </span>
+              </button>
+            )}
+          </>
+        )}
 
         {/* Desktop inline compact legend pill */}
         <div
-          className="pointer-events-auto hidden sm:block bg-white/95 backdrop-blur rounded-2xl border border-slate-200 shadow-lg px-3 py-2"
+          className="pointer-events-auto hidden xl:block bg-white/95 backdrop-blur rounded-2xl border border-slate-200 shadow-lg px-3 py-2"
           aria-label="คำอธิบายสีบนแผนผัง"
         >
           {legendContent}
         </div>
 
-        {/* 3D Satellite Site-Plan Overlay Popover Trigger */}
+        {/* 3D Clean Base vs Satellite Quick Toggle + Overlay Settings Popover */}
         {viewMode === '3D' && (
-          <div ref={sitePopoverRef} className="pointer-events-auto relative">
+          <div ref={sitePopoverRef} className="pointer-events-auto relative inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setSatelliteOpacity((v) => (v > 0 ? 0 : 0.68))}
+              className={`min-h-[44px] px-3 rounded-2xl border shadow-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                satelliteOpacity > 0
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white/95 text-slate-800 border-slate-200 hover:border-[#c8102e]'
+              }`}
+            >
+              <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="whitespace-nowrap">
+                {satelliteOpacity > 0 ? 'ภาพดาวเทียม' : 'ผังสะอาด'}
+              </span>
+            </button>
             <button
               type="button"
               aria-expanded={sitePopoverOpen}
               aria-label="ตั้งค่าภาพดาวเทียมและชั้นผังบริเวณ"
               onClick={() => setSitePopoverOpen((v) => !v)}
-              className={`min-h-[44px] px-3 rounded-2xl border shadow-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`min-h-[44px] min-w-[44px] px-2.5 rounded-2xl border shadow-lg text-xs font-semibold inline-flex items-center justify-center cursor-pointer transition-colors ${
                 sitePopoverOpen
                   ? 'bg-slate-900 text-white border-slate-900'
                   : 'bg-white/95 text-slate-800 border-slate-200 hover:border-[#c8102e]'
               }`}
             >
-              <MapIcon className={`w-3.5 h-3.5 ${sitePopoverOpen ? 'text-red-300' : 'text-[#c8102e]'}`} aria-hidden="true" />
-              <span className="whitespace-nowrap">ผังดาวเทียม</span>
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
 
             {sitePopoverOpen && (
@@ -2254,6 +2516,15 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                     />
                     <span>ป้ายชื่อโซน</span>
                   </label>
+                  <label className="col-span-2 inline-flex items-center gap-1.5 cursor-pointer text-slate-800 pt-1 border-t border-slate-100">
+                    <input
+                      type="checkbox"
+                      checked={smartLodLabels}
+                      onChange={(e) => setSmartLodLabels(e.target.checked)}
+                      className="accent-[#c8102e]"
+                    />
+                    <span>ซ่อนป้ายห้องระยะไกลอัตโนมัติ (Smart LOD)</span>
+                  </label>
                 </div>
 
                 <div className="grid grid-cols-3 gap-1.5 text-center">
@@ -2314,8 +2585,8 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           )}
         </div>
 
-        {/* Re-open cue when Side Modal is closed on desktop */}
-        {!panelOpen && (
+        {/* Re-open cue when Side Modal is closed on desktop (Admin mode) */}
+        {!panelOpen && !executivePortal && (
           <button
             type="button"
             onClick={() => setPanelOpen(true)}
@@ -2452,6 +2723,31 @@ export const MapPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           </div>
           </div>
         </div>
+      )}
+
+      {/* Executive Live 3D Housing Approval Drawer */}
+      {executivePortal && (
+        <ExecutiveMapApprovalDrawer
+          open={approvalDrawerOpen}
+          data={data}
+          activeReqId={activeApprovalReqId}
+          onClose={() => setApprovalDrawerOpen(false)}
+          onSelectRequest={(req, topUnitId) => {
+            setActiveApprovalReqId(req.id);
+            if (topUnitId) {
+              setSelectedId(topUnitId);
+              if (viewMode === '3D') map3DRef.current?.focusSelected(topUnitId);
+            }
+          }}
+          onFocusUnit={(unitId) => {
+            setSelectedId(unitId);
+            if (viewMode === '3D') map3DRef.current?.focusSelected(unitId);
+          }}
+          onApproveAllocation={handleQuickApproveOnMap}
+          onOpenFullApprovals={(reqId) =>
+            navigate(reqId ? `/executive/approvals?req=${encodeURIComponent(reqId)}` : '/executive/approvals')
+          }
+        />
       )}
 
       {/* Major Repair Modal */}

@@ -17,6 +17,7 @@ import { ExecutiveMaintenancePage, PreventivePage } from './pages/PreventivePage
 import { ResidentHomePage } from './pages/ResidentHomePage';
 import { ResidentRequestsPage } from './pages/ResidentRequestsPage';
 import { ExecutiveSummaryPage } from './pages/ExecutiveSummaryPage';
+import { ExecutiveApprovalsPage } from './pages/ExecutiveApprovalsPage';
 import { Spinner } from './components/ProgressIndicators';
 
 const RequireRole: React.FC<{ allow: Role; children: React.ReactElement }> = ({ allow, children }) => {
@@ -115,7 +116,7 @@ const AppRoutes: React.FC = () => {
           <Route path="*" element={<Navigate to="/resident" replace />} />
         </Route>
 
-        {/* Portal 3: Executive & Oversight Read-Only Reporting Portal */}
+        {/* Portal 3: Executive Portal — Lands directly on 3D Village Model with Approvals & Summary */}
         <Route
           path="/executive"
           element={
@@ -124,9 +125,11 @@ const AppRoutes: React.FC = () => {
             </RequireRole>
           }
         >
-          <Route index element={<ExecutiveSummaryPage />} />
-          <Route path="quotas" element={<RegistryPage readOnly />} />
-          <Route path="map" element={<MapPage readOnly />} />
+          <Route index element={<MapPage readOnly showResidentNames executivePortal />} />
+          <Route path="summary" element={<ExecutiveSummaryPage />} />
+          <Route path="approvals" element={<ExecutiveApprovalsPage />} />
+          <Route path="quotas" element={<RegistryPage readOnly showResidentNames />} />
+          <Route path="map" element={<MapPage readOnly showResidentNames executivePortal />} />
           <Route path="maintenance" element={<ExecutiveMaintenancePage />} />
           <Route path="*" element={<Navigate to="/executive" replace />} />
         </Route>

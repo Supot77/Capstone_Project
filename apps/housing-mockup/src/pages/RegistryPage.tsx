@@ -23,7 +23,11 @@ import { FilterChipsBar, type ActiveFilterChip } from '../components/FilterChips
 
 type RegistryTab = 'quotas' | 'units' | 'clusters';
 
-export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
+export const RegistryPage: React.FC<{ readOnly?: boolean; showResidentNames?: boolean }> = ({
+  readOnly = false,
+  showResidentNames
+}) => {
+  const canSeeNames = showResidentNames ?? !readOnly;
   const {
     data,
     referenceDate,
@@ -189,7 +193,7 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
         u.zone.toLowerCase().includes(q) ||
         u.typeLabel.toLowerCase().includes(q);
       const matchHh =
-        !readOnly &&
+        canSeeNames &&
         occs.some(
           (hh) =>
             hh.residentName.toLowerCase().includes(q) ||
@@ -214,12 +218,12 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
     shiftFilter,
     clusterFilter,
     occupantsByUnit,
-    readOnly
+    canSeeNames
   ]);
 
   if (!data) return null;
 
-  const mapBase = readOnly ? '/executive/map' : '/admin/map';
+  const mapBase = readOnly ? '/executive' : '/admin/map';
 
   const resetUnitFilters = () => {
     setSearchText('');
@@ -619,7 +623,7 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
                   >
                     <div className="text-sm space-y-0.5">
                       <div className="font-bold text-slate-900">
-                        {readOnly ? `ผู้พัก (${hh.id})` : hh.residentName} • {hh.unitId}
+                        {canSeeNames ? hh.residentName : `ผู้พัก (${hh.id})`} • {hh.unitId}
                       </div>
                       <div className="text-xs text-slate-700">
                         ต้นทาง: <strong>{DEPT_LABELS[hh.originDepartment]}</strong> → ปัจจุบัน:{' '}
@@ -688,7 +692,7 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
               <div className="lg:col-span-4">
                 <label htmlFor="registry-unit-search" className="block text-xs font-semibold text-slate-700 mb-1">
-                  ค้นหาห้อง / โซน{!readOnly ? ' / ชื่อผู้พัก' : ''}
+                  ค้นหาห้อง / โซน{canSeeNames ? ' / ชื่อผู้พัก' : ''}
                 </label>
                 <div className="relative">
                   <Search
@@ -701,7 +705,7 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
                     autoComplete="off"
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}
-                    placeholder={readOnly ? 'A-105, D1-203...' : 'A-105, สมชาย, D1-203...'}
+                    placeholder={canSeeNames ? 'A-105, สมชาย, D1-203...' : 'A-105, D1-203...'}
                     className="input-control pl-10"
                   />
                 </div>
@@ -1005,7 +1009,7 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
                               {occs.map((hh) => (
                                 <div key={hh.id}>
                                   <div className="font-semibold text-slate-900">
-                                    {readOnly ? `ผู้พัก (${hh.id})` : hh.residentName}
+                                    {canSeeNames ? hh.residentName : `ผู้พัก (${hh.id})`}
                                   </div>
                                   <div className="text-xs text-slate-600">
                                     {DEPT_LABELS[hh.originDepartment]} • {SHIFT_LABELS[hh.shift]} • {hh.householdSize} คน
@@ -1176,9 +1180,9 @@ export const RegistryPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = fals
                   </div>
                   <div className="text-xs text-slate-700">
                     <strong>
-                      {readOnly
-                        ? 'สงวนชื่อส่วนบุคคล'
-                        : `${log.residentName || '-'} (${log.employeeId || '-'})`}
+                      {canSeeNames
+                        ? `${log.residentName || '-'} (${log.employeeId || '-'})`
+                        : 'สงวนชื่อส่วนบุคคล'}
                     </strong>
                     {log.originDepartment && ` • ${DEPT_LABELS[log.originDepartment] || log.originDepartment}`}
                   </div>

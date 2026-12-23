@@ -1,8 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BarChart3, Building2, ChevronDown, Eye, FileSpreadsheet, Map as MapIcon, Menu, X } from 'lucide-react';
+import {
+  BarChart3,
+  Box,
+  Building2,
+  ChevronDown,
+  ClipboardCheck,
+  FileSpreadsheet,
+  Menu,
+  X
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { formatThaiFullDate } from '../domain/formatters';
 import { useHousing } from '../context/HousingContext';
 import { ScgLogo } from '../components/ScgLogo';
 import { GlobalSearch } from '../components/GlobalSearch';
@@ -25,11 +33,15 @@ interface ExecNavItem {
 }
 
 export const ExecutiveLayout: React.FC = () => {
-  const { referenceDate } = useHousing();
+  const { data } = useHousing();
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
   const navRef = useRef<HTMLDivElement>(null);
+
+  const pendingApprovalsCount =
+    (data?.pendingRequests.length ?? 0) +
+    (data?.housingRequests.filter((r) => r.status === 'PENDING_REVIEW').length ?? 0);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -52,7 +64,80 @@ export const ExecutiveLayout: React.FC = () => {
   }, [mobileNavOpen]);
 
   const navItems: ExecNavItem[] = [
-    { id: 'summary', to: '/executive', end: true, label: 'ภาพรวมสำหรับผู้บริหาร', icon: BarChart3 },
+    {
+      id: 'map',
+      to: '/executive',
+      end: true,
+      label: 'แผนผัง 3 มิติ (หน้าแรก)',
+      icon: Box,
+      subItems: [
+        {
+          to: '/executive?view=3D',
+          label: 'แผนผังแบบ 3 มิติ',
+          isMatch: (p, s) =>
+            (p === '/executive' || p === '/executive/map') &&
+            !s.includes('layer=heatmap') &&
+            !s.includes('view=2D') &&
+            !s.includes('view=LIST')
+        },
+        {
+          to: '/executive?view=2D',
+          label: 'แผนผัง 2 มิติ (แยกชั้น)',
+          isMatch: (p, s) =>
+            (p === '/executive' || p === '/executive/map') &&
+            !s.includes('layer=heatmap') &&
+            s.includes('view=2D')
+        },
+        {
+          to: '/executive?view=LIST',
+          label: 'ดูแบบตารางรายห้อง',
+          isMatch: (p, s) =>
+            (p === '/executive' || p === '/executive/map') &&
+            !s.includes('layer=heatmap') &&
+            s.includes('view=LIST')
+        },
+        {
+          to: '/executive?layer=heatmap',
+          label: 'Heatmap ความถี่งานซ่อม',
+          isMatch: (p, s) =>
+            (p === '/executive' || p === '/executive/map') && s.includes('layer=heatmap')
+        }
+      ]
+    },
+    {
+      id: 'approvals',
+      to: '/executive/approvals',
+      label: 'อนุมัติคำร้องขอที่พัก',
+      icon: ClipboardCheck
+    },
+    {
+      id: 'summary',
+      to: '/executive/summary',
+      label: 'รายงานภาพรวมผู้บริหาร',
+      icon: BarChart3,
+      subItems: [
+        {
+          to: '/executive/summary',
+          label: 'ภาพรวม & จุดต้องจับตา',
+          isMatch: (p, s) => p === '/executive/summary' && !s.includes('tab=')
+        },
+        {
+          to: '/executive/summary?tab=quota',
+          label: 'โควตา Plan vs Actual & โซนที่พัก',
+          isMatch: (p, s) => p === '/executive/summary' && s.includes('tab=quota')
+        },
+        {
+          to: '/executive/summary?tab=cost',
+          label: 'งบซ่อม • ใบ JR • ซ่อมใหญ่ • พึงพอใจ',
+          isMatch: (p, s) => p === '/executive/summary' && s.includes('tab=cost')
+        },
+        {
+          to: '/executive/summary?tab=preventive',
+          label: 'บำรุงรักษาเชิงรุก & Heatmap',
+          isMatch: (p, s) => p === '/executive/summary' && s.includes('tab=preventive')
+        }
+      ]
+    },
     {
       id: 'quotas',
       to: '/executive/quotas',
@@ -66,7 +151,7 @@ export const ExecutiveLayout: React.FC = () => {
         },
         {
           to: '/executive/quotas?tab=units',
-          label: 'รายชื่อบ้านและห้องพัก (ดูอย่างเดียว)',
+          label: 'รายชื่อบ้านและห้องพัก',
           isMatch: (p, s) => p === '/executive/quotas' && s.includes('tab=units')
         },
         {
@@ -76,44 +161,10 @@ export const ExecutiveLayout: React.FC = () => {
         }
       ]
     },
-    {
-      id: 'map',
-      to: '/executive/map',
-      label: 'แผนผังบ้านและห้องพัก',
-      icon: MapIcon,
-      subItems: [
-        {
-          to: '/executive/map?view=3D',
-          label: 'แผนผังแบบ 3 มิติ',
-          isMatch: (p, s) =>
-            p === '/executive/map' &&
-            !s.includes('layer=heatmap') &&
-            !s.includes('view=2D') &&
-            !s.includes('view=LIST')
-        },
-        {
-          to: '/executive/map?view=2D',
-          label: 'แผนผัง 2 มิติ (แยกชั้น)',
-          isMatch: (p, s) =>
-            p === '/executive/map' && !s.includes('layer=heatmap') && s.includes('view=2D')
-        },
-        {
-          to: '/executive/map?view=LIST',
-          label: 'ดูแบบตารางรายห้อง',
-          isMatch: (p, s) =>
-            p === '/executive/map' && !s.includes('layer=heatmap') && s.includes('view=LIST')
-        },
-        {
-          to: '/executive/map?layer=heatmap',
-          label: 'Heatmap ความถี่งานซ่อม',
-          isMatch: (p, s) => p === '/executive/map' && s.includes('layer=heatmap')
-        }
-      ]
-    },
     { id: 'maint', to: '/executive/maintenance', label: 'รายงานงานซ่อมและตรวจอาคาร', icon: FileSpreadsheet }
   ];
 
-  const isMapRoute = location.pathname === '/executive/map';
+  const isMapRoute = location.pathname === '/executive' || location.pathname === '/executive/map';
 
   return (
     <div className={`flex flex-col bg-[#f6f7f9] ${isMapRoute ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
@@ -140,29 +191,63 @@ export const ExecutiveLayout: React.FC = () => {
             <NavLink to="/executive" className="min-h-[44px] inline-flex items-center min-w-0">
               <ScgLogo
                 size="sm"
-                title="รายงานสำหรับผู้บริหาร"
-                subtitle="บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด • ดูอย่างเดียว"
+                title="พอร์ทัลผู้บริหาร"
+                subtitle="บริษัท ปูนซีเมนต์ไทย (ทุ่งสง) จำกัด"
               />
             </NavLink>
           </div>
 
-          <div className="w-full min-w-0 lg:flex-1 lg:max-w-md order-3 lg:order-2">
+          <nav aria-label="ทางลัดหน้าหลักผู้บริหาร" className="hidden lg:flex items-center gap-1 order-2">
+            <NavLink
+              to="/executive"
+              end
+              className={({ isActive }) =>
+                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                  isActive || location.pathname === '/executive/map'
+                    ? 'bg-red-50 text-[#c8102e]'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`
+              }
+            >
+              <Box className="w-4 h-4" aria-hidden="true" />
+              <span>แผนผัง 3 มิติ</span>
+            </NavLink>
+            <NavLink
+              to="/executive/approvals"
+              className={({ isActive }) =>
+                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                  isActive ? 'bg-red-50 text-[#c8102e]' : 'text-slate-700 hover:bg-slate-100'
+                }`
+              }
+            >
+              <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+              <span>อนุมัติคำร้อง</span>
+              {pendingApprovalsCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#c8102e] text-white tabular-nums">
+                  {pendingApprovalsCount}
+                </span>
+              )}
+            </NavLink>
+            <NavLink
+              to="/executive/summary"
+              className={({ isActive }) =>
+                `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                  isActive ? 'bg-red-50 text-[#c8102e]' : 'text-slate-700 hover:bg-slate-100'
+                }`
+              }
+            >
+              <BarChart3 className="w-4 h-4" aria-hidden="true" />
+              <span>รายงานภาพรวม</span>
+            </NavLink>
+          </nav>
+
+          <div className="w-full min-w-0 lg:flex-1 lg:max-w-sm order-4 lg:order-3">
             <GlobalSearch />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-2 lg:order-3" ref={navRef}>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-3 lg:order-4" ref={navRef}>
             <NotificationBell />
             <AccountMenu />
-          </div>
-        </div>
-
-        <div className="border-t border-slate-100 bg-slate-50/70">
-          <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
-            <span className="inline-flex items-center gap-1.5">
-              <Eye className="w-3.5 h-3.5 text-[#c8102e]" aria-hidden="true" />
-              โหมดดูข้อมูลอย่างเดียว — ซ่อนชื่อและรหัสพนักงานตามกฎความเป็นส่วนตัว
-            </span>
-            <span className="text-slate-600">ข้อมูล ณ {formatThaiFullDate(referenceDate)}</span>
           </div>
         </div>
       </header>
@@ -256,8 +341,8 @@ export const ExecutiveLayout: React.FC = () => {
             </nav>
 
             <div className="p-4 border-t border-slate-200 bg-slate-50 text-xs text-slate-600 space-y-1">
-              <div className="font-semibold text-slate-900">สำหรับผู้บริหารและผู้กำกับดูแล</div>
-              <div>ดูภาพรวมได้อย่างเดียว ไม่แก้ไขข้อมูล</div>
+              <div className="font-semibold text-slate-900">พอร์ทัลผู้บริหาร SCG ทุ่งสง</div>
+              <div>ผัง 3 มิติ • อนุมัติคำร้อง • รายงานภาพรวม</div>
             </div>
           </aside>
         </>

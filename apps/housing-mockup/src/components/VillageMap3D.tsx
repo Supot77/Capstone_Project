@@ -20,7 +20,20 @@ import {
 } from '../domain/siteLayout';
 
 export type FloorCameraPreset = 'ALL' | 'HOUSE' | 'D1_F2' | 'D1_F1' | 'D2_F2' | 'D2_F1';
-export type MapLayerMode = 'STATUS' | 'HEATMAP';
+export type MapLayerMode = 'STATUS' | 'HEATMAP' | 'DEPARTMENT' | 'COST' | 'CONTEXT';
+
+export interface UnitCost3DSummary {
+  estimatedTotal: number;
+  actualTotal: number;
+  jrPendingCount: number;
+  jrApprovedCount: number;
+}
+
+export interface UnitAlertBeacon {
+  label: string;
+  colorHex: string;
+  severity: 'critical' | 'warning' | 'approval';
+}
 
 export interface SiteHudState {
   azimuthDeg: number;
@@ -43,10 +56,16 @@ interface VillageMap3DProps {
   matchedUnitIds: Set<string>;
   selectedUnitId: string | null;
   highlightUnitId?: string | null;
+  candidateUnitIds?: Set<string>;
   cameraPreset: FloorCameraPreset;
   readOnly?: boolean;
+  showResidentNames?: boolean;
   layerMode?: MapLayerMode;
   heatmapStatsByUnit?: Record<string, UnitRepairFrequencyStat>;
+  costByUnit?: Record<string, UnitCost3DSummary>;
+  alertBeaconsByUnit?: Record<string, UnitAlertBeacon>;
+  explodedFloors?: boolean;
+  smartLodLabels?: boolean;
   fullViewport?: boolean;
   showEmbeddedControls?: boolean;
   sidePanelOffset?: boolean;
@@ -72,18 +91,115 @@ interface Unit3DPos {
   isRowHouse: boolean;
 }
 
-/** SE-elevated aerial presets so East-facing dorm balconies (D1/D2) and curved waterfront houses (Zone A) face the camera clearly */
+/** Tight SE-elevated aerial presets focused on the 56.4-rai core housing zone so houses & dorms are prominent on first sight */
 const CAMERA_PRESETS: Record<
   FloorCameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  ALL: { pos: [295, 315, 360], target: [95, 0, -58] },
-  HOUSE: { pos: [215, 220, 195], target: [160, 0, -68] },
+  ALL: { pos: [246, 202, 224], target: [122, 0, -44] },
+  HOUSE: { pos: [215, 192, 178], target: [158, 0, -68] },
   D1_F2: { pos: [204, 62, -48], target: [110, 8, -44] },
   D1_F1: { pos: [216, 46, -54], target: [110, 3, -44] },
   D2_F2: { pos: [204, 60, 48], target: [115, 8, 46] },
   D2_F1: { pos: [214, 42, 46], target: [115, 3, 46] }
 };
+
+export const DEPT_3D_PALETTE: Record<string, { body: number; roof: number; border: string; label: string }> = {
+  PROD: { body: 0xdbeafe, roof: 0x1d4ed8, border: '#1d4ed8', label: 'ฝ่ายผลิต' },
+  ENG: { body: 0xccfbf1, roof: 0x0f766e, border: '#0f766e', label: 'ฝ่ายวิศวกรรม' },
+  MAINT: { body: 0xfef3c7, roof: 0xd97706, border: '#d97706', label: 'ฝ่ายซ่อมบำรุง' },
+  SUPPORT: { body: 0xf3e8ff, roof: 0x7c3aed, border: '#7c3aed', label: 'ฝ่ายสนับสนุน' }
+};
+
+function getDepartmentPalette(u: HousingUnit, hh?: Household): { body: number; roof: number; border: string } {
+  if (u.maintenanceStatus === 'MAJOR_REPAIR') {
+    return { body: 0xfee2e2, roof: 0xc8102e, border: '#c8102e' };
+  }
+  if (!hh) {
+    return u.occupancyStatus === 'RESERVED'
+      ? { body: 0xede9fe, roof: 0x6d28d9, border: '#6d28d9' }
+      : { body: 0xf1f5f9, roof: 0x15803d, border: '#15803d' };
+  }
+  const p = DEPT_3D_PALETTE[hh.originDepartment];
+  return p ? { body: p.body, roof: p.roof, border: p.border } : { body: 0xe2e8f0, roof: 0x475569, border: '#475569' };
+}
+
+function getCostPalette(cost?: UnitCost3DSummary): { body: number; roof: number; border: string; tierLabel: string } {
+  const spend = Math.max(cost?.actualTotal ?? 0, cost?.estimatedTotal ?? 0);
+  if ((cost?.jrPendingCount ?? 0) > 0 || spend >= 30000) {
+    return { body: 0xfee2e2, roof: 0xc8102e, border: '#c8102e', tierLabel: 'สูง / ใบ JR' };
+  }
+  if (spend >= 12000) {
+    return { body: 0xfef3c7, roof: 0xd97706, border: '#d97706', tierLabel: 'ปานกลาง' };
+  }
+  if (spend > 0) {
+    return { body: 0xdcfce7, roof: 0x059669, border: '#059669', tierLabel: 'ต่ำ' };
+  }
+  return { body: 0xf1f5f9, roof: 0x64748b, border: '#64748b', tierLabel: 'ยังไม่มี' };
+}
+
+function getContextPalette(u: HousingUnit, occs: Household[]): { body: number; roof: number; border: string; sub: string } {
+  if (occs.length === 0) {
+    return { body: 0xf1f5f9, roof: 0x94a3b8, border: '#94a3b8', sub: u.occupancyStatus === 'VACANT' ? 'ว่าง' : 'จอง' };
+  }
+  const hasKids = occs.some((o) => o.hasYoungChildren);
+  const hasPets = occs.some((o) => o.hasPets);
+  if (hasKids && hasPets) {
+    return { body: 0xe0f2fe, roof: 0x0284c7, border: '#0284c7', sub: 'เด็กเล็ก+สัตว์เลี้ยง' };
+  }
+  if (hasKids) {
+    return { body: 0xfef3c7, roof: 0xd97706, border: '#d97706', sub: 'ครอบครัวเด็กเล็ก' };
+  }
+  if (hasPets) {
+    return { body: 0xd1fae5, roof: 0x059669, border: '#059669', sub: 'เลี้ยงสัตว์เลี้ยง' };
+  }
+  return { body: 0xf1f5f9, roof: 0x64748b, border: '#64748b', sub: 'ครัวเรือนทั่วไป' };
+}
+
+/** Soft elliptical alpha-fade mask so the satellite plane blends smoothly into the park terrain with no harsh rectangular edge */
+function createRadialFadeAlphaMap(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, size, size);
+  const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.28, size / 2, size / 2, size * 0.49);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.76, '#ffffff');
+  grad.addColorStop(0.92, '#777777');
+  grad.addColorStop(1, '#000000');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeBeaconPillTexture(text: string, bgHex: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 280;
+  canvas.height = 76;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.beginPath();
+  ctx.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 30);
+  ctx.fillStyle = bgHex;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 26px "Noto Sans Thai", "Sarabun", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 function getUnit3DCoords(u: HousingUnit, allUnits: HousingUnit[]): Unit3DPos {
   const houseSlot = INTERACTIVE_HOUSE_SLOTS[u.id];
@@ -352,6 +468,7 @@ interface BuiltUnitNode {
   unitId: string;
   isHouse: boolean;
   isFloor1Dorm: boolean;
+  isFloor2Dorm: boolean;
   baseLabelX: number;
   baseLabelY: number;
   baseLabelZ: number;
@@ -363,6 +480,12 @@ interface BuiltUnitNode {
   selectionRing: THREE.Mesh;
   heatHalo: THREE.Mesh;
   heatHaloMat: THREE.MeshStandardMaterial;
+  beaconGroup: THREE.Group;
+  beaconMat: THREE.MeshStandardMaterial;
+  beaconSprite: THREE.Sprite;
+  beaconBaseY: number;
+  costTower: THREE.Mesh;
+  costTowerMat: THREE.MeshStandardMaterial;
 }
 
 export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
@@ -374,10 +497,16 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
       matchedUnitIds,
       selectedUnitId,
       highlightUnitId,
+      candidateUnitIds,
       cameraPreset,
       readOnly = false,
+      showResidentNames,
       layerMode = 'STATUS',
       heatmapStatsByUnit,
+      costByUnit,
+      alertBeaconsByUnit,
+      explodedFloors = false,
+      smartLodLabels = true,
       fullViewport = false,
       showEmbeddedControls = false,
       sidePanelOffset = false,
@@ -392,6 +521,7 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
     },
     ref
   ) => {
+    const canSeeNames = showResidentNames ?? !readOnly;
     const unitIdsKey = units.map((u) => u.id).join(',');
     const containerRef = useRef<HTMLDivElement>(null);
     const [webglError, setWebglError] = useState(false);
@@ -411,8 +541,19 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
     matchedRef.current = matchedUnitIds;
     const selectedRef = useRef(selectedUnitId);
     selectedRef.current = selectedUnitId;
+    const highlightRef = useRef(highlightUnitId ?? null);
+    highlightRef.current = highlightUnitId ?? null;
+    const candidateRef = useRef<Set<string>>(candidateUnitIds ?? new Set());
+    candidateRef.current = candidateUnitIds ?? new Set();
+    const explodedFloorsRef = useRef(explodedFloors);
+    explodedFloorsRef.current = explodedFloors;
+    const smartLodRef = useRef(smartLodLabels);
+    smartLodRef.current = smartLodLabels;
+    const cameraPresetRef = useRef<FloorCameraPreset>(cameraPreset);
+    cameraPresetRef.current = cameraPreset;
 
     const sceneNodesRef = useRef<Map<string, BuiltUnitNode>>(new Map());
+    const dormSlabsRef = useRef<THREE.Mesh[]>([]);
     const satMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
     const satPlaneRef = useRef<THREE.Mesh | null>(null);
     const grpTreesRef = useRef<THREE.Group | null>(null);
@@ -575,25 +716,43 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
       rim.position.set(-220, 140, -240);
       scene.add(rim);
 
-      // Base surrounding ground
+      // Base surrounding park terrain (warm architectural sage green matching satellite foliage)
       const baseGround = new THREE.Mesh(
-        track(new THREE.PlaneGeometry(SITE_WORLD.width + 900, SITE_WORLD.depth + 900)),
-        track(new THREE.MeshStandardMaterial({ color: 0xd8e2d3, roughness: 0.98 }))
+        track(new THREE.PlaneGeometry(SITE_WORLD.width + 1300, SITE_WORLD.depth + 1300)),
+        track(new THREE.MeshStandardMaterial({ color: 0xc8d8c2, roughness: 0.96 }))
       );
       baseGround.rotation.x = -Math.PI / 2;
       baseGround.position.y = -0.6;
       baseGround.receiveShadow = true;
       scene.add(baseGround);
 
-      // Real calibrated satellite overlay plane
+      // Clean architectural residential lawn turf under the 56.4-rai core housing polygon
+      const lawnShape = new THREE.Shape();
+      lawnShape.moveTo(SITE_BOUNDARY_RING[0][0], -SITE_BOUNDARY_RING[0][1]);
+      for (let i = 1; i < SITE_BOUNDARY_RING.length; i++) {
+        lawnShape.lineTo(SITE_BOUNDARY_RING[i][0], -SITE_BOUNDARY_RING[i][1]);
+      }
+      lawnShape.closePath();
+      const coreLawn = new THREE.Mesh(
+        track(new THREE.ShapeGeometry(lawnShape)),
+        track(new THREE.MeshStandardMaterial({ color: 0xdbe6d5, roughness: 0.94 }))
+      );
+      coreLawn.rotation.x = -Math.PI / 2;
+      coreLawn.position.y = -0.18;
+      coreLawn.receiveShadow = true;
+      scene.add(coreLawn);
+
+      // Real calibrated satellite overlay plane with soft radial feathered edges (no harsh rectangle edge)
       const satTexUrl = `./${SITE_WORLD.satellitePath}`;
       const satLoader = new THREE.TextureLoader();
+      const radialAlphaMap = track(createRadialFadeAlphaMap());
       const satMat = track(
         new THREE.MeshStandardMaterial({
           color: 0xffffff,
           roughness: 0.94,
           metalness: 0.0,
           transparent: true,
+          alphaMap: radialAlphaMap,
           opacity: satelliteOpacity
         })
       );
@@ -936,8 +1095,10 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
         grpLabels.add(sp);
       }
 
-      // Dorm structural floor separator slabs on D1 & D2
+      // Dorm structural floor separator slabs + stairwell cores on D1 & D2
       const slabMat = track(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 }));
+      const stairCoreMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 }));
+      const dormSlabs: THREE.Mesh[] = [];
       const addDormSlab = (
         anchorX: number,
         anchorZ: number,
@@ -947,12 +1108,30 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
         count: number
       ) => {
         const slab = new THREE.Mesh(
-          track(new THREE.BoxGeometry(depthX + 1.4, 0.6, spanZ * count + 1.2)),
+          track(new THREE.BoxGeometry(depthX + 3.2, 0.55, spanZ * count + 1.4)),
           slabMat
         );
-        slab.position.set(anchorX, 5.2, anchorZ);
+        slab.position.set(anchorX + 0.9, 5.2, anchorZ);
         slab.rotation.y = THREE.MathUtils.degToRad(rotDeg);
         scene.add(slab);
+        dormSlabs.push(slab);
+
+        // Architectural exterior stairwell core on south end of dorm block
+        const rad = THREE.MathUtils.degToRad(rotDeg);
+        const endOffset = (spanZ * count) / 2 + 2.4;
+        const stairCore = new THREE.Mesh(
+          track(new THREE.BoxGeometry(depthX * 0.55, 10.2, 4.4)),
+          stairCoreMat
+        );
+        stairCore.position.set(
+          anchorX + Math.sin(rad) * endOffset - Math.cos(rad) * 2.2,
+          5.1,
+          anchorZ + Math.cos(rad) * endOffset + Math.sin(rad) * 2.2
+        );
+        stairCore.rotation.y = rad;
+        stairCore.castShadow = true;
+        stairCore.receiveShadow = true;
+        scene.add(stairCore);
       };
       addDormSlab(
         DORM_BUILDING_SLOTS.D1.anchorX,
@@ -970,9 +1149,16 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
         DORM_BUILDING_SLOTS.D2.roomSpanZ,
         3
       );
+      dormSlabsRef.current = dormSlabs;
 
-      // Shared materials for interactive units
-      const windowMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.28 }));
+      // Shared architectural detail materials
+      const windowMat = track(
+        new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.2, metalness: 0.35 })
+      );
+      const doorMat = track(new THREE.MeshStandardMaterial({ color: 0x7c4a2d, roughness: 0.72 }));
+      const awningMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 }));
+      const walkwayMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.88 }));
+      const railMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.4 }));
       const plinthMat = track(
         new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9, transparent: true, opacity: 0.85 })
       );
@@ -1022,14 +1208,44 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
         group.add(bodyMesh);
 
         if (c.isHouse) {
-          const roofH = c.h * 0.55;
-          const roofGeo = track(createHipRoofGeo(c.w + 1.9, c.d + 1.9, roofH));
+          const roofH = c.h * 0.56;
+          const roofGeo = track(createHipRoofGeo(c.w + 2.2, c.d + 2.2, roofH));
           const roofMesh = new THREE.Mesh(roofGeo, roofMat);
           roofMesh.position.y = wallH + 0.32;
           roofMesh.castShadow = true;
           roofMesh.receiveShadow = true;
           roofMesh.userData = { unitId: u.id };
           group.add(roofMesh);
+
+          // Architectural house facade details: entrance door, porch awning, sunlit windows & front walkway
+          const door = new THREE.Mesh(track(new THREE.BoxGeometry(1.7, 2.3, 0.25)), doorMat);
+          door.position.set(-c.w * 0.14, 1.5, c.d / 2 + 0.08);
+          door.userData = { unitId: u.id };
+          group.add(door);
+
+          const porchAwning = new THREE.Mesh(track(new THREE.BoxGeometry(c.w * 0.42, 0.26, 2.4)), awningMat);
+          porchAwning.position.set(-c.w * 0.14, 2.95, c.d / 2 + 1.15);
+          porchAwning.castShadow = true;
+          porchAwning.userData = { unitId: u.id };
+          group.add(porchAwning);
+
+          // Front & side windows
+          for (const wx of [c.w * 0.22, -c.w * 0.36]) {
+            const frontWin = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 1.35, 0.24)), windowMat);
+            frontWin.position.set(wx, wallH * 0.58 + 0.25, c.d / 2 + 0.08);
+            frontWin.userData = { unitId: u.id };
+            group.add(frontWin);
+          }
+          const sideWin = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 1.35, Math.min(4.2, c.d * 0.34))), windowMat);
+          sideWin.position.set(c.w / 2 + 0.08, wallH * 0.58 + 0.25, 0);
+          sideWin.userData = { unitId: u.id };
+          group.add(sideWin);
+
+          // Entrance walkway & carport pad
+          const walkway = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 0.16, 3.4)), walkwayMat);
+          walkway.position.set(-c.w * 0.14, 0.12, c.d / 2 + 2.3);
+          walkway.receiveShadow = true;
+          group.add(walkway);
         } else {
           const capMesh = new THREE.Mesh(
             track(new THREE.BoxGeometry(c.w + 0.8, 0.55, c.d + 0.4)),
@@ -1040,14 +1256,36 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
           capMesh.userData = { unitId: u.id };
           group.add(capMesh);
 
-          // East-facing balcony/window band facing internal spine road (+X)
+          // East-facing corridor balcony slab + safety railing + recessed room windows
+          const balconySlab = new THREE.Mesh(
+            track(new THREE.BoxGeometry(2.4, 0.3, c.d + 0.2)),
+            walkwayMat
+          );
+          balconySlab.position.set(c.w / 2 + 1.15, 0.22, 0);
+          balconySlab.receiveShadow = true;
+          balconySlab.userData = { unitId: u.id };
+          group.add(balconySlab);
+
+          const balconyRail = new THREE.Mesh(
+            track(new THREE.BoxGeometry(0.18, 0.95, c.d)),
+            railMat
+          );
+          balconyRail.position.set(c.w / 2 + 2.2, 0.85, 0);
+          balconyRail.userData = { unitId: u.id };
+          group.add(balconyRail);
+
           const winEast = new THREE.Mesh(
-            track(new THREE.BoxGeometry(0.35, 1.35, c.d * 0.68)),
+            track(new THREE.BoxGeometry(0.32, 1.35, c.d * 0.56)),
             windowMat
           );
-          winEast.position.set(c.w / 2 + 0.12, wallH * 0.56, 0);
+          winEast.position.set(c.w / 2 + 0.12, wallH * 0.58, -c.d * 0.08);
           winEast.userData = { unitId: u.id };
           group.add(winEast);
+
+          const dormDoor = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 2.15, 1.5)), doorMat);
+          dormDoor.position.set(c.w / 2 + 0.12, 1.15, c.d * 0.32);
+          dormDoor.userData = { unitId: u.id };
+          group.add(dormDoor);
         }
 
         const ringRadius = Math.max(c.w, c.d) * 0.58;
@@ -1087,6 +1325,7 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
         group.add(heatHalo);
 
         const isFloor1Dorm = !c.isHouse && u.floor === 1;
+        const isFloor2Dorm = !c.isHouse && u.floor >= 2;
         const initAlertBadge: LabelCircleBadge | undefined =
           u.maintenanceStatus === 'HAZARDOUS'
             ? { text: '!', bgHex: '#c2410c', textHex: '#ffffff' }
@@ -1120,11 +1359,66 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
         labelSprite.userData = { unitId: u.id };
         group.add(labelSprite);
 
+        // 3D Floating Alert Beacon Pin (visible above roofs needing executive attention even at wide overview zoom)
+        const beaconGroup = new THREE.Group();
+        const beaconBaseY = c.isHouse ? c.h + 4.4 : isFloor1Dorm ? 6.2 : c.h + 4.8;
+        beaconGroup.position.set(isFloor1Dorm ? c.w / 2 + 2.8 : 0, beaconBaseY, 0);
+        const beaconMat = track(
+          new THREE.MeshStandardMaterial({
+            color: 0xc8102e,
+            emissive: 0x7f1d1d,
+            emissiveIntensity: 0.45,
+            roughness: 0.25
+          })
+        );
+        const beaconStem = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.28, 0.14, 6.2, 8)),
+          beaconMat
+        );
+        beaconStem.position.y = 3.1;
+        const beaconOrb = new THREE.Mesh(track(new THREE.OctahedronGeometry(2.1, 0)), beaconMat);
+        beaconOrb.position.y = 7.4;
+        beaconOrb.userData = { unitId: u.id };
+        const beaconSprite = new THREE.Sprite(
+          track(
+            new THREE.SpriteMaterial({
+              map: makeBeaconPillTexture('แจ้งเตือน', '#c8102e'),
+              transparent: true,
+              depthTest: false
+            })
+          )
+        );
+        beaconSprite.position.set(0, 12.6, 0);
+        beaconSprite.scale.set(22, 6.0, 1);
+        beaconSprite.renderOrder = 35;
+        beaconSprite.userData = { unitId: u.id };
+        beaconGroup.add(beaconStem, beaconOrb, beaconSprite);
+        beaconGroup.visible = false;
+        group.add(beaconGroup);
+
+        // Translucent 3D Cost Tower (visible in COST lens proportional to repair spend)
+        const costTowerMat = track(
+          new THREE.MeshStandardMaterial({
+            color: 0xc8102e,
+            emissive: 0x7f1d1d,
+            emissiveIntensity: 0.28,
+            transparent: true,
+            opacity: 0.78,
+            roughness: 0.25
+          })
+        );
+        const costTower = new THREE.Mesh(track(new THREE.BoxGeometry(4.4, 1, 4.4)), costTowerMat);
+        costTower.position.set(0, c.h + 1, 0);
+        costTower.visible = false;
+        costTower.userData = { unitId: u.id };
+        group.add(costTower);
+
         scene.add(group);
         nodes.set(u.id, {
           unitId: u.id,
           isHouse: c.isHouse,
           isFloor1Dorm,
+          isFloor2Dorm,
           baseLabelX,
           baseLabelY,
           baseLabelZ,
@@ -1135,7 +1429,13 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
           labelSprite,
           selectionRing,
           heatHalo,
-          heatHaloMat
+          heatHaloMat,
+          beaconGroup,
+          beaconMat,
+          beaconSprite,
+          beaconBaseY,
+          costTower,
+          costTowerMat
         });
       }
       sceneNodesRef.current = nodes;
@@ -1239,14 +1539,43 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
           }
         }
 
+        const camDist = camera.position.distanceTo(controls.target);
+        const isOverviewWide =
+          smartLodRef.current && cameraPresetRef.current === 'ALL' && camDist > 265;
+        const nowSec = performance.now() * 0.001;
+        const explodeLift = explodedFloorsRef.current ? 12.5 : 0;
+
+        // Smoothly lift Dorm 1 & Dorm 2 floor slabs when Exploded Floor mode is active
+        for (const slab of dormSlabsRef.current) {
+          const targetSlabY = 5.2 + explodeLift * 0.92;
+          if (reducedMotionRef.current) slab.position.y = targetSlabY;
+          else slab.position.y += (targetSlabY - slab.position.y) * 0.14;
+        }
+
+        let phaseIdx = 0;
         for (const [id, node] of sceneNodesRef.current.entries()) {
-          const isHovered = hoveredIdRef.current === id && matchedRef.current.has(id);
+          phaseIdx += 1;
+          const isMatched = matchedRef.current.has(id);
+          const isHovered = hoveredIdRef.current === id && isMatched;
           const isSel = selectedRef.current === id;
-          const targetY = node.baseY + (isSel ? 0.6 : isHovered ? 0.45 : 0);
+          const isHigh = highlightRef.current === id;
+          const isCand = candidateRef.current.has(id);
+          const floorLift = node.isFloor2Dorm ? explodeLift : 0;
+          const targetY = node.baseY + floorLift + (isSel ? 0.65 : isHovered ? 0.45 : 0);
           if (reducedMotionRef.current) {
             node.group.position.y = targetY;
           } else {
             node.group.position.y += (targetY - node.group.position.y) * 0.16;
+          }
+
+          // Smart distance-based LOD: hide dense normal unit labels when zoomed out far
+          const shouldShowPlate =
+            isMatched && (!isOverviewWide || isSel || isHovered || isHigh || isCand);
+          node.labelSprite.visible = shouldShowPlate;
+
+          if (node.beaconGroup.visible && !reducedMotionRef.current) {
+            node.beaconGroup.position.y =
+              node.beaconBaseY + Math.sin(nowSec * 2.8 + phaseIdx * 0.9) * 0.95;
           }
         }
 
@@ -1293,10 +1622,12 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
         renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
         for (const node of sceneNodesRef.current.values()) {
           (node.labelSprite.material as THREE.SpriteMaterial).map?.dispose();
+          (node.beaconSprite.material as THREE.SpriteMaterial).map?.dispose();
         }
         for (const res of disposables) res.dispose();
         renderer.dispose();
         sceneNodesRef.current.clear();
+        dormSlabsRef.current = [];
         satMatRef.current = null;
         satPlaneRef.current = null;
         grpTreesRef.current = null;
@@ -1328,8 +1659,16 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
       if (grpLabelsRef.current) grpLabelsRef.current.visible = showZoneLabels;
     }, [showZoneLabels]);
 
-    // Sync live status / heatmap palettes, dimming, selection rings & badges
+    // Sync live 5-lens palettes, dimming, selection/candidate rings, 3D beacons, cost towers & badges
     useEffect(() => {
+      const maxCostSpend = Math.max(
+        10000,
+        ...units.map((item) => {
+          const cs = costByUnit?.[item.id];
+          return Math.max(cs?.actualTotal ?? 0, cs?.estimatedTotal ?? 0);
+        })
+      );
+
       for (const u of units) {
         const node = sceneNodesRef.current.get(u.id);
         if (!node) continue;
@@ -1337,14 +1676,12 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
         const matched = matchedUnitIds.has(u.id);
         const isSelected = u.id === selectedUnitId;
         const isHighlighted = u.id === highlightUnitId;
+        const isCandidate = Boolean(candidateUnitIds?.has(u.id));
         const stat = heatmapStatsByUnit?.[u.id];
         const count = stat?.count ?? 0;
         const heatTier = stat?.tier ?? HEATMAP_TIERS.NONE;
-
-        const isHeatmap = layerMode === 'HEATMAP';
-        const pal = isHeatmap
-          ? { body: heatTier.threeBodyHex, roof: heatTier.threeRoofHex, border: heatTier.strokeHex }
-          : getStatusPalette(u);
+        const unitCost = costByUnit?.[u.id];
+        const beacon = alertBeaconsByUnit?.[u.id];
 
         const occs = occupantsByUnit?.get(u.id) || [];
         const hh = occs[0] || householdsByUnit.get(u.id);
@@ -1354,6 +1691,23 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
             : hh
               ? hh.householdSize
               : 0;
+
+        const isHeatmap = layerMode === 'HEATMAP';
+        const isDept = layerMode === 'DEPARTMENT';
+        const isCost = layerMode === 'COST';
+        const isContext = layerMode === 'CONTEXT';
+
+        const costInfo = getCostPalette(unitCost);
+        const ctxInfo = getContextPalette(u, occs);
+        const pal = isHeatmap
+          ? { body: heatTier.threeBodyHex, roof: heatTier.threeRoofHex, border: heatTier.strokeHex }
+          : isDept
+            ? getDepartmentPalette(u, hh)
+            : isCost
+              ? costInfo
+              : isContext
+                ? ctxInfo
+                : getStatusPalette(u);
 
         const nextTransparent = !matched;
         if (node.bodyMat.transparent !== nextTransparent) {
@@ -1372,9 +1726,9 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
         node.bodyMat.depthWrite = matched;
         node.roofMat.depthWrite = matched;
 
-        node.selectionRing.visible = matched && (isSelected || isHighlighted);
+        node.selectionRing.visible = matched && (isSelected || isHighlighted || isCandidate);
         (node.selectionRing.material as THREE.MeshBasicMaterial).color.setHex(
-          isHighlighted ? 0xc8102e : 0x0f172a
+          isHighlighted ? 0xc8102e : isCandidate ? 0x059669 : 0x0f172a
         );
 
         if (isHeatmap && matched && count > 0) {
@@ -1390,19 +1744,59 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
           node.heatHalo.visible = false;
         }
 
+        // 3D Cost Tower (shown in COST lens proportional to repair spend)
+        const spend = Math.max(unitCost?.actualTotal ?? 0, unitCost?.estimatedTotal ?? 0);
+        if (isCost && matched && spend > 0) {
+          const towerH = Math.max(3.5, Math.round((spend / maxCostSpend) * 26));
+          node.costTower.visible = true;
+          node.costTower.scale.set(1, towerH, 1);
+          node.costTower.position.y = (node.isHouse ? 6.4 : 5.4) + towerH / 2;
+          node.costTowerMat.color.setHex(costInfo.roof);
+          node.costTowerMat.emissive.setHex(costInfo.roof);
+        } else {
+          node.costTower.visible = false;
+        }
+
+        // 3D Floating Alert Beacon Pin
+        if (beacon && matched) {
+          node.beaconGroup.visible = true;
+          node.beaconMat.color.set(beacon.colorHex);
+          node.beaconMat.emissive.set(beacon.colorHex);
+          const bMat = node.beaconSprite.material as THREE.SpriteMaterial;
+          bMat.map?.dispose();
+          bMat.map = makeBeaconPillTexture(beacon.label, beacon.colorHex);
+          bMat.needsUpdate = true;
+        } else {
+          node.beaconGroup.visible = false;
+        }
+
         const subText = isHeatmap
           ? heatTier.label
-          : u.maintenanceStatus === 'MAJOR_REPAIR'
-            ? 'ชำรุดหนัก'
-            : u.occupancyStatus === 'VACANT'
-              ? 'ว่าง'
-              : u.occupancyStatus === 'RESERVED'
-                ? 'จองแล้ว'
-                : u.type === 'DORM' && u.capacity > 1 && usedBeds > 0 && usedBeds < u.capacity
-                  ? `แชร์ ${usedBeds}/${u.capacity} คน`
-                  : hh
-                    ? (DEPT_LABELS[hh.originDepartment] || hh.originDepartment).replace('ฝ่าย', '')
-                    : 'มีผู้พัก';
+          : isCost
+            ? spend > 0
+              ? `${Math.round(spend).toLocaleString('th-TH')} ฿`
+              : 'ไม่มีค่าซ่อม'
+            : isContext
+              ? ctxInfo.sub
+              : isDept
+                ? hh
+                  ? (DEPT_LABELS[hh.originDepartment] || hh.originDepartment).replace('ฝ่าย', '')
+                  : u.occupancyStatus === 'VACANT'
+                    ? 'ว่าง'
+                    : 'จองแล้ว'
+                : u.maintenanceStatus === 'MAJOR_REPAIR'
+                  ? 'ชำรุดหนัก'
+                  : u.occupancyStatus === 'VACANT'
+                    ? 'ว่าง'
+                    : u.occupancyStatus === 'RESERVED'
+                      ? 'จองแล้ว'
+                      : canSeeNames && hh
+                        ? hh.residentName.replace(/^(นาย|นางสาว|นาง|คุณ)/, '').split(' ')[0]
+                        : u.type === 'DORM' && u.capacity > 1 && usedBeds > 0 && usedBeds < u.capacity
+                          ? `แชร์ ${usedBeds}/${u.capacity} คน`
+                          : hh
+                            ? (DEPT_LABELS[hh.originDepartment] || hh.originDepartment).replace('ฝ่าย', '')
+                            : 'มีผู้พัก';
 
         const badgeSpec: LabelCircleBadge | undefined = isHeatmap
           ? {
@@ -1411,14 +1805,16 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
               textHex: heatTier.pillTextHex,
               ringHex: heatTier.level === 'NONE' ? '#94a3b8' : '#ffffff'
             }
-          : u.maintenanceStatus === 'HAZARDOUS'
-            ? { text: '!', bgHex: '#c2410c', textHex: '#ffffff', ringHex: '#ffffff' }
-            : u.maintenanceStatus === 'URGENT'
-              ? { text: '!', bgHex: '#d97706', textHex: '#ffffff', ringHex: '#ffffff' }
-              : undefined;
+          : isCost && (unitCost?.jrPendingCount ?? 0) > 0
+            ? { text: 'JR', bgHex: '#d97706', textHex: '#ffffff', ringHex: '#ffffff' }
+            : u.maintenanceStatus === 'HAZARDOUS'
+              ? { text: '!', bgHex: '#c2410c', textHex: '#ffffff', ringHex: '#ffffff' }
+              : u.maintenanceStatus === 'URGENT'
+                ? { text: '!', bgHex: '#d97706', textHex: '#ffffff', ringHex: '#ffffff' }
+                : undefined;
 
         node.labelSprite.position.set(node.baseLabelX, node.baseLabelY, node.baseLabelZ);
-        const scaleMult = isSelected || isHighlighted ? 1.12 : 1;
+        const scaleMult = isSelected || isHighlighted || isCandidate ? 1.12 : 1;
         node.labelSprite.scale.set(
           (node.isHouse ? 16.5 : 14.5) * scaleMult,
           (node.isHouse ? 6.5 : 5.7) * scaleMult,
@@ -1447,8 +1843,12 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
       matchedUnitIds,
       selectedUnitId,
       highlightUnitId,
+      candidateUnitIds,
       layerMode,
-      heatmapStatsByUnit
+      heatmapStatsByUnit,
+      costByUnit,
+      alertBeaconsByUnit,
+      canSeeNames
     ]);
 
     // Smooth camera preset focus (shifts East slightly when left side panel is open on desktop)
@@ -1578,9 +1978,9 @@ export const VillageMap3D = forwardRef<VillageMap3DHandle, VillageMap3DProps>(
                 </div>
                 {hoveredOccupants.map((occ) => (
                   <div key={occ.id} className="text-slate-300 mt-0.5">
-                    {readOnly
-                      ? DEPT_LABELS[occ.originDepartment]
-                      : `${occ.residentName} (${DEPT_LABELS[occ.originDepartment]})`}
+                    {canSeeNames
+                      ? `${occ.residentName} (${DEPT_LABELS[occ.originDepartment]})`
+                      : DEPT_LABELS[occ.originDepartment]}
                   </div>
                 ))}
               </>

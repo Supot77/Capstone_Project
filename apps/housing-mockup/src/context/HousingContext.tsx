@@ -5,6 +5,7 @@ import {
   USER_ACCOUNTS,
   buildIdempotencyKey,
   calculateNextDueDate,
+  canApproveHousingRequests,
   canMutate,
   computeDepartmentUsage,
   deriveClusterId,
@@ -539,7 +540,7 @@ export const HousingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const sendHousingRequestToAllocation = useCallback(
     (housingRequestId: string) => {
-      if (!data || !currentUser || !canMutate(currentUser.role)) {
+      if (!data || !currentUser || !canApproveHousingRequests(currentUser.role)) {
         return { ok: false as const, error: 'ไม่มีสิทธิ์ส่งคำร้องเข้าคิวจัดสรร' };
       }
       const req = data.housingRequests.find((r) => r.id === housingRequestId);
@@ -599,7 +600,7 @@ export const HousingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const approveRenewalRequest = useCallback(
     (housingRequestId: string, note = '') => {
-      if (!data || !currentUser || !canMutate(currentUser.role)) {
+      if (!data || !currentUser || !canApproveHousingRequests(currentUser.role)) {
         return { ok: false as const, error: 'ไม่มีสิทธิ์อนุมัติคำร้องยืนยันพักต่อ' };
       }
       const req = data.housingRequests.find((r) => r.id === housingRequestId);
@@ -685,7 +686,7 @@ export const HousingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const rejectHousingRequest = useCallback(
     (housingRequestId: string, reason: string) => {
-      if (!data || !currentUser || !canMutate(currentUser.role)) {
+      if (!data || !currentUser || !canApproveHousingRequests(currentUser.role)) {
         return { ok: false as const, error: 'ไม่มีสิทธิ์ปฏิเสธคำร้องที่พัก' };
       }
       if (!reason.trim()) {
@@ -723,7 +724,7 @@ export const HousingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const confirmAllocation = useCallback(
     (requestId: string, unitId: string, simulateConflict = false) => {
-      if (!data || !currentUser || !canMutate(currentUser.role)) {
+      if (!data || !currentUser || !canApproveHousingRequests(currentUser.role)) {
         return { ok: false as const, reason: 'บทบาทปัจจุบันไม่มีสิทธิ์ยืนยันการจัดสรร' };
       }
       const req = data.pendingRequests.find((r) => r.id === requestId);

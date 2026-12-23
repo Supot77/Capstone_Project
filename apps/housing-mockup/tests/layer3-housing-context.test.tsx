@@ -140,7 +140,7 @@ describe('Layer 3: HousingContext Hydration, Persistence, Role Gates & Atomicity
     expect(getCtx().loadError).toContain('500');
   });
 
-  it('blocks VIEWER and RESIDENT from admin-only mutations and leaves state/storage unchanged', async () => {
+  it('blocks VIEWER and RESIDENT from admin-only operational mutations while allowing VIEWER housing approvals', async () => {
     window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(ROLES.VIEWER));
 
     const { getCtx } = renderWithHousingContext();
@@ -148,14 +148,10 @@ describe('Layer 3: HousingContext Hydration, Persistence, Role Gates & Atomicity
 
     const snapshotBefore = window.localStorage.getItem(DATA_STORAGE_KEY);
 
-    expect(getCtx().confirmAllocation('REQ-01', 'D1-102').ok).toBe(false);
     expect(getCtx().updateRepairStatus('REP-001', 'COMPLETED', '', 'done').ok).toBe(false);
     expect(getCtx().completeInspection('INS-01', '2026-11-24').ok).toBe(false);
     expect(getCtx().adjustInspectionDueDate('INS-01', '2026-12-01', 'delay').ok).toBe(false);
     expect(getCtx().setUnitMaintenanceStatus('D1-102', 'MAJOR_REPAIR', 'roof').ok).toBe(false);
-    expect(getCtx().sendHousingRequestToAllocation('HRQ-06').ok).toBe(false);
-    expect(getCtx().approveRenewalRequest('HRQ-07').ok).toBe(false);
-    expect(getCtx().rejectHousingRequest('HRQ-06', 'quota full').ok).toBe(false);
     expect(
       getCtx().exitHousehold({
         householdId: 'HH-007',
@@ -201,6 +197,9 @@ describe('Layer 3: HousingContext Hydration, Persistence, Role Gates & Atomicity
       getCtx().loginAsRole(ROLES.RESIDENT);
     });
     expect(getCtx().confirmAllocation('REQ-01', 'D1-102').ok).toBe(false);
+    expect(getCtx().sendHousingRequestToAllocation('HRQ-06').ok).toBe(false);
+    expect(getCtx().approveRenewalRequest('HRQ-07').ok).toBe(false);
+    expect(getCtx().rejectHousingRequest('HRQ-06', 'quota full').ok).toBe(false);
     expect(
       getCtx().registerNewUnit({
         id: 'C-101',
@@ -217,6 +216,16 @@ describe('Layer 3: HousingContext Hydration, Persistence, Role Gates & Atomicity
     ).toBe(false);
 
     expect(window.localStorage.getItem(DATA_STORAGE_KEY)).toBe(snapshotBefore);
+
+    // Executive (VIEWER) is explicitly permitted to approve housing allocation requests
+    act(() => {
+      getCtx().loginAsRole(ROLES.VIEWER);
+    });
+    let execAlloc!: ReturnType<ReturnType<typeof useHousing>['confirmAllocation']>;
+    act(() => {
+      execAlloc = getCtx().confirmAllocation('REQ-01', 'D1-102');
+    });
+    expect(execAlloc.ok).toBe(true);
   });
 
   it('enforces self-service policy, duplicate check, and admin-only autoSendToQueue on submitHousingRequest', async () => {

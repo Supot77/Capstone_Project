@@ -118,6 +118,10 @@ export function canMutate(role: Role): boolean {
   return role === ROLES.ADMIN;
 }
 
+export function canApproveHousingRequests(role: Role): boolean {
+  return role === ROLES.ADMIN || role === ROLES.VIEWER;
+}
+
 export function deriveClusterId({
   hasPets,
   hasYoungChildren,

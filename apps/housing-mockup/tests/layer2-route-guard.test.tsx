@@ -1,7 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from '../src/App';
-import { ROLES, USER_ACCOUNTS, canAccessPortalPath, canMutate } from '../src/domain/housingRules';
+import {
+  ROLES,
+  USER_ACCOUNTS,
+  canAccessPortalPath,
+  canApproveHousingRequests,
+  canMutate
+} from '../src/domain/housingRules';
 import type { Role } from '../src/domain/types';
 import { mockDataFetchError } from './setup';
 
@@ -35,10 +41,15 @@ describe('Layer 2: Role Route Guards & Access Boundaries', () => {
     expect(canMutate(ROLES.RESIDENT)).toBe(false);
 
     expect(canAccessPortalPath(ROLES.VIEWER, '/executive')).toBe(true);
+    expect(canAccessPortalPath(ROLES.VIEWER, '/executive/summary')).toBe(true);
+    expect(canAccessPortalPath(ROLES.VIEWER, '/executive/approvals')).toBe(true);
     expect(canAccessPortalPath(ROLES.VIEWER, '/executive/maintenance')).toBe(true);
     expect(canAccessPortalPath(ROLES.VIEWER, '/admin/registry')).toBe(false);
     expect(canAccessPortalPath(ROLES.VIEWER, '/resident/housing')).toBe(false);
     expect(canMutate(ROLES.VIEWER)).toBe(false);
+    expect(canApproveHousingRequests(ROLES.VIEWER)).toBe(true);
+    expect(canApproveHousingRequests(ROLES.ADMIN)).toBe(true);
+    expect(canApproveHousingRequests(ROLES.RESIDENT)).toBe(false);
   });
 
   it('redirects unauthenticated users requesting protected routes to /login', async () => {
@@ -79,18 +90,29 @@ describe('Layer 2: Role Route Guards & Access Boundaries', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('isolates VIEWER from /admin/* and /resident/* routes and redirects to /executive', async () => {
+  it('isolates VIEWER from /admin/* and /resident/* routes and lands on /executive 3D map', async () => {
     seedSessionRole(ROLES.VIEWER);
     window.location.hash = '#/admin/allocation';
     render(<App />);
 
     expect(
-      await screen.findByRole('heading', { name: 'รายงานภาพรวมผู้บริหาร' })
+      await screen.findByRole('heading', { name: 'แผนผัง 3 มิติสำหรับผู้บริหาร' })
     ).toBeInTheDocument();
     expect(window.location.hash).toBe('#/executive');
     expect(
       screen.queryByRole('heading', { name: 'คำร้องที่พักและจัดสรรห้องว่าง' })
     ).not.toBeInTheDocument();
+  });
+
+  it('allows authenticated VIEWER to navigate to /executive/summary', async () => {
+    seedSessionRole(ROLES.VIEWER);
+    window.location.hash = '#/executive/summary';
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'รายงานภาพรวมผู้บริหาร' })
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/executive/summary');
   });
 
   it('allows authenticated ADMIN access to /admin/allocation', async () => {

@@ -46,7 +46,7 @@ export interface RepairAnalyticsPanelProps {
 export const RepairAnalyticsPanel: React.FC<RepairAnalyticsPanelProps> = ({
   repairs,
   units,
-  readOnly = false,
+  readOnly: _readOnly = false,
   compact = false,
   onInspectCategory,
   onInspectMonth
@@ -192,7 +192,6 @@ export const RepairAnalyticsPanel: React.FC<RepairAnalyticsPanelProps> = ({
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
               สรุปเชิงสถิติจากประวัติใบแจ้งซ่อมจริงทั้งหมด ({repairs.length} รายการ รวมงานที่ซ่อมเสร็จแล้ว)
-              {readOnly ? ' • ไม่แสดงข้อมูลส่วนบุคคลตาม PDPA' : ''}
             </p>
           </div>
 

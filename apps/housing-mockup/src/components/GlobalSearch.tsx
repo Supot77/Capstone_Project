@@ -61,7 +61,7 @@ export const GlobalSearch: React.FC = () => {
 
     const role = currentUser.role;
     const isExec = role === ROLES.VIEWER;
-    const mapBase = isExec ? '/executive/map' : '/admin/map';
+    const mapBase = isExec ? '/executive' : '/admin/map';
     const repairBase = isExec ? '/executive/maintenance' : '/admin/repairs';
     const list: SearchResultItem[] = [];
 
@@ -77,7 +77,7 @@ export const GlobalSearch: React.FC = () => {
         });
       });
 
-    if (role === ROLES.ADMIN) {
+    if (role === ROLES.ADMIN || role === ROLES.VIEWER) {
       data.households
         .filter((h) => h.residentName.toLowerCase().includes(q) || h.employeeId.toLowerCase().includes(q))
         .slice(0, 3)

@@ -1,98 +1,184 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowRight, BarChart3, Box, Flame, LayoutGrid, Printer } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  ArrowRight,
+  Banknote,
+  Box,
+  Building2,
+  CalendarClock,
+  ClipboardCheck,
+  Flame,
+  LayoutGrid,
+  Printer
+} from 'lucide-react';
 import {
   buildRepairInspectUrl,
   computeBuildingRepairSummary,
-  computeDepartmentUsage,
-  computeRepairCategoryBreakdown,
-  computeRepairMonthlyBreakdown,
-  computeRepairYearlyBreakdown,
-  getInspectionDueStatus,
   sortRepairsByPriority
 } from '../domain/housingRules';
+import {
+  computeExecutiveCostAnalytics,
+  computeExecutiveHousingModels,
+  computePreMoveInHandoverOverview,
+  computePreventiveLifecycleOverview,
+  computeSatisfactionAnalytics,
+  computeZoneContextSummary
+} from '../domain/executiveAnalytics';
 import { useHousing } from '../context/HousingContext';
 import { UrgencyBadge } from '../components/StatusBadges';
-import { ProgressBar, ProgressRing } from '../components/ProgressIndicators';
+import { ProgressRing } from '../components/ProgressIndicators';
 import { DonutChart, HorizontalBarChart, VerticalColumnChart } from '../components/SummaryCharts';
 import { RepairAnalyticsPanel } from '../components/RepairAnalyticsPanel';
+import {
+  CostAndJrVisual,
+  ExecutiveAttentionStrip,
+  PlanVsActualVisual,
+  PreMoveInHandoverVisual,
+  PreventiveLifecycleVisual,
+  SatisfactionVisual,
+  ZoneContextVisual,
+  formatThb,
+  type AttentionSignal
+} from '../components/ExecutiveVisualPanels';
+
+type ExecutiveFocusTab = 'overview' | 'quota' | 'cost' | 'preventive';
+
+const EXEC_TABS: Array<{ id: ExecutiveFocusTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'overview', label: 'ภาพรวม & จุดต้องจับตา', icon: LayoutGrid },
+  { id: 'quota', label: 'โควตา & บริบทโซน', icon: Building2 },
+  { id: 'cost', label: 'งบซ่อม • ใบ JR • พึงพอใจ', icon: Banknote },
+  { id: 'preventive', label: 'เชิงรุก & Heatmap', icon: CalendarClock }
+];
 
 export const ExecutiveSummaryPage: React.FC = () => {
   const { data, referenceDate } = useHousing();
   const navigate = useNavigate();
-  const [summaryLayout, setSummaryLayout] = useState<'bento' | 'chart'>('bento');
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  if (!data) return null;
+  const rawTab = searchParams.get('tab');
+  const activeTab: ExecutiveFocusTab =
+    rawTab === 'quota' || rawTab === 'cost' || rawTab === 'preventive' ? rawTab : 'overview';
+
+  const setActiveTab = (tab: ExecutiveFocusTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'overview') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next, { replace: true });
+  };
+
+  const analytics = useMemo(() => {
+    if (!data) return null;
+    const housingModel = computeExecutiveHousingModels(data.units, data.households, data.departments);
+    const cost = computeExecutiveCostAnalytics(data.repairs, data.units);
+    const handover = computePreMoveInHandoverOverview(data.units, referenceDate);
+    const satisfaction = computeSatisfactionAnalytics(data.repairs);
+    const zoneContext = computeZoneContextSummary(data.units, data.households);
+    const preventive = computePreventiveLifecycleOverview(data.inspections, referenceDate);
+    const buildingHeat = computeBuildingRepairSummary(data.units, data.repairs, {
+      timeRange: 'ALL',
+      category: 'ALL',
+      referenceDate
+    });
+    return {
+      housingModel,
+      cost,
+      handover,
+      satisfaction,
+      zoneContext,
+      preventive,
+      buildingHeat
+    };
+  }, [data, referenceDate]);
+
+  if (!data || !analytics) return null;
+
+  const { housingModel, cost, handover, satisfaction, zoneContext, preventive, buildingHeat } = analytics;
 
   const totalUnits = data.units.length;
-  const occupiedCount = data.units.filter((u) => u.occupancyStatus === 'OCCUPIED').length;
-  const reservedCount = data.units.filter((u) => u.occupancyStatus === 'RESERVED').length;
-  const majorRepairCount = data.units.filter((u) => u.maintenanceStatus === 'MAJOR_REPAIR').length;
-  const readyVacant = data.units.filter(
-    (u) => u.occupancyStatus === 'VACANT' && u.maintenanceStatus !== 'MAJOR_REPAIR'
-  );
-  const occPct = Math.round((occupiedCount / Math.max(1, totalUnits)) * 100);
-  const vacantPct = Math.round((readyVacant.length / Math.max(1, totalUnits)) * 100);
-
+  const occPct = Math.round((housingModel.totalActualUnits / Math.max(1, totalUnits)) * 100);
   const openRepairs = sortRepairsByPriority(data.repairs).filter((r) => r.status !== 'COMPLETED');
   const completedRepairs = data.repairs.filter((r) => r.status === 'COMPLETED').length;
   const hazardRepairs = openRepairs.filter((r) => r.urgency === 'HAZARDOUS');
   const urgentRepairs = openRepairs.filter((r) => r.urgency === 'URGENT');
   const normalRepairs = openRepairs.filter((r) => r.urgency === 'NORMAL');
-  const overdueInspections = data.inspections.filter(
-    (i) => getInspectionDueStatus(i.nextDueDate, referenceDate) === 'OVERDUE'
-  );
-  const okInspections = data.inspections.filter(
-    (i) => getInspectionDueStatus(i.nextDueDate, referenceDate) === 'OK'
-  ).length;
-  const inspPct = Math.round((okInspections / Math.max(1, data.inspections.length)) * 100);
-  const repairResolvePct = Math.round((completedRepairs / Math.max(1, data.repairs.length)) * 100);
-  const usageMap = computeDepartmentUsage(data.units, data.households, data.departments);
-  const buildingHeatSummary = computeBuildingRepairSummary(data.units, data.repairs, {
-    timeRange: 'ALL',
-    category: 'ALL',
-    referenceDate
-  });
+  const maxBuildingRepairs = Math.max(1, ...buildingHeat.map((b) => b.totalRepairs));
   const totalRepairsAll = Math.max(1, data.repairs.length);
-  const maxBuildingRepairs = Math.max(1, ...buildingHeatSummary.map((b) => b.totalRepairs));
+
+  // Executive Attention Signals — spotlight the highest-priority actionable issues first
+  const attentionSignals: AttentionSignal[] = [
+    {
+      id: 'sig-hazard',
+      severity: hazardRepairs.length > 0 ? 'critical' : 'info',
+      title: 'งานซ่อมอันตราย',
+      metric:
+        hazardRepairs.length > 0
+          ? `${hazardRepairs.length} เคสอันตราย`
+          : `${openRepairs.length} งานค้าง`,
+      detail: `ค้าง ${openRepairs.length} งาน • ใบ JR รอ ${cost.jrPendingCount}`,
+      actionLabel: 'ดูงานซ่อม & JR',
+      onAction: () => setActiveTab('cost')
+    },
+    {
+      id: 'sig-handover',
+      severity: handover.delayedCount > 0 ? 'critical' : 'warning',
+      title: 'ซ่อมใหญ่ก่อนเข้าพัก',
+      metric:
+        handover.delayedCount > 0
+          ? `ล่าช้า ${handover.delayedCount} หลัง`
+          : `กำลังซ่อม ${handover.activeCount} หลัง`,
+      detail: `กำลังซ่อม ${handover.activeCount} หลัง • งบ ${formatThb(handover.totalEstimatedBudgetThb)}`,
+      actionLabel: 'ดูสถานะส่งมอบ',
+      onAction: () => setActiveTab('cost')
+    },
+    {
+      id: 'sig-quota',
+      severity: housingModel.fullDepartmentsCount > 0 ? 'warning' : 'info',
+      title: 'โควตา & โมเดลพิเศษ',
+      metric: `ว่าง ${housingModel.totalVacantReady} หน่วย`,
+      detail: `เต็มโควตา ${housingModel.fullDepartmentsCount} แผนก • พิเศษ ${housingModel.specialModels.length} กรณี`,
+      actionLabel: 'ดูโควตา',
+      onAction: () => setActiveTab('quota')
+    },
+    {
+      id: 'sig-preventive',
+      severity: preventive.overdueCount > 0 ? 'critical' : preventive.dueSoonCount > 0 ? 'warning' : 'info',
+      title: 'ตรวจเชิงรุกตามรอบ',
+      metric:
+        preventive.overdueCount > 0
+          ? `เลยกำหนด ${preventive.overdueCount} รอบ`
+          : `ตรงรอบ ${preventive.compliancePct}%`,
+      detail: `ใกล้ครบ ${preventive.dueSoonCount} รอบ • พึงพอใจ ${satisfaction.avgRating.toFixed(1)} ★`,
+      actionLabel: 'ดูรอบตรวจ',
+      onAction: () => setActiveTab('preventive')
+    }
+  ];
+
+  const handleInspectUnitOnMap = (unitId: string) => {
+    navigate(`/executive?layer=heatmap&unit=${encodeURIComponent(unitId)}`);
+  };
+
+  const pendingApprovalsTotal =
+    data.pendingRequests.length +
+    data.housingRequests.filter((r) => r.status === 'PENDING_REVIEW').length;
 
   return (
     <div className="space-y-5">
+      {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-slate-900">รายงานภาพรวมผู้บริหาร</h1>
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          <div
-            className="inline-flex rounded-xl border border-slate-300 bg-white p-1"
-            role="group"
-            aria-label="รูปแบบการแสดงผลรายงานผู้บริหาร"
-          >
-            <button
-              type="button"
-              aria-pressed={summaryLayout === 'bento'}
-              onClick={() => setSummaryLayout('bento')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
-                summaryLayout === 'bento' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4" aria-hidden="true" />
-              <span>แบบการ์ด</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={summaryLayout === 'chart'}
-              onClick={() => setSummaryLayout('chart')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
-                summaryLayout === 'chart' ? 'bg-[#c8102e] text-white' : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <BarChart3 className="w-4 h-4" aria-hidden="true" />
-              <span>ดูเป็นกราฟ</span>
-            </button>
-          </div>
 
-          <button type="button" onClick={() => navigate('/executive/map')} className="btn-primary text-sm">
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          <button type="button" onClick={() => navigate('/executive')} className="btn-primary text-sm">
             <Box className="w-4 h-4" aria-hidden="true" />
             <span>แผนผัง 3 มิติ</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/executive/approvals')}
+            className="btn-secondary text-sm"
+          >
+            <ClipboardCheck className="w-4 h-4 text-[#c8102e]" aria-hidden="true" />
+            <span>อนุมัติคำร้อง ({pendingApprovalsTotal})</span>
           </button>
           <button
             type="button"
@@ -105,265 +191,184 @@ export const ExecutiveSummaryPage: React.FC = () => {
         </div>
       </div>
 
-      {summaryLayout === 'chart' ? (
-        /* EXECUTIVE CHART VIEW (PDPA-SAFE AGGREGATES ONLY) */
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <section className="app-card p-5">
-            <DonutChart
-              title="สถานะหน่วยพักอาศัยภาพรวม"
-              centerTop={`${occPct}%`}
-              centerSub="อัตราเข้าพัก"
-              slices={[
-                { label: 'มีผู้พักอาศัย', value: occupiedCount, color: '#334155' },
-                { label: 'ว่างพร้อมจัดสรร', value: readyVacant.length, color: '#059669' },
-                { label: 'จองรอเข้าพัก', value: reservedCount, color: '#6d28d9' },
-                { label: 'ชำรุดหนัก (งดจัดสรร)', value: majorRepairCount, color: '#c8102e' }
-              ]}
-            />
-          </section>
+      {/* 4 Focused Executive Lens Tabs */}
+      <div
+        role="tablist"
+        aria-label="หมวดรายงานผู้บริหารระดับสูง"
+        className="flex items-center gap-1.5 overflow-x-auto pb-1 no-print"
+      >
+        {EXEC_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#c8102e] text-white border-[#c8102e] shadow-sm'
+                  : 'bg-white text-slate-800 border-slate-200 hover:border-red-300 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
-          <section className="app-card p-5">
-            <HorizontalBarChart
-              title="อัตราการใช้โควตากำลังคนรายแผนก"
-              subtitle="รายงานสรุประดับแผนก (ไม่แสดงข้อมูลส่วนบุคคล)"
-              data={data.departments.map((d) => {
-                const u = usageMap[d.code];
-                const pct = d.headcountQuota > 0 ? u.usedPeople / d.headcountQuota : 0;
-                return {
-                  label: d.name,
-                  value: u.usedPeople,
-                  max: d.headcountQuota,
-                  color: pct >= 0.9 ? '#c8102e' : '#059669',
-                  suffix: 'คน'
-                };
-              })}
-            />
-          </section>
-
-          <section className="app-card p-5">
-            <VerticalColumnChart
-              title="สรุปคำร้องที่พักอาศัยแยกตามประเภท (ซ่อนชื่อผู้พัก)"
-              unitLabel="คำร้อง"
-              items={[
-                {
-                  label: 'ขอเข้าพักใหม่',
-                  value: data.housingRequests.filter((r) => r.requestType === 'NEW').length,
-                  color: '#c8102e'
-                },
-                {
-                  label: 'ขอย้ายห้อง/บ้าน',
-                  value: data.housingRequests.filter((r) => r.requestType === 'TRANSFER').length,
-                  color: '#7c3aed'
-                },
-                {
-                  label: 'ยืนยันพักต่อ',
-                  value: data.housingRequests.filter((r) => r.requestType === 'RENEWAL').length,
-                  color: '#0284c7'
-                }
-              ]}
-            />
-          </section>
-
-          <section className="app-card p-5 space-y-4">
-            <VerticalColumnChart
-              title="สรุปงานบำรุงรักษาและความเร่งด่วน"
-              unitLabel="รายการ"
-              items={[
-                { label: 'อันตราย', value: hazardRepairs.length, color: '#c2410c' },
-                { label: 'ด่วน', value: urgentRepairs.length, color: '#ea580c' },
-                { label: 'ปกติ (ค้าง)', value: normalRepairs.length, color: '#f59e0b' },
-                { label: 'เสร็จสิ้น', value: completedRepairs, color: '#059669' }
-              ]}
-            />
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-bold text-slate-900">อัตราการตรวจอาคารตรงรอบ</div>
-                <div className="text-xs text-slate-600">
-                  ผ่าน {okInspections} / {data.inspections.length} รายการ (เกินกำหนด {overdueInspections.length})
-                </div>
-              </div>
-              <ProgressRing value={inspPct} size={56} strokeWidth={6} tone="neutral" label="การตรวจอาคารตามรอบ" />
-            </div>
-          </section>
-
-          <section className="app-card p-5 lg:col-span-2 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Flame className="w-4 h-4 text-[#991b1b]" aria-hidden="true" />
-                <span className="text-xs font-bold text-[#991b1b]">ภาพรวมความถี่รายอาคาร/โซน</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/executive/map?layer=heatmap')}
-                className="btn-primary text-xs sm:text-sm"
-              >
-                <Flame className="w-4 h-4" aria-hidden="true" />
-                <span>เปิด Heatmap แผนผัง</span>
-              </button>
-            </div>
-            <HorizontalBarChart
-              title="ความถี่งานซ่อมสะสมแยกตามอาคารและโซน (ไม่แสดงข้อมูลส่วนบุคคล)"
-              subtitle={`เทียบจากประวัติแจ้งซ่อมทั้งหมด ${data.repairs.length} รายการ (รวมรายการที่ซ่อมเสร็จแล้ว)`}
-              data={buildingHeatSummary.map((b) => ({
-                label: `${b.building}${b.topCategory ? ` • เด่น: ${b.topCategory}` : ''}`,
-                value: b.totalRepairs,
-                max: totalRepairsAll,
-                color: b.tier.strokeHex,
-                suffix: 'ครั้ง'
-              }))}
-            />
-          </section>
-
-          <div className="lg:col-span-2">
-            <RepairAnalyticsPanel
-              repairs={data.repairs}
-              units={data.units}
-              readOnly
-              onInspectCategory={(cat, yr) =>
-                navigate(buildRepairInspectUrl('/executive/maintenance', { category: cat, year: yr }))
-              }
-              onInspectMonth={(yr, monthKey) =>
-                navigate(buildRepairInspectUrl('/executive/maintenance', { year: yr, monthKey }))
-              }
-            />
-          </div>
-        </div>
-      ) : (
-        /* EXECUTIVE BENTO GRID (DEFAULT) */
+      {/* ============================================================
+          TAB 1: EXECUTIVE OVERVIEW & ATTENTION SPOTLIGHT
+         ============================================================ */}
+      {activeTab === 'overview' && (
         <div className="space-y-5">
-          {/* Bento KPI Row with Progress Rings */}
+          <ExecutiveAttentionStrip signals={attentionSignals} />
+
+          {/* 4 High-Signal KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="app-card p-4 flex items-center justify-between gap-3">
-              <div className="space-y-1 text-left">
-                <div className="text-sm text-slate-600 font-medium">คนเข้าพักแล้ว</div>
-                <div className="text-2xl font-bold text-slate-900 tabular-nums">
-                  {occupiedCount} / {totalUnits}
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-slate-600">อัตราเข้าพัก (Plan vs Actual)</div>
+                <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                  {housingModel.totalActualUnits} / {totalUnits}
                 </div>
-                <div className="text-xs text-slate-600">บ้านและห้องทั้งหมด</div>
+                <div className="text-xs text-emerald-700 font-semibold">
+                  ว่างพร้อมอยู่ {housingModel.totalVacantReady} • จอง {housingModel.totalReserved}
+                </div>
               </div>
-              <ProgressRing value={occPct} size={64} strokeWidth={6} tone="brand" label="อัตราการเข้าพัก" />
+              <ProgressRing value={occPct} size={62} strokeWidth={6} tone="brand" label="อัตราการเข้าพัก" />
             </div>
 
             <div className="app-card p-4 flex items-center justify-between gap-3">
-              <div className="space-y-1 text-left">
-                <div className="text-sm text-slate-600 font-medium">ว่างพร้อมเข้าอยู่</div>
-                <div className="text-2xl font-bold text-emerald-700 tabular-nums">
-                  {readyVacant.length} หน่วย
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-slate-600">ค่าใช้จ่ายซ่อมจริง (ปิดงานแล้ว)</div>
+                <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                  {formatThb(cost.totalActualCompletedThb)}
                 </div>
-                <div className="text-xs text-slate-600">พร้อมรับพนักงานเข้าพัก</div>
+                <div className="text-xs font-semibold tabular-nums">
+                  <span className={cost.varianceThb > 0 ? 'text-[#c8102e]' : 'text-emerald-700'}>
+                    {cost.varianceThb > 0 ? '+' : ''}
+                    {cost.variancePct}% เทียบประเมิน
+                  </span>{' '}
+                  • ใบ JR รอ {cost.jrPendingCount}
+                </div>
               </div>
-              <ProgressRing value={vacantPct} size={64} strokeWidth={6} tone="success" label="ว่างพร้อมเข้าอยู่" />
+              <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                <Banknote className="w-6 h-6 text-[#c8102e]" aria-hidden="true" />
+              </div>
+            </div>
+
+            <div className="app-card p-4 flex items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-slate-600">ความพึงพอใจและปิดงาน</div>
+                <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                  {satisfaction.avgRating.toFixed(1)} / 5.0 ★
+                </div>
+                <div className="text-xs text-slate-600 tabular-nums">
+                  ผู้พักกดรับงานแล้ว {satisfaction.confirmedByResidentCount}/{satisfaction.completedTotal}
+                </div>
+              </div>
+              <ProgressRing
+                value={satisfaction.confirmationRatePct}
+                size={62}
+                strokeWidth={6}
+                tone="success"
+                label="อัตรากดรับงาน"
+              />
             </div>
 
             <div
               className={`app-card p-4 flex items-center justify-between gap-3 ${
-                hazardRepairs.length > 0 ? 'border-orange-300' : ''
+                preventive.overdueCount > 0 ? 'border-red-300' : ''
               }`}
             >
-              <div className="space-y-1 text-left">
-                <div className="text-sm text-slate-600 font-medium">งานซ่อมค้าง / เสร็จแล้ว</div>
-                <div className="text-2xl font-bold text-orange-800 tabular-nums">{openRepairs.length} ค้าง</div>
-                <div className="text-xs text-slate-600">
-                  อันตราย {hazardRepairs.length} • ด่วน {urgentRepairs.length}
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-slate-600">บำรุงรักษาเชิงรุกตามรอบ</div>
+                <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                  {preventive.total - preventive.overdueCount} / {preventive.total}
+                </div>
+                <div className="text-xs font-bold text-[#c8102e] tabular-nums">
+                  เลยกำหนด {preventive.overdueCount} • ใกล้ครบ {preventive.dueSoonCount}
                 </div>
               </div>
               <ProgressRing
-                value={repairResolvePct}
-                size={64}
+                value={preventive.compliancePct}
+                size={62}
                 strokeWidth={6}
-                tone={hazardRepairs.length > 0 ? 'danger' : 'success'}
-                label="อัตราซ่อมเสร็จ"
+                tone={preventive.overdueCount > 0 ? 'danger' : 'success'}
+                label="ความตรงรอบตรวจ"
               />
-            </div>
-
-            <div className="app-card p-4 flex items-center justify-between gap-3">
-              <div className="space-y-1 text-left">
-                <div className="text-sm text-slate-600 font-medium">ตรวจอาคารตามรอบ</div>
-                <div className="text-2xl font-bold text-slate-900 tabular-nums">
-                  {okInspections} / {data.inspections.length}
-                </div>
-                <div className="text-xs font-semibold text-[#c8102e] tabular-nums">
-                  เลยกำหนด {overdueInspections.length} รายการ
-                </div>
-              </div>
-              <ProgressRing value={inspPct} size={64} strokeWidth={6} tone="neutral" label="ตรวจอาคารตามรอบ" />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <section className="lg:col-span-7 app-card p-5 space-y-3.5">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <h2 className="text-lg font-bold text-slate-900">โควตารายแผนก</h2>
-                <button type="button" onClick={() => navigate('/executive/quotas')} className="btn-link no-print">
-                  <span>ดูตาราง</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-              <div className="space-y-3">
-                {data.departments.map((dept) => {
-                  const u = usageMap[dept.code];
-                  const housePct =
-                    dept.houseQuota > 0 ? Math.min(100, Math.round((u.usedHouses / dept.houseQuota) * 100)) : 0;
-                  const dormPct =
-                    dept.dormQuota > 0 ? Math.min(100, Math.round((u.usedDormRooms / dept.dormQuota) * 100)) : 0;
-                  const houseFull = u.usedHouses >= dept.houseQuota;
-                  return (
-                    <div key={dept.code} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <span className="font-bold text-slate-900">{dept.name}</span>
-                        <span className="text-xs font-semibold text-slate-700 tabular-nums">
-                          {u.usedPeople}/{dept.headcountQuota} คน
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <ProgressBar
-                          value={u.usedHouses}
-                          max={dept.houseQuota}
-                          label="บ้านเดี่ยว"
-                          valueLabel={`${u.usedHouses}/${dept.houseQuota} (${housePct}%)`}
-                          tone={houseFull ? 'brand' : 'neutral'}
-                          showHeader
-                        />
-                        <ProgressBar
-                          value={u.usedDormRooms}
-                          max={dept.dormQuota}
-                          label="หอพัก"
-                          valueLabel={`${u.usedDormRooms}/${dept.dormQuota} (${dormPct}%)`}
-                          tone="success"
-                          showHeader
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+          {/* Core 2-Column Visual Grid: Plan vs Actual + Cost/JR */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div className="xl:col-span-6">
+              <PlanVsActualVisual
+                model={housingModel}
+                compact
+                onViewAll={() => setActiveTab('quota')}
+              />
+            </div>
+            <div className="xl:col-span-6">
+              <CostAndJrVisual
+                cost={cost}
+                compact
+                onInspectUnit={handleInspectUnitOnMap}
+                onViewAll={() => setActiveTab('cost')}
+              />
+            </div>
+          </div>
 
-            <section className="lg:col-span-5 app-card p-5 space-y-3.5">
+          {/* Secondary 2-Column Visual Grid: Handover + Satisfaction */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div className="xl:col-span-7">
+              <PreMoveInHandoverVisual
+                overview={handover}
+                onInspectUnit={handleInspectUnitOnMap}
+              />
+            </div>
+            <div className="xl:col-span-5">
+              <SatisfactionVisual satisfaction={satisfaction} />
+            </div>
+          </div>
+
+          {/* Zone Context + Latest Open Repairs */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div className="xl:col-span-7">
+              <ZoneContextVisual
+                summary={zoneContext}
+                onOpenMap={() => navigate('/executive')}
+              />
+            </div>
+            <section className="xl:col-span-5 app-card p-5 space-y-3.5">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <h2 className="text-lg font-bold text-slate-900">งานซ่อมค้างล่าสุด</h2>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">งานซ่อมค้างเร่งด่วนล่าสุด</h2>
                 <button
                   type="button"
                   onClick={() => navigate('/executive/maintenance')}
-                  className="btn-link no-print"
+                  className="btn-link text-xs sm:text-sm no-print"
                 >
                   <span>ทั้งหมด</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
               <div className="space-y-2.5">
-                {openRepairs.slice(0, 4).map((r) => (
+                {openRepairs.slice(0, 5).map((r) => (
                   <button
                     key={r.id}
                     type="button"
                     onClick={() => navigate(`/executive/maintenance?ticket=${encodeURIComponent(r.id)}`)}
-                    className="w-full text-left p-3 rounded-xl border border-slate-200 bg-slate-50 hover:border-red-300 text-sm flex items-center justify-between gap-2 min-h-[44px] cursor-pointer"
+                    className="w-full text-left p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-red-300 hover:bg-white text-sm flex items-center justify-between gap-2 min-h-[44px] cursor-pointer transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900">
+                      <div className="font-bold text-slate-900 text-xs sm:text-sm">
                         {r.id} ({r.unitId}) • {r.category}
                       </div>
-                      <div className="text-xs text-slate-600 mt-0.5">{r.summary}</div>
+                      <div className="text-xs text-slate-600 mt-0.5 truncate">{r.summary}</div>
                     </div>
                     <UrgencyBadge urgency={r.urgency} />
                   </button>
@@ -371,32 +376,149 @@ export const ExecutiveSummaryPage: React.FC = () => {
               </div>
             </section>
           </div>
+        </div>
+      )}
 
-          {/* สรุปความถี่งานซ่อมรายอาคาร/โซน พร้อมทางลัดเปิด Heatmap (ซ่อนชื่อผู้พัก) */}
+      {/* ============================================================
+          TAB 2: QUOTA & MODEL (PLAN VS ACTUAL + SPECIAL + ZONE CONTEXT)
+         ============================================================ */}
+      {activeTab === 'quota' && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <section className="app-card p-5">
+              <DonutChart
+                title="สัดส่วนสถานะบ้านพักและห้องพักทั้งหมด"
+                centerTop={`${occPct}%`}
+                centerSub="อัตราเข้าพัก"
+                slices={[
+                  { label: 'มีผู้พักอาศัย', value: housingModel.totalActualUnits, color: '#334155' },
+                  { label: 'ว่างพร้อมจัดสรร', value: housingModel.totalVacantReady, color: '#059669' },
+                  { label: 'จองรอเข้าพัก', value: housingModel.totalReserved, color: '#6d28d9' },
+                  { label: 'ชำรุดหนัก (ซ่อมใหญ่)', value: housingModel.totalMajorRepair, color: '#c8102e' }
+                ]}
+              />
+            </section>
+
+            <section className="app-card p-5">
+              <HorizontalBarChart
+                title="โควตากำลังคนรายแผนก"
+                data={housingModel.departments.map((d) => {
+                  const pct = d.headcountPlan > 0 ? d.headcountActual / d.headcountPlan : 0;
+                  return {
+                    label: d.name,
+                    value: d.headcountActual,
+                    max: d.headcountPlan,
+                    color: pct >= 0.9 ? '#c8102e' : pct >= 0.75 ? '#d97706' : '#059669',
+                    suffix: 'คน'
+                  };
+                })}
+              />
+            </section>
+          </div>
+
+          <PlanVsActualVisual model={housingModel} />
+
+          <ZoneContextVisual
+            summary={zoneContext}
+            onOpenMap={() => navigate('/executive')}
+          />
+        </div>
+      )}
+
+      {/* ============================================================
+          TAB 3: REPAIR COSTS • JR PIPELINE • HANDOVER • SATISFACTION
+         ============================================================ */}
+      {activeTab === 'cost' && (
+        <div className="space-y-5">
+          <CostAndJrVisual cost={cost} onInspectUnit={handleInspectUnitOnMap} />
+
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div className="xl:col-span-7">
+              <PreMoveInHandoverVisual
+                overview={handover}
+                onInspectUnit={handleInspectUnitOnMap}
+              />
+            </div>
+            <div className="xl:col-span-5">
+              <SatisfactionVisual satisfaction={satisfaction} />
+            </div>
+          </div>
+
+          <RepairAnalyticsPanel
+            repairs={data.repairs}
+            units={data.units}
+            readOnly
+            onInspectCategory={(cat, yr) =>
+              navigate(buildRepairInspectUrl('/executive/maintenance', { category: cat, year: yr }))
+            }
+            onInspectMonth={(yr, monthKey) =>
+              navigate(buildRepairInspectUrl('/executive/maintenance', { year: yr, monthKey }))
+            }
+          />
+        </div>
+      )}
+
+      {/* ============================================================
+          TAB 4: PREVENTIVE LIFECYCLE & BUILDING HEATMAP FREQUENCY
+         ============================================================ */}
+      {activeTab === 'preventive' && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-7">
+              <PreventiveLifecycleVisual
+                preventive={preventive}
+                onViewMaintenance={() => navigate('/executive/maintenance')}
+              />
+            </div>
+            <section className="lg:col-span-5 app-card p-5 space-y-4">
+              <VerticalColumnChart
+                title="สรุปสถานะและความเร่งด่วนงานซ่อมปัจจุบัน"
+                unitLabel="รายการ"
+                items={[
+                  { label: 'อันตราย', value: hazardRepairs.length, color: '#c2410c' },
+                  { label: 'ด่วน', value: urgentRepairs.length, color: '#ea580c' },
+                  { label: 'ปกติ (ค้าง)', value: normalRepairs.length, color: '#f59e0b' },
+                  { label: 'เสร็จสิ้น', value: completedRepairs, color: '#059669' }
+                ]}
+              />
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold text-slate-900">อัตราการตรวจบำรุงรักษาตรงรอบ</div>
+                  <div className="text-xs text-slate-600 mt-0.5">
+                    ตรงรอบ {preventive.total - preventive.overdueCount}/{preventive.total} รายการ • เลยกำหนด{' '}
+                    <strong className="text-[#c8102e]">{preventive.overdueCount}</strong> รายการ
+                  </div>
+                </div>
+                <ProgressRing
+                  value={preventive.compliancePct}
+                  size={58}
+                  strokeWidth={6}
+                  tone={preventive.overdueCount > 0 ? 'danger' : 'success'}
+                  label="ความตรงรอบตรวจ"
+                />
+              </div>
+            </section>
+          </div>
+
           <section className="app-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900 inline-flex items-center gap-2">
-                  <Flame className="w-5 h-5 text-[#991b1b]" aria-hidden="true" />
-                  <span>สรุปอาคารและโซนที่มีความถี่งานซ่อมสูงสุด (ซ่อนชื่อผู้พัก)</span>
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                  นับสถิติสะสมทั้งหมด {data.repairs.length} รายการ เพื่อดูจุดซ่อมบ่อยและเปิดแผนผัง Heatmap
-                </p>
-              </div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 inline-flex items-center gap-2">
+                <Flame className="w-5 h-5 text-[#991b1b]" aria-hidden="true" />
+                <span>ความถี่งานซ่อมสะสมรายอาคาร</span>
+              </h2>
               <button
                 type="button"
-                onClick={() => navigate('/executive/map?layer=heatmap')}
+                onClick={() => navigate('/executive?layer=heatmap')}
                 className="btn-primary text-sm no-print shrink-0"
               >
                 <Flame className="w-4 h-4" aria-hidden="true" />
-                <span>เปิดแผนที่ความถี่งานซ่อม</span>
+                <span>เปิด Heatmap 3 มิติ</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {buildingHeatSummary.map((b, idx) => {
+              {buildingHeat.map((b, idx) => {
                 const widthPct = Math.round((b.totalRepairs / maxBuildingRepairs) * 100);
                 return (
                   <div
@@ -410,7 +532,9 @@ export const ExecutiveSummaryPage: React.FC = () => {
                         </div>
                         <div className="text-xs text-slate-600 truncate">{b.zoneLabel}</div>
                       </div>
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums shrink-0 ${b.tier.badgeClass}`}>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums shrink-0 ${b.tier.badgeClass}`}
+                      >
                         {b.totalRepairs} ครั้ง
                       </span>
                     </div>
@@ -433,153 +557,17 @@ export const ExecutiveSummaryPage: React.FC = () => {
                 );
               })}
             </div>
-          </section>
 
-          {/* สรุปย่องานซ่อมรายเดือน / รายปี และประเภทงานซ่อม (พร้อมปุ่มลัดไปหน้ากราฟละเอียด) */}
-          <section className="app-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  แนวโน้มงานซ่อมรายปี รายเดือน และแยกตามประเภท
-                </h2>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  ข้อมูลรวมเชิงสถิติทั้งหมด {data.repairs.length} รายการ (ไม่แสดงข้อมูลส่วนบุคคลตาม PDPA)
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 no-print">
-                <button
-                  type="button"
-                  onClick={() => setSummaryLayout('chart')}
-                  className="btn-secondary text-xs sm:text-sm min-h-[44px]"
-                >
-                  <BarChart3 className="w-4 h-4" aria-hidden="true" />
-                  <span>ดูในโหมดกราฟ</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/executive/maintenance?tab=analytics')}
-                  className="btn-primary text-xs sm:text-sm min-h-[44px]"
-                >
-                  <span>เปิดกราฟสถิติละเอียด</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            {(() => {
-              const yearlyStats = computeRepairYearlyBreakdown(data.repairs, data.units);
-              const latestYear = yearlyStats[yearlyStats.length - 1];
-              const latestMonths = latestYear
-                ? computeRepairMonthlyBreakdown(data.repairs, data.units, { year: latestYear.year })
-                : [];
-              const peakMonth = latestMonths.reduce(
-                (best, cur) => (cur.total > best.total ? cur : best),
-                latestMonths[0]
-              );
-              const catAll = computeRepairCategoryBreakdown(data.repairs, data.units);
-              const topCat = catAll.categories[0];
-              return (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
-                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
-                    <div className="text-xs font-semibold text-slate-600">
-                      เปรียบเทียบรายปี (
-                      {yearlyStats.length > 1
-                        ? `${yearlyStats[0].thaiYear}–${latestYear.thaiYear}`
-                        : latestYear?.thaiYear ?? '-'}
-                      )
-                    </div>
-                    <div className="text-xl font-bold text-slate-900 tabular-nums">
-                      {latestYear ? `${latestYear.thaiYear}: ${latestYear.total} งาน` : '-'}
-                    </div>
-                    <div className="text-xs text-slate-600">
-                      {yearlyStats.map((y) => `พ.ศ. ${y.thaiYear}: ${y.total}`).join(' • ')}
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
-                    <div className="text-xs font-semibold text-slate-600">
-                      เดือนที่ซ่อมสูงสุด ({latestYear ? `ปี ${latestYear.thaiYear}` : ''})
-                    </div>
-                    <div className="text-xl font-bold text-[#991b1b] tabular-nums">
-                      {peakMonth ? `${peakMonth.fullLabel} (${peakMonth.total} งาน)` : '-'}
-                    </div>
-                    <div className="text-xs text-slate-600">
-                      บ้านเดี่ยว {peakMonth?.houseCount ?? 0} • หอพัก {peakMonth?.dormCount ?? 0}
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
-                    <div className="text-xs font-semibold text-slate-600">
-                      หมวดที่ระบบรองรับและพบจริงทั้งหมด
-                    </div>
-                    <div className="text-xl font-bold text-slate-900 tabular-nums">
-                      {topCat ? `${topCat.category} (${topCat.total} ครั้ง)` : '-'}
-                    </div>
-                    <div className="text-xs text-slate-600">
-                      พบซ่อมจริง {catAll.supportedWithRepairsCount}/{catAll.supportedTotal} หมวดที่ระบบรองรับ
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </section>
-
-          {/* สรุปคำร้องที่พักแบบดูอย่างเดียว (ซ่อนชื่อผู้พัก) */}
-          <section className="app-card p-5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-              <h2 className="text-lg font-bold text-slate-900">สรุปคำร้องเข้าพักและย้ายห้อง (ซ่อนชื่อผู้พัก)</h2>
-              <span className="text-xs font-semibold text-slate-600 tabular-nums">
-                ทั้งหมด {data.housingRequests.length} คำร้อง
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
-                <div className="text-xs text-amber-950 font-semibold">รอตรวจสิทธิ์</div>
-                <div className="text-xl font-bold text-amber-950 tabular-nums mt-0.5">
-                  {data.housingRequests.filter((r) => r.status === 'PENDING_REVIEW').length} รายการ
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-100 border border-slate-300">
-                <div className="text-xs text-slate-700 font-semibold">รอจับคู่ห้องว่าง</div>
-                <div className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">
-                  {data.housingRequests.filter((r) => r.status === 'IN_ALLOCATION_QUEUE').length} รายการ
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                <div className="text-xs text-emerald-900 font-semibold">อนุมัติแล้ว</div>
-                <div className="text-xl font-bold text-emerald-900 tabular-nums mt-0.5">
-                  {data.housingRequests.filter((r) => r.status === 'APPROVED').length} รายการ
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-orange-50 border border-orange-200">
-                <div className="text-xs text-orange-950 font-semibold">ไม่อนุมัติ</div>
-                <div className="text-xl font-bold text-orange-950 tabular-nums mt-0.5">
-                  {data.housingRequests.filter((r) => r.status === 'REJECTED').length} รายการ
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-700 font-medium">ขอเข้าพักใหม่</span>
-                <strong className="text-slate-900 tabular-nums">
-                  {data.housingRequests.filter((r) => r.requestType === 'NEW').length} รายการ
-                </strong>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-700 font-medium">ขอย้ายห้อง / เปลี่ยนบ้าน</span>
-                <strong className="text-slate-900 tabular-nums">
-                  {data.housingRequests.filter((r) => r.requestType === 'TRANSFER').length} รายการ
-                </strong>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-700 font-medium">ยืนยันการพักต่อประจำปี</span>
-                <strong className="text-slate-900 tabular-nums">
-                  {data.housingRequests.filter((r) => r.requestType === 'RENEWAL').length} รายการ
-                </strong>
-              </div>
-            </div>
+            <HorizontalBarChart
+              title="สัดส่วนปริมาณงานซ่อมรายอาคารเทียบทั้งหมด"
+              data={buildingHeat.map((b) => ({
+                label: `${b.building}${b.topCategory ? ` • เด่น: ${b.topCategory}` : ''}`,
+                value: b.totalRepairs,
+                max: totalRepairsAll,
+                color: b.tier.strokeHex,
+                suffix: 'ครั้ง'
+              }))}
+            />
           </section>
         </div>
       )}
